@@ -35,7 +35,12 @@ export default function AdminLogin() {
   const [authError, setAuthError] = useState(null);
 
   useEffect(() => {
+    // If already authenticated, redirect to dashboard
     try {
+      if (localStorage.getItem("lpu_admin_authenticated") === "true") {
+        window.location.href = "/admin/dashboard";
+        return;
+      }
       const params = new URLSearchParams(window.location.search);
       if (params.get("demoError") === "unauthorized") {
         setFormData({ adminId: "unregistered_warden", password: "wrongpassword123" });

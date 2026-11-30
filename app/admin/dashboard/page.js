@@ -74,8 +74,8 @@ export default function AdminDashboard() {
   const [hostels, setHostels]           = useState(STATIC_HOSTELS);
   const [applications, setApplications] = useState(STATIC_APPLICATIONS);
 
-  const [selectedHostel, setSelectedHostel] = useState(STATIC_HOSTELS[0]);
-  const [hostelRooms, setHostelRooms]       = useState(STATIC_ROOMS);
+  const [selectedHostel, setSelectedHostel] = useState(null);
+  const [hostelRooms, setHostelRooms]       = useState([]);
   const [roomsLoading, setRoomsLoading]     = useState(false);
 
   const [showAddHostel,    setShowAddHostel]    = useState(false);
@@ -331,7 +331,7 @@ export default function AdminDashboard() {
       {/* Toast */}
       {toast && (
         <div className={`fixed top-5 right-5 z-[9999] px-5 py-3.5 rounded-2xl text-sm font-semibold shadow-xl flex items-center gap-3 ${toast.type === "error" ? "toast-error" : "toast-success"}`}>
-          <span>{toast.type === "error" ? "⚠" : "✓"}</span>
+          <span>{toast.type === "error" ? "!" : "+"}</span>
           <span>{toast.msg}</span>
         </div>
       )}
@@ -370,8 +370,13 @@ export default function AdminDashboard() {
             { label: "Student Queue",   value: applications.length,         sub: "Fall 2026 submissions",   accent: "text-amber-600",          bg: "bg-amber-50"  },
           ].map((m, i) => (
             <div key={i} className="stat-card group">
-              <div className={`text-2xl mb-2 ${m.bg} w-12 h-12 rounded-xl flex items-center justify-center border border-stone-200 group-hover:scale-110 transition-transform`}>
-                {i === 0 ? "🏢" : i === 1 ? "🚪" : i === 2 ? "🛏" : "📋"}
+              <div className={`text-sm mb-2 ${m.bg} w-12 h-12 rounded-xl flex items-center justify-center border border-stone-200`}>
+                <svg xmlns="http://www.w3.org/2000/svg" className={`w-5 h-5 ${m.accent}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  {i === 0 && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />}
+                  {i === 1 && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />}
+                  {i === 2 && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />}
+                  {i === 3 && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />}
+                </svg>
               </div>
               <div className="text-[28px] font-black text-stone-900 leading-none">{m.value}</div>
               <div className={`text-xs font-bold mt-1 ${m.accent}`}>{m.label}</div>
@@ -385,7 +390,7 @@ export default function AdminDashboard() {
           <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-stone-900 text-sm">Allocation Progress</h3>
-              <span className="text-xs text-[var(--success)] font-semibold">↗ 23% this week</span>
+              <span className="text-xs text-[var(--success)] font-semibold">+23% this week</span>
             </div>
             <div className="space-y-3">
               {[
@@ -552,7 +557,7 @@ export default function AdminDashboard() {
                   >
                     <div className="flex items-center justify-between">
                       <span>{h.code} · {h.name}</span>
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${h.genderAllowed === "Female" ? "bg-pink-100 text-pink-700" : "bg-blue-100 text-blue-700"}`}>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${h.genderAllowed === "Female" ? "bg-orange-50 text-orange-700" : "bg-stone-100 text-stone-700"}`}>
                         {h.genderAllowed === "Female" ? "GH" : "BH"}
                       </span>
                     </div>
@@ -582,7 +587,9 @@ export default function AdminDashboard() {
                     </div>
                   ) : hostelRooms.length === 0 ? (
                     <div className="text-center py-16 bg-white border border-[var(--border)] rounded-2xl">
-                      <div className="text-5xl mb-3">🚪</div>
+                      <div className="w-10 h-10 mx-auto mb-3 rounded-full bg-stone-100 flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
+                      </div>
                       <h3 className="text-base font-bold text-stone-800">No Rooms Configured</h3>
                       <p className="text-sm text-stone-500 mt-1">Click &quot;Add Room&quot; to create rooms for {selectedHostel.code}.</p>
                     </div>
@@ -646,7 +653,7 @@ export default function AdminDashboard() {
                   rel="noreferrer"
                   className="btn-secondary text-xs font-bold px-3.5 py-2 rounded-xl border border-stone-300 flex items-center gap-1.5"
                 >
-                  📥 Export CSV Report
+                  Export CSV Report
                 </a>
                 <div className="filter-bar overflow-x-auto">
                   {["ALL", "SUBMITTED", "UNDER_REVIEW", "ALLOCATED", "REJECTED"].map((s) => (
@@ -698,19 +705,24 @@ export default function AdminDashboard() {
                       )}
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-                      {app.status !== "UNDER_REVIEW" && (
-                        <button onClick={() => updateAppStatus(app, "UNDER_REVIEW")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors">
+                      {app.status !== "UNDER_REVIEW" && app.status !== "ALLOCATED" && app.status !== "REJECTED" && (
+                        <button onClick={() => updateAppStatus(app, "UNDER_REVIEW")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors">
                           Review
                         </button>
                       )}
-                      {app.status !== "ALLOCATED" && (
+                      {app.status !== "ALLOCATED" && app.status !== "REJECTED" && (
                         <button onClick={() => updateAppStatus(app, "ALLOCATED")} className="btn-primary text-xs px-3.5 py-2 rounded-xl">
                           Allocate
                         </button>
                       )}
-                      {app.status !== "REJECTED" && (
+                      {app.status !== "REJECTED" && app.status !== "ALLOCATED" && (
                         <button onClick={() => updateAppStatus(app, "REJECTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-100 bg-red-50 text-red-600 hover:bg-red-100 transition-colors">
                           Reject
+                        </button>
+                      )}
+                      {(app.status === "ALLOCATED" || app.status === "REJECTED") && (
+                        <button onClick={() => updateAppStatus(app, "SUBMITTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 transition-colors">
+                          Reopen
                         </button>
                       )}
                     </div>
@@ -789,7 +801,7 @@ export default function AdminDashboard() {
                   rel="noreferrer"
                   className="btn-primary text-xs px-3.5 py-2 rounded-xl"
                 >
-                  📥 Export CSV
+                  Export CSV
                 </a>
               </div>
             </div>
@@ -980,7 +992,7 @@ export default function AdminDashboard() {
                     "Gender-Hostel & Cross-Gender Room Swap Enforcement",
                   ]).map((g, idx) => (
                     <li key={idx} className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center">✓</span>
+                      <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs">OK</span>
                       <span>{g}</span>
                     </li>
                   ))}
@@ -1139,7 +1151,9 @@ export default function AdminDashboard() {
       {deleteConfirmation && (
         <div className="modal-overlay" onClick={() => setDeleteConfirmation(null)}>
           <div className="modal-card w-full max-w-sm p-7 text-center" onClick={(e) => e.stopPropagation()}>
-            <div className="w-14 h-14 rounded-2xl bg-red-50 border border-red-200 text-red-500 text-2xl flex items-center justify-center mx-auto mb-4">⚠</div>
+            <div className="w-14 h-14 rounded-2xl bg-red-50 border border-red-200 text-red-500 flex items-center justify-center mx-auto mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+            </div>
             <h3 className="text-lg font-black text-stone-900 mb-1">Confirm Deletion</h3>
             <p className="text-sm text-stone-500 mb-6">
               Delete <strong className="text-stone-900">

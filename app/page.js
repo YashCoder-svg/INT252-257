@@ -840,12 +840,12 @@ export default function Home() {
                   href="/student/login"
                   className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-base transition-colors"
                 >
-                  <span>👤 Enter Student Portal</span>
+                  <span>Enter Student Portal</span>
                   <ChevronRightIcon className="w-5 h-5" />
                 </Link>
                 <a
                   href="#hostels"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white/10 backdrop-blur-sm border border-white/30 hover:bg-white/20 text-white font-semibold text-base transition-all"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white/15 border border-white/30 hover:bg-white/25 text-white font-semibold text-base transition-colors"
                 >
                   <span>Browse Campus Halls →</span>
                 </a>
@@ -1539,7 +1539,7 @@ export default function Home() {
             CALL TO ACTION BANNER
             ══════════════════════════════════════════ */}
         <section className="w-full py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
-          <div className="bg-gradient-to-r from-orange-500 to-[var(--primary-dark)] text-white rounded-3xl p-8 sm:p-14 shadow-lg">
+          <div className="bg-[var(--primary)] text-white rounded-2xl p-8 sm:p-14 shadow-sm border border-orange-600/20">
             <h2 className="text-2xl sm:text-4xl font-black mb-3">
               Ready to Book Your Recommended BH or GH Hostel?
             </h2>

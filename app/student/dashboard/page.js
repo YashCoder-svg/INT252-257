@@ -52,7 +52,7 @@ function getFallbackImagesForHostel(h) {
 function StatusBadge({ status }) {
   const map = {
     ALLOCATED: "bg-green-100 text-green-700",
-    UNDER_REVIEW: "bg-blue-100 text-blue-700",
+    UNDER_REVIEW: "bg-stone-100 text-stone-700",
     REJECTED: "bg-red-100 text-red-700",
     SUBMITTED: "bg-amber-100 text-amber-700",
   };
@@ -82,7 +82,7 @@ export default function StudentDashboard() {
 
   // Booking state
   const [selectedCategory, setSelectedCategory] = useState(ROOM_CATEGORIES[0]);
-  const [selectedHostel, setSelectedHostel] = useState(STATIC_HOSTELS[0]);
+  const [selectedHostel, setSelectedHostel] = useState(null);
   const [consentGiven, setConsentGiven] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
@@ -219,13 +219,23 @@ export default function StudentDashboard() {
             ...getFallbackImagesForHostel(h),
           }));
           setAllHostels(enriched);
+          // Auto-select first real hostel matching student gender
+          const gender = localStorage.getItem("lpu_student_gender") || "Male";
+          const firstReal = enriched.find((h) => h.genderAllowed === gender);
+          if (firstReal) setSelectedHostel(firstReal);
         }
       })
       .catch(() => {});
-    fetch("http://localhost:5000/api/applications")
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/applications?roll=${studentRoll}`)
       .then((r) => r.json())
       .then((d) => {
-        if (!c && d.success) setMyApplications(d.data);
+        if (!c && d.success) {
+          // Only show THIS student's applications
+          const mine = (d.data || []).filter(
+            (a) => String(a.studentRollNumber) === String(studentRoll)
+          );
+          setMyApplications(mine);
+        }
       })
       .catch(() => {});
     return () => {
@@ -641,7 +651,7 @@ export default function StudentDashboard() {
                       <div className="flex items-center justify-between mb-0.5">
                         <span className="text-xs font-black text-stone-900">{cat.label}</span>
                         {selectedCategory?.id === cat.id && (
-                          <span className="text-xs font-bold text-[var(--primary)]">✓ Selected</span>
+                          <span className="text-xs font-bold text-[var(--primary)]">Selected</span>
                         )}
                       </div>
                       <div className="text-[11px] text-stone-500">{cat.desc}</div>
@@ -764,7 +774,7 @@ export default function StudentDashboard() {
                       <div className="p-4">
                         <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-gradient-to-r from-orange-400 to-[var(--primary)] rounded-full"
+                            className="h-full bg-[var(--primary)] rounded-full"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -879,17 +889,6 @@ export default function StudentDashboard() {
                           className="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors"
                         >
                           View Existing Application →
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const freshRoll = `1239${Math.floor(1000 + Math.random() * 8999)}`;
-                            setBookingForm((prev) => ({ ...prev, studentRollNumber: freshRoll }));
-                            setBookingError(null);
-                          }}
-                          className="text-xs font-bold px-3 py-1.5 rounded-lg bg-white border border-red-300 text-red-800 hover:bg-red-100 transition-colors"
-                        >
-                          Use Fresh Demo UMS ID
                         </button>
                       </div>
                     )}
@@ -1032,8 +1031,8 @@ export default function StudentDashboard() {
         {/* ── Confirmation Screen ── */}
         {(activeTab === "book" || activeTab === "group") && confirmation && (
           <div className="bg-white border border-[var(--border)] rounded-2xl p-10 text-center max-w-lg mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-green-50 border border-green-200 text-green-600 text-3xl flex items-center justify-center mx-auto mb-4">
-              ✓
+            <div className="w-16 h-16 rounded-2xl bg-green-50 border border-green-200 text-green-600 flex items-center justify-center mx-auto mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
             </div>
             <h3 className="text-2xl font-black text-stone-900 mb-1">Booking Submitted!</h3>
             <p className="text-sm text-stone-500 mb-6">
@@ -1092,8 +1091,8 @@ export default function StudentDashboard() {
 
               {waitlistSubmitted ? (
                 <div className="text-center py-8">
-                  <div className="w-14 h-14 rounded-2xl bg-orange-50 border border-orange-200 text-[var(--primary)] text-2xl flex items-center justify-center mx-auto mb-4">
-                    ✓
+                  <div className="w-14 h-14 rounded-2xl bg-orange-50 border border-orange-200 text-[var(--primary)] flex items-center justify-center mx-auto mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
                   </div>
                   <h4 className="font-bold text-stone-900 mb-1">Added to Wait List</h4>
                   <p className="text-sm text-stone-500 mb-4">
@@ -1198,7 +1197,9 @@ export default function StudentDashboard() {
 
             {myApplications.length === 0 ? (
               <div className="text-center py-20 bg-white border border-[var(--border)] rounded-2xl">
-                <div className="text-5xl mb-3">📋</div>
+                <div className="w-10 h-10 mx-auto mb-3 rounded-full bg-stone-100 flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                </div>
                 <h3 className="font-bold text-stone-800">No Applications Yet</h3>
                 <p className="text-sm text-stone-500 mt-1 mb-5">
                   Submit an Individual or Group Booking to get started.
@@ -1219,7 +1220,7 @@ export default function StudentDashboard() {
                         <span className="font-mono font-black text-stone-900">{app.applicationId}</span>
                         <StatusBadge status={app.status} />
                         {app.bookingMode === "group" && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
                             Group
                           </span>
                         )}
@@ -1290,13 +1291,13 @@ export default function StudentDashboard() {
                                 <div style="font-family:monospace;font-weight:800;font-size:13px;color:#9a3412;">QR VERIFICATION TOKEN: LPU-QR-2026-${String(app.studentRollNumber).slice(-4)}-${hCode}</div>
                                 <p style="margin:4px 0 0;font-size:11px;color:#57534e;">Digitally signed by Office of the Chief Warden, LPU Phagwara · Present at Turnstile Gate</p>
                               </div>
-                              <button class="btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+                              <button class="btn" onclick="window.print()">Print / Save as PDF</button>
                             </div></body></html>`);
                           w.document.close();
                         }}
                         className="text-xs font-bold px-3.5 py-2 rounded-xl bg-orange-50 text-[var(--primary)] border border-orange-200 hover:bg-orange-100 transition-colors"
                       >
-                        📄 Allotment Letter &amp; QR Pass
+                        Allotment Letter &amp; QR Pass
                       </button>
                     </div>
                   </div>

@@ -115,7 +115,12 @@ export default function StudentLogin() {
   const [successMsg, setSuccessMsg] = useState("");
 
   useEffect(() => {
+    // If already authenticated, redirect to dashboard
     try {
+      if (localStorage.getItem("lpu_student_authenticated") === "true") {
+        window.location.href = "/student/dashboard";
+        return;
+      }
       const params = new URLSearchParams(window.location.search);
       const demoError = params.get("demoError");
       if (demoError === "unauthorized") {
@@ -731,7 +736,7 @@ export default function StudentLogin() {
                   <input
                     type={showPassword ? "text" : "password"}
                     required
-                    placeholder={mode === "register" ? "Min 6 characters" : "Demo: password123"}
+                    placeholder={mode === "register" ? "Min 6 characters" : "Enter your UMS password"}
                     value={formData.password}
                     onChange={(e) => {
                       setFormData({ ...formData, password: e.target.value });
@@ -798,45 +803,43 @@ export default function StudentLogin() {
           </div>
         </div>
 
-        {/* ── RIGHT COLUMN: Matched-Height Visual Campus & Wing Preview ── */}
-        <div className="lg:col-span-5 bg-stone-900 text-white p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
-          <div className="relative z-10">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-300 text-[11px] font-bold mb-4">
-              <span>★</span>
-              <span>{activeRec.badge}</span>
+        {/* ── RIGHT COLUMN: Campus & Hostel Info ── */}
+        <div className="lg:col-span-5 bg-stone-50 border-l border-stone-200 p-6 sm:p-8 flex flex-col justify-between">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-orange-600 mb-3">
+              {activeRec.badge}
             </div>
 
-            <h2 className="text-xl sm:text-2xl font-black text-white leading-tight mb-1.5">
+            <h2 className="text-xl sm:text-2xl font-black text-stone-900 leading-tight mb-1.5">
               {activeRec.title}
             </h2>
-            <p className="text-xs text-stone-300 leading-relaxed mb-4">
+            <p className="text-xs text-stone-500 leading-relaxed mb-5">
               {activeRec.desc}
             </p>
 
             {/* Primary Building Preview */}
-            <div className="relative h-44 w-full rounded-2xl overflow-hidden border border-white/15 mb-4 shadow-lg">
+            <div className="relative h-44 w-full rounded-lg overflow-hidden border border-stone-200 mb-5">
               <img
                 src={activeRec.buildingImg}
                 alt={activeRec.title}
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-              <div className="absolute bottom-3 left-3 right-3">
-                <div className="text-xs font-bold text-orange-300">Top Recommended Block</div>
+              <div className="absolute bottom-0 left-0 right-0 bg-stone-900/70 px-3 py-2">
+                <div className="text-[10px] font-bold text-orange-300">Top Recommended Block</div>
                 <div className="text-sm font-black text-white">{activeRec.topPick}</div>
               </div>
             </div>
 
             {/* Eligible Block Chips */}
-            <div className="mb-4">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1.5">
+            <div className="mb-5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-2">
                 Assigned Residential Wing Blocks ({activeRec.blocks.length} Towers)
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {activeRec.blocks.map((code) => (
                   <span
                     key={code}
-                    className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-white font-bold text-xs"
+                    className="px-2.5 py-1 rounded-md bg-white border border-stone-200 text-stone-700 font-bold text-xs"
                   >
                     {code}
                   </span>
@@ -844,42 +847,42 @@ export default function StudentLogin() {
               </div>
             </div>
 
-            {/* Interior Room Preview Row */}
+            {/* Room type row */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl overflow-hidden border border-white/10 bg-white/5">
+              <div className="rounded-lg overflow-hidden border border-stone-200 bg-white">
                 <img
                   src="/images/lpu/boys-hostel-room.webp"
                   alt="LPU Boys Hostel Room"
                   className="w-full h-20 object-cover"
                 />
                 <div className="p-2">
-                  <div className="text-[11px] font-bold text-white">Boys Wing (BH-1..9)</div>
+                  <div className="text-[11px] font-bold text-stone-800">Boys Wing (BH-1..9)</div>
                   <div className="text-[10px] text-stone-400">AC / Non-AC 2–4 Seater</div>
                 </div>
               </div>
-              <div className="rounded-xl overflow-hidden border border-white/10 bg-white/5">
+              <div className="rounded-lg overflow-hidden border border-stone-200 bg-white">
                 <img
                   src="/images/lpu/girls-hostel-room.webp"
                   alt="LPU Girls Hostel Room"
                   className="w-full h-20 object-cover"
                 />
                 <div className="p-2">
-                  <div className="text-[11px] font-bold text-white">Girls Wing (GH-1..3)</div>
+                  <div className="text-[11px] font-bold text-stone-800">Girls Wing (GH-1..3)</div>
                   <div className="text-[10px] text-stone-400">Gated Enclave Suites</div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Security Footer Card */}
-          <div className="relative z-10 mt-5 pt-4 border-t border-white/10 flex items-center gap-3">
+          {/* Security Footer */}
+          <div className="mt-5 pt-4 border-t border-stone-200 flex items-center gap-3">
             <img
               src="/images/lpu/turnstile-gates.jpg"
               alt="Biometric Turnstile Security"
-              className="w-14 h-12 rounded-lg object-cover border border-white/15 flex-shrink-0"
+              className="w-14 h-12 rounded-lg object-cover border border-stone-200 flex-shrink-0"
             />
-            <div className="text-[11px] text-stone-300 leading-snug">
-              <strong className="text-white block">Biometric Turnstile &amp; 24/7 Warden Security</strong>
+            <div className="text-[11px] text-stone-500 leading-snug">
+              <strong className="text-stone-800 block">Biometric Turnstile &amp; 24/7 Warden Security</strong>
               Automated gate entry, FSSAI dining halls, and Uni-Hospital support.
             </div>
           </div>

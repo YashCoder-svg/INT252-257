@@ -454,7 +454,7 @@ input:focus, select:focus, textarea:focus {
    ═══════════════════════════════════════════════ */
 
 .status-submitted  { background:#FEF3C7; color:#92400E; border:1px solid #FDE68A; }
-.status-review     { background:#EFF6FF; color:#1E40AF; border:1px solid #BFDBFE; }
+.status-review     { background:#F5F5F4; color:#57534E; border:1px solid #D6D3D1; }
 .status-allocated  { background:#DCFCE7; color:#166534; border:1px solid #BBF7D0; }
 .status-rejected   { background:#FEF2F2; color:#991B1B; border:1px solid #FECACA; }
 
