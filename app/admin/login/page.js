@@ -3,30 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import LpuLogo from "../../components/LpuLogo";
 
-const API_BASE = "http://localhost:5000/api";
-
-const REGISTERED_ADMINS = [
-  {
-    adminId: "admin_lpu",
-    password: "adminpassword",
-    role: "Chief Hostel Warden (BH & GH)",
-  },
-  {
-    adminId: "admin@lpu.co.in",
-    password: "adminpassword",
-    role: "Central Residential Administrator",
-  },
-  {
-    adminId: "warden_bh",
-    password: "adminpassword",
-    role: "Boys Hostels Warden (BH-1 to BH-9)",
-  },
-  {
-    adminId: "warden_gh",
-    password: "adminpassword",
-    role: "Girls Hostels Warden (GH-1 to GH-3)",
-  },
-];
+const API_BASE = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api`;
 
 export default function AdminLogin() {
   const [formData, setFormData] = useState({ adminId: "", password: "" });
@@ -35,41 +12,16 @@ export default function AdminLogin() {
   const [authError, setAuthError] = useState(null);
 
   useEffect(() => {
-    // If already authenticated, redirect to dashboard
+    // If already authenticated with a token, redirect to dashboard
     try {
-      if (localStorage.getItem("lpu_admin_authenticated") === "true") {
+      if (
+        localStorage.getItem("lpu_admin_authenticated") === "true" &&
+        localStorage.getItem("lpu_admin_token")
+      ) {
         window.location.href = "/admin/dashboard";
-        return;
-      }
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("demoError") === "unauthorized") {
-        setFormData({ adminId: "unregistered_warden", password: "wrongpassword123" });
-        setAuthError({
-          status: "401 UNAUTHORIZED",
-          code: "UNREGISTERED_ADMIN",
-          title: "401 Unauthorized — Unregistered Administrator",
-          message:
-            "Unauthorized Access: Administrator ID 'unregistered_warden' is not registered in the LPU Warden & Admin Directory. Access to the Warden Control Panel is strictly restricted.",
-        });
       }
     } catch (_) {}
   }, []);
-
-  const handleAutofill = (adminId = "admin_lpu") => {
-    setFormData({ adminId, password: "adminpassword" });
-    setAuthError(null);
-  };
-
-  const handleTestUnauthorized = () => {
-    setFormData({ adminId: "unregistered_warden", password: "wrongpassword123" });
-    setAuthError({
-      status: "401 UNAUTHORIZED",
-      code: "UNREGISTERED_ADMIN",
-      title: "401 Unauthorized — Unregistered Administrator",
-      message:
-        "Unauthorized Access: Administrator ID 'unregistered_warden' is not registered in the LPU Warden & Admin Directory. Access to the Warden Control Panel is strictly restricted.",
-    });
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -90,7 +42,6 @@ export default function AdminLogin() {
 
     setLoading(true);
 
-    let apiSuccess = false;
     try {
       const res = await fetch(`${API_BASE}/admin-auth/login`, {
         method: "POST",
@@ -101,61 +52,34 @@ export default function AdminLogin() {
           password: cleanPassword,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
-      if (res.ok && data.success) {
-        apiSuccess = true;
-        if (data.token) {
-          localStorage.setItem("lpu_admin_token", data.token);
-        }
-      } else if (res.status === 401 || res.status === 403 || res.status === 400) {
+      if (!res.ok || !data.success || !data.token) {
         setLoading(false);
         setAuthError({
-          status: `${res.status} UNAUTHORIZED`,
+          status: `${res.status || 401} UNAUTHORIZED`,
           code: data.code || "UNAUTHORIZED_ADMIN",
-          title: data.error || "401 Unauthorized — Access Denied",
+          title: data.error || "Unauthorized — Access Denied",
           message:
             data.message ||
-            "Unauthorized Access: Invalid or unregistered Administrator credentials.",
-        });
-        return;
-      }
-    } catch (_) {}
-
-    if (!apiSuccess) {
-      const matchedAdmin = REGISTERED_ADMINS.find((a) => a.adminId === cleanId);
-
-      if (!matchedAdmin) {
-        setLoading(false);
-        setAuthError({
-          status: "401 UNAUTHORIZED",
-          code: "UNREGISTERED_ADMIN",
-          title: "401 Unauthorized — Unregistered Administrator",
-          message: `Unauthorized Access: Administrator ID '${cleanId}' is not registered in the LPU Warden & Admin Directory. Access Denied.`,
+            "Invalid or unregistered Administrator credentials.",
         });
         return;
       }
 
-      if (matchedAdmin.password !== cleanPassword) {
-        setLoading(false);
-        setAuthError({
-          status: "401 UNAUTHORIZED",
-          code: "INVALID_ADMIN_PASSWORD",
-          title: "401 Unauthorized — Wrong Admin Password",
-          message: `Unauthorized Access: Invalid password entered for Administrator '${cleanId}'. Access to Warden Panel denied.`,
-        });
-        return;
-      }
-    }
-
-    try {
+      localStorage.setItem("lpu_admin_token", data.token);
       localStorage.setItem("lpu_admin_id", cleanId);
       localStorage.setItem("lpu_admin_authenticated", "true");
-    } catch (_) {}
-
-    setTimeout(() => {
       window.location.href = "/admin/dashboard";
-    }, 350);
+    } catch (_) {
+      setLoading(false);
+      setAuthError({
+        status: "503 SERVICE UNAVAILABLE",
+        code: "SERVER_UNREACHABLE",
+        title: "Authentication Server Unreachable",
+        message: "Unable to verify administrator credentials with the server. Please try again.",
+      });
+    }
   };
 
   return (
@@ -271,7 +195,7 @@ export default function AdminLogin() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. admin_lpu"
+                  placeholder="Enter administrator ID"
                   value={formData.adminId}
                   onChange={(e) => {
                     setFormData({ ...formData, adminId: e.target.value });

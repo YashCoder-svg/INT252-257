@@ -3,81 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import LpuLogo from "../../components/LpuLogo";
 
-const API_BASE = "http://localhost:5000/api";
-
-// Registered LPU UMS Student Directory (synced with MongoDB seeder & local fallback)
-const DEFAULT_REGISTERED_STUDENTS = [
-  {
-    regNo: "12304567",
-    password: "password123",
-    name: "Arjun Sharma",
-    email: "arjun.sharma@student.lpu.co.in",
-    gender: "Male",
-    department: "Computer Science",
-    year: 2,
-    cgpa: 8.5,
-  },
-  {
-    regNo: "12304568",
-    password: "password123",
-    name: "Priya Patel",
-    email: "priya.patel@student.lpu.co.in",
-    gender: "Female",
-    department: "Electronics",
-    year: 1,
-    cgpa: 9.2,
-  },
-  {
-    regNo: "12345678",
-    password: "password123",
-    name: "Arjun Sharma",
-    email: "arjun.sharma@student.lpu.co.in",
-    gender: "Male",
-    department: "Computer Science",
-    year: 2,
-    cgpa: 8.5,
-  },
-  {
-    regNo: "12345679",
-    password: "password123",
-    name: "Priya Patel",
-    email: "priya.patel@student.lpu.co.in",
-    gender: "Female",
-    department: "Electronics",
-    year: 1,
-    cgpa: 9.2,
-  },
-  {
-    regNo: "12345680",
-    password: "password123",
-    name: "Rahul Verma",
-    email: "rahul.verma@student.lpu.co.in",
-    gender: "Male",
-    department: "Business Administration",
-    year: 3,
-    cgpa: 7.8,
-  },
-  {
-    regNo: "12345681",
-    password: "password123",
-    name: "Sneha Singh",
-    email: "sneha.singh@student.lpu.co.in",
-    gender: "Female",
-    department: "Information Technology",
-    year: 2,
-    cgpa: 8.9,
-  },
-  {
-    regNo: "12345682",
-    password: "password123",
-    name: "Aditya Kumar",
-    email: "aditya.kumar@student.lpu.co.in",
-    gender: "Male",
-    department: "Mechanical Engineering",
-    year: 4,
-    cgpa: 8.1,
-  },
-];
+const API_BASE = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api`;
 
 const GENDER_RECOMMENDATIONS = {
   Male: {
@@ -115,99 +41,16 @@ export default function StudentLogin() {
   const [successMsg, setSuccessMsg] = useState("");
 
   useEffect(() => {
-    // If already authenticated, redirect to dashboard
+    // If already authenticated with a valid token, redirect to dashboard
     try {
-      if (localStorage.getItem("lpu_student_authenticated") === "true") {
+      if (
+        localStorage.getItem("lpu_student_authenticated") === "true" &&
+        localStorage.getItem("lpu_student_token")
+      ) {
         window.location.href = "/student/dashboard";
-        return;
-      }
-      const params = new URLSearchParams(window.location.search);
-      const demoError = params.get("demoError");
-      if (demoError === "unauthorized") {
-        setFormData({
-          regNo: "99998888",
-          password: "wrongpassword",
-          gender: "Male",
-          studentName: "",
-          department: "Computer Science",
-        });
-        setAuthError({
-          status: "401 UNAUTHORIZED",
-          code: "UNREGISTERED_STUDENT",
-          title: "401 Unauthorized — Unregistered UMS ID",
-          message:
-            "Unauthorized Access: Registration Number '99998888' is not registered in the LPU UMS Hostel Portal. Only verified university students with registered UMS credentials can sign in.",
-        });
-      } else if (demoError === "conflict") {
-        setMode("register");
-        setFormData({
-          regNo: "12304567",
-          password: "password123",
-          gender: "Male",
-          studentName: "Arjun Sharma",
-          department: "Computer Science",
-        });
-        setAuthError({
-          status: "409 CONFLICT",
-          code: "ALREADY_REGISTERED",
-          title: "409 Conflict — Duplicate UMS Account / Active Application",
-          message:
-            "Server-Side Duplicate Protection: Registration Number '12304567' (Arjun Sharma) already has an active registered UMS account and submitted hostel application (APP-2026-3125817). Duplicate records are blocked.",
-        });
       }
     } catch (_) {}
   }, []);
-
-  const getRegisteredList = () => {
-    try {
-      const custom = JSON.parse(localStorage.getItem("lpu_custom_registered_students") || "[]");
-      return [...DEFAULT_REGISTERED_STUDENTS, ...custom];
-    } catch (_) {
-      return DEFAULT_REGISTERED_STUDENTS;
-    }
-  };
-
-  const handleAutofill = (genderChoice = "Male") => {
-    setMode("login");
-    if (genderChoice === "Female") {
-      setFormData({
-        regNo: "12304568",
-        password: "password123",
-        gender: "Female",
-        studentName: "Priya Patel",
-        department: "Electronics",
-      });
-    } else {
-      setFormData({
-        regNo: "12304567",
-        password: "password123",
-        gender: "Male",
-        studentName: "Arjun Sharma",
-        department: "Computer Science",
-      });
-    }
-    setAuthError(null);
-    setSuccessMsg("");
-  };
-
-  const handleTestUnauthorized = () => {
-    setMode("login");
-    setFormData({
-      regNo: "99998888",
-      password: "wrongpassword",
-      gender: "Male",
-      studentName: "",
-      department: "Computer Science",
-    });
-    setAuthError({
-      status: "401 UNAUTHORIZED",
-      code: "UNREGISTERED_STUDENT",
-      title: "Unauthorized Access — Unregistered UMS ID",
-      message:
-        "Registration Number '99998888' is not registered in the LPU UMS Hostel Portal. Only verified university students with registered UMS credentials can sign in.",
-    });
-    setSuccessMsg("");
-  };
 
   const handleGenderSelect = (selectedGender) => {
     setFormData((prev) => ({
@@ -256,23 +99,12 @@ export default function StudentLogin() {
       return;
     }
 
-    if (cleanPassword.length < 6) {
+    if (cleanPassword.length < 8) {
       setAuthError({
         status: "400 BAD REQUEST",
         code: "WEAK_PASSWORD",
         title: "Password Too Short",
-        message: "Password must be at least 6 characters long for security compliance.",
-      });
-      return;
-    }
-
-    const existing = getRegisteredList().find((s) => s.regNo === cleanRoll);
-    if (existing) {
-      setAuthError({
-        status: "409 CONFLICT",
-        code: "ALREADY_REGISTERED",
-        title: "409 Conflict — UMS ID Already Registered",
-        message: `Registration Number '${cleanRoll}' (${existing.name}) is already registered. Duplicate accounts are blocked.`,
+        message: "Password must be at least 8 characters long for security compliance.",
       });
       return;
     }
@@ -290,37 +122,30 @@ export default function StudentLogin() {
           department: formData.department || "Computer Science",
         }),
       });
-      if (res.status === 409) {
-        const d = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
         setLoading(false);
         setAuthError({
-          status: "409 CONFLICT",
-          code: "ALREADY_REGISTERED",
-          title: "409 Conflict — UMS ID Already Registered",
-          message: d.message || `Registration Number '${cleanRoll}' is already registered in MongoDB.`,
+          status: res.status === 409 ? "409 CONFLICT" : `${res.status} ERROR`,
+          code: data.code || "REGISTRATION_FAILED",
+          title: data.error || "Registration Failed",
+          message: data.message || "Unable to register this UMS ID.",
         });
         return;
       }
-    } catch (_) {}
 
-    try {
-      const custom = JSON.parse(localStorage.getItem("lpu_custom_registered_students") || "[]");
-      custom.push({
-        regNo: cleanRoll,
-        password: cleanPassword,
-        name: cleanName,
-        email: `${cleanRoll}@student.lpu.co.in`,
-        gender: formData.gender,
-        department: formData.department || "Computer Science",
-        year: 2,
-        cgpa: 8.4,
+      setLoading(false);
+      setMode("login");
+      setSuccessMsg(`UMS ID ${cleanRoll} (${cleanName}) registered. Please sign in below.`);
+    } catch (_) {
+      setLoading(false);
+      setAuthError({
+        status: "503 SERVICE UNAVAILABLE",
+        code: "SERVER_UNREACHABLE",
+        title: "Authentication Server Unreachable",
+        message: "Unable to reach the authentication service. Please try again shortly.",
       });
-      localStorage.setItem("lpu_custom_registered_students", JSON.stringify(custom));
-    } catch (_) {}
-
-    setLoading(false);
-    setMode("login");
-    setSuccessMsg(`UMS ID ${cleanRoll} (${cleanName}) registered! You can now sign in below.`);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -363,9 +188,6 @@ export default function StudentLogin() {
 
     setLoading(true);
 
-    let apiHandled = false;
-    let verifiedStudent = null;
-
     try {
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: "POST",
@@ -376,84 +198,23 @@ export default function StudentLogin() {
           gender: formData.gender,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
-      if (res.ok && data.success) {
-        apiHandled = true;
-        verifiedStudent = data.student || {
-          rollNumber: cleanRoll,
-          name: formData.gender === "Female" ? "Priya Patel" : "Arjun Sharma",
-          gender: formData.gender,
-        };
-        if (data.token) {
-          localStorage.setItem("lpu_student_token", data.token);
-        }
-      } else if (res.status === 401 || res.status === 403 || res.status === 400) {
-        const localCustom = getRegisteredList().find((s) => s.regNo === cleanRoll);
-        if (!localCustom) {
-          setLoading(false);
-          setAuthError({
-            status: `${res.status} UNAUTHORIZED`,
-            code: data.code || "UNAUTHORIZED",
-            title: data.error || "401 Unauthorized — Access Denied",
-            message:
-              data.message ||
-              "Unauthorized Access: Invalid or unregistered Registration Number / Password.",
-          });
-          return;
-        }
-      }
-    } catch (_) {}
-
-    if (!apiHandled) {
-      const registeredList = getRegisteredList();
-      const matchedStudent = registeredList.find((s) => s.regNo === cleanRoll);
-
-      if (!matchedStudent) {
+      if (!res.ok || !data.success || !data.token || !data.student) {
         setLoading(false);
         setAuthError({
-          status: "401 UNAUTHORIZED",
-          code: "UNREGISTERED_STUDENT",
-          title: "401 Unauthorized — Unregistered Student",
-          message: `Unauthorized Access: Registration Number '${cleanRoll}' is not registered in the LPU UMS Hostel Portal. Please use a registered UMS ID or register a new account.`,
+          status: `${res.status || 401} UNAUTHORIZED`,
+          code: data.code || "UNAUTHORIZED",
+          title: data.error || "Unauthorized — Access Denied",
+          message:
+            data.message ||
+            "Invalid or unregistered Registration Number / Password.",
         });
         return;
       }
 
-      if (matchedStudent.password !== cleanPassword) {
-        setLoading(false);
-        setAuthError({
-          status: "401 UNAUTHORIZED",
-          code: "INVALID_PASSWORD",
-          title: "401 Unauthorized — Wrong Password",
-          message: `Unauthorized Access: Incorrect password entered for Registration Number '${cleanRoll}' (${matchedStudent.name}). Please check your password and try again.`,
-        });
-        return;
-      }
-
-      if (matchedStudent.gender !== formData.gender) {
-        setLoading(false);
-        setAuthError({
-          status: "403 FORBIDDEN",
-          code: "GENDER_MISMATCH",
-          title: "403 Forbidden — Gender Policy Mismatch",
-          message: `Unauthorized Selection: UMS ID '${cleanRoll}' (${matchedStudent.name}) is registered as a ${matchedStudent.gender} student. Please select '${matchedStudent.gender}' in Step 1.`,
-        });
-        return;
-      }
-
-      verifiedStudent = {
-        rollNumber: matchedStudent.regNo,
-        name: matchedStudent.name,
-        email: matchedStudent.email,
-        gender: matchedStudent.gender,
-        department: matchedStudent.department,
-        year: matchedStudent.year,
-        cgpa: matchedStudent.cgpa,
-      };
-    }
-
-    try {
+      const verifiedStudent = data.student;
+      localStorage.setItem("lpu_student_token", data.token);
       localStorage.setItem("lpu_student_gender", verifiedStudent.gender);
       localStorage.setItem("lpu_student_roll", verifiedStudent.rollNumber);
       localStorage.setItem("lpu_student_name", verifiedStudent.name);
@@ -462,13 +223,19 @@ export default function StudentLogin() {
       localStorage.setItem("lpu_student_year", String(verifiedStudent.year || "1"));
       localStorage.setItem("lpu_student_cgpa", String(verifiedStudent.cgpa || ""));
       localStorage.setItem("lpu_student_authenticated", "true");
-    } catch (_) {}
 
-    setTimeout(() => {
       window.location.href = `/student/dashboard?gender=${encodeURIComponent(
         verifiedStudent.gender
       )}&roll=${encodeURIComponent(verifiedStudent.rollNumber)}`;
-    }, 350);
+    } catch (_) {
+      setLoading(false);
+      setAuthError({
+        status: "503 SERVICE UNAVAILABLE",
+        code: "SERVER_UNREACHABLE",
+        title: "Authentication Server Unreachable",
+        message: "Unable to verify credentials with the server. Please ensure the backend service is running.",
+      });
+    }
   };
 
   const activeRec = GENDER_RECOMMENDATIONS[formData.gender || "Male"];
@@ -703,7 +470,7 @@ export default function StudentLogin() {
                     type="text"
                     required
                     maxLength={12}
-                    placeholder="8-digit ID (e.g. 12304567)"
+                    placeholder="Enter 8-digit UMS ID"
                     value={formData.regNo}
                     onChange={(e) => {
                       setFormData({ ...formData, regNo: e.target.value });
@@ -736,7 +503,7 @@ export default function StudentLogin() {
                   <input
                     type={showPassword ? "text" : "password"}
                     required
-                    placeholder={mode === "register" ? "Min 6 characters" : "Enter your UMS password"}
+                    placeholder={mode === "register" ? "Min 8 characters" : "Enter your UMS password"}
                     value={formData.password}
                     onChange={(e) => {
                       setFormData({ ...formData, password: e.target.value });

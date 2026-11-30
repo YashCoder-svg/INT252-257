@@ -4,6 +4,7 @@ const Hostel = require("../models/Hostel");
 const Room = require("../models/Room");
 const Bed = require("../models/Bed");
 const Application = require("../models/Application");
+const adminMiddleware = require("../middleware/adminMiddleware");
 
 router.get("/", async (req, res) => {
   try {
@@ -38,8 +39,8 @@ router.get("/", async (req, res) => {
   }
 });
 
-// GET /api/stats/heatmap — Week 13 Floor-Wise Occupancy Heatmap across all 12 LPU Hostels
-router.get("/heatmap", async (req, res) => {
+// GET /api/stats/heatmap — Week 13 Floor-Wise Occupancy Heatmap across all LPU Hostels
+router.get("/heatmap", adminMiddleware, async (req, res) => {
   try {
     const hostels = await Hostel.find().sort({ code: 1 }).lean();
     const rooms = await Room.find().lean();
@@ -103,7 +104,7 @@ router.get("/heatmap", async (req, res) => {
 });
 
 // GET /api/stats/export-csv — Week 13 Exportable CSV Report for Chief Warden
-router.get("/export-csv", async (req, res) => {
+router.get("/export-csv", adminMiddleware, async (req, res) => {
   try {
     const applications = await Application.find().sort({ submittedAt: -1 }).lean();
     const headers = [

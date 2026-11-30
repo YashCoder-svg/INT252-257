@@ -8,35 +8,19 @@ const Hostel = require("../models/Hostel");
 const Room = require("../models/Room");
 const Bed = require("../models/Bed");
 const authMiddleware = require("../middleware/authMiddleware");
-
-const JWT_SECRET = process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026";
+const adminMiddleware = require("../middleware/adminMiddleware");
+const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
 
 // GET /api/applications
-// Rejects student tokens with 403 Forbidden (Negative Access Test), allows Admin token or dashboard read
-router.get("/", async (req, res) => {
+// Admin sees all applications; Student sees only their own (or 403 if ?roll= differs)
+router.get("/", studentOrAdminMiddleware, async (req, res) => {
   try {
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      try {
-        const token = authHeader.split(" ")[1];
-        const decoded = jwt.verify(token, JWT_SECRET);
-        if (decoded.role !== "admin" || !decoded.adminId) {
-          return res.status(403).json({
-            success: false,
-            code: "FORBIDDEN_ROLE",
-            message: "403 Forbidden: Student role is not authorized to access Admin application records.",
-          });
-        }
-      } catch (err) {
-        return res.status(401).json({
-          success: false,
-          message: "Invalid or expired authorization token.",
-        });
-      }
-    }
-
     const { status, search } = req.query;
     const query = {};
+
+    if (req.user && !req.admin) {
+      query.studentRollNumber = req.user.rollNumber;
+    }
 
     if (status && status !== "ALL") {
       query.status = status;
@@ -79,22 +63,10 @@ router.get("/my", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/applications - Create new hostel application
-router.post("/", async (req, res) => {
+// POST /api/applications - Create new hostel application (authenticated student)
+router.post("/", authMiddleware, async (req, res) => {
   try {
-    let rollFromToken = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      try {
-        const decoded = jwt.verify(authHeader.split(" ")[1], JWT_SECRET);
-        rollFromToken = decoded.rollNumber;
-      } catch (_) {
-        return res.status(401).json({
-          success: false,
-          message: "Invalid or expired token.",
-        });
-      }
-    }
+    const rollFromToken = req.user.rollNumber;
 
     const rawRoll = rollFromToken || req.body.studentRollNumber;
     if (!rawRoll) {
@@ -243,8 +215,8 @@ router.post("/", async (req, res) => {
   }
 });
 
-// PATCH /api/applications/:id/status - Update status or allocate room/bed
-router.patch("/:id/status", async (req, res) => {
+// PATCH /api/applications/:id/status - Update status or allocate room/bed (Admin only)
+router.patch("/:id/status", adminMiddleware, async (req, res) => {
   try {
     const { status } = req.body;
     const allowed = ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "ALLOCATED", "REJECTED"];
@@ -310,7 +282,7 @@ router.patch("/:id/status", async (req, res) => {
 });
 
 // GET /api/applications/:id/allotment-pass — Week 13 Official Digital Hostel Allotment Letter & QR Pass
-router.get("/:id/allotment-pass", async (req, res) => {
+router.get("/:id/allotment-pass", studentOrAdminMiddleware, async (req, res) => {
   try {
     const paramId = req.params.id;
     let appDoc = null;
@@ -329,6 +301,14 @@ router.get("/:id/allotment-pass", async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Application record not found for Allotment Pass generation.",
+      });
+    }
+
+    if (req.user && !req.admin && String(appDoc.studentRollNumber) !== String(req.user.rollNumber)) {
+      return res.status(403).json({
+        success: false,
+        code: "FORBIDDEN",
+        message: "You are not authorized to access another student's allotment pass.",
       });
     }
 

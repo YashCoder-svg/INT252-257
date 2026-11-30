@@ -3,7 +3,15 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import LpuLogo from "../../components/LpuLogo";
 
-const API = "http://localhost:5000/api";
+const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api`;
+
+function getAdminHeaders(withJson = false) {
+  const token = typeof window !== "undefined" ? localStorage.getItem("lpu_admin_token") : null;
+  return {
+    ...(withJson ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
 
 // ── Static fallback data with Real LPU Hostel Photos ──
 const STATIC_HOSTELS = [
@@ -82,10 +90,14 @@ export default function AdminDashboard() {
   const [showAddRoom,      setShowAddRoom]      = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
 
-  // Auth guard — redirect to login if not authenticated
+  // Auth guard — redirect to login if not authenticated or missing JWT
   useEffect(() => {
     const auth = localStorage.getItem("lpu_admin_authenticated");
-    if (!auth) {
+    const token = localStorage.getItem("lpu_admin_token");
+    if (!auth || !token) {
+      localStorage.removeItem("lpu_admin_authenticated");
+      localStorage.removeItem("lpu_admin_token");
+      localStorage.removeItem("lpu_admin_id");
       window.location.href = "/admin/login";
     }
   }, []);
@@ -117,14 +129,24 @@ export default function AdminDashboard() {
     { id: 4, message: "Monthly allocation report generated",      time: "3 hours ago" },
   ];
 
-  // Try live API; fall back to static silently
+  // Try live API; handle 401 by redirecting to login
   useEffect(() => {
     let cancelled = false;
+    const token = typeof window !== "undefined" ? localStorage.getItem("lpu_admin_token") : null;
+    if (!token) return;
+    const headers = getAdminHeaders();
     Promise.all([
       fetch(`${API}/hostels`).then((r) => r.json()).catch(() => null),
-      fetch(`${API}/applications`).then((r) => r.json()).catch(() => null),
-      fetch(`${API}/stats/heatmap`).then((r) => r.json()).catch(() => null),
-      fetch(`${API}/room-swaps`).then((r) => r.json()).catch(() => null),
+      fetch(`${API}/applications`, { headers }).then((r) => {
+        if (r.status === 401 || r.status === 403) {
+          localStorage.removeItem("lpu_admin_authenticated");
+          localStorage.removeItem("lpu_admin_token");
+          window.location.href = "/admin/login";
+        }
+        return r.json();
+      }).catch(() => null),
+      fetch(`${API}/stats/heatmap`, { headers }).then((r) => r.json()).catch(() => null),
+      fetch(`${API}/room-swaps`, { headers }).then((r) => r.json()).catch(() => null),
       fetch(`${API}/health/metrics`).then((r) => r.json()).catch(() => null),
     ]).then(([hRes, aRes, hmRes, swRes, mRes]) => {
       if (cancelled) return;
@@ -185,9 +207,30 @@ export default function AdminDashboard() {
     setSubmitting(false);
   };
 
+  const handleExportCsv = async () => {
+    try {
+      const res = await fetch(`${API}/stats/export-csv`, { headers: getAdminHeaders() });
+      if (!res.ok) {
+        showToast("Unauthorized or failed to export CSV.", "error");
+        return;
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "lpu-hostel-applications.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (_) {
+      showToast("Error exporting CSV.", "error");
+    }
+  };
+
   const confirmDeleteHostel = async (hostel) => {
     try {
-      await fetch(`${API}/hostels/${hostel._id}`, { method: "DELETE" });
+      await fetch(`${API}/hostels/${hostel._id}`, { method: "DELETE", headers: getAdminHeaders() });
     } catch (_) {}
     setHostels((prev) => prev.filter((h) => h._id !== hostel._id));
     showToast(`Hostel ${hostel.code} removed.`);
@@ -240,7 +283,7 @@ export default function AdminDashboard() {
   };
 
   const confirmDeleteRoom = async (room) => {
-    try { await fetch(`${API}/rooms/${room._id}`, { method: "DELETE" }); } catch (_) {}
+    try { await fetch(`${API}/rooms/${room._id}`, { method: "DELETE", headers: getAdminHeaders() }); } catch (_) {}
     setHostelRooms((prev) => prev.filter((r) => r._id !== room._id));
     showToast(`Room ${room.roomNumber} removed.`);
     setDeleteConfirmation(null);
@@ -249,7 +292,7 @@ export default function AdminDashboard() {
   // ── Application actions ──
   const updateAppStatus = async (app, status) => {
     try {
-      await fetch(`${API}/applications/${app._id}/status`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+      await fetch(`${API}/applications/${app._id}/status`, { method: "PATCH", headers: getAdminHeaders(true), body: JSON.stringify({ status }) });
     } catch (_) {}
     setApplications((prev) => prev.map((a) => a._id === app._id ? { ...a, status } : a));
     showToast(`${app.studentName}'s application marked as ${status}`);
@@ -273,7 +316,7 @@ export default function AdminDashboard() {
     try {
       const res = await fetch(`${API}/allocations/run`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAdminHeaders(true),
         body: JSON.stringify({})
       });
       
@@ -284,7 +327,7 @@ export default function AdminDashboard() {
         
         // Reload applications to see updated statuses
         try {
-          const appsRes = await fetch(`${API}/applications`);
+          const appsRes = await fetch(`${API}/applications`, { headers: getAdminHeaders() });
           const appsData = await appsRes.json();
           if (appsData.success) {
             setApplications(appsData.data);
@@ -647,14 +690,13 @@ export default function AdminDashboard() {
                 <p className="text-xs text-stone-500 mt-0.5">Review student profiles, verify CGPA, allocate rooms, or export official CSV report.</p>
               </div>
               <div className="flex items-center gap-3 flex-wrap">
-                <a
-                  href={`${API}/stats/export-csv`}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
                   className="btn-secondary text-xs font-bold px-3.5 py-2 rounded-xl border border-stone-300 flex items-center gap-1.5"
                 >
                   Export CSV Report
-                </a>
+                </button>
                 <div className="filter-bar overflow-x-auto">
                   {["ALL", "SUBMITTED", "UNDER_REVIEW", "ALLOCATED", "REJECTED"].map((s) => (
                     <button key={s} onClick={() => setAppStatusFilter(s)} className={`filter-tab whitespace-nowrap ${appStatusFilter === s ? "active" : ""}`}>
@@ -795,14 +837,13 @@ export default function AdminDashboard() {
                 <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200">&lt; 65% Low</span>
                 <span className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-200">65–80% Moderate</span>
                 <span className="px-2.5 py-1 rounded-lg bg-orange-500 text-white">&gt; 80% High Demand</span>
-                <a
-                  href={`${API}/stats/export-csv`}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
                   className="btn-primary text-xs px-3.5 py-2 rounded-xl"
                 >
                   Export CSV
-                </a>
+                </button>
               </div>
             </div>
 
@@ -918,7 +959,7 @@ export default function AdminDashboard() {
                               try {
                                 await fetch(`${API}/room-swaps/${sw._id}/status`, {
                                   method: "PUT",
-                                  headers: { "Content-Type": "application/json" },
+                                  headers: getAdminHeaders(true),
                                   body: JSON.stringify({ status: "APPROVED", adminNotes: "Approved by Chief Warden" }),
                                 });
                               } catch (_) {}
@@ -934,7 +975,7 @@ export default function AdminDashboard() {
                               try {
                                 await fetch(`${API}/room-swaps/${sw._id}/status`, {
                                   method: "PUT",
-                                  headers: { "Content-Type": "application/json" },
+                                  headers: getAdminHeaders(true),
                                   body: JSON.stringify({ status: "REJECTED", adminNotes: "Rejected by Chief Warden" }),
                                 });
                               } catch (_) {}

@@ -3,6 +3,7 @@ const router = express.Router();
 const mongoose = require("mongoose");
 const RoommateProfile = require("../models/RoommateProfile");
 const Student = require("../models/Student");
+const authMiddleware = require("../middleware/authMiddleware");
 
 const DEFAULT_PEER_PROFILES = [
   {
@@ -131,13 +132,21 @@ function formatProfileOutput(doc) {
 }
 
 // GET /api/matchmaker/profiles
-router.get("/profiles", async (req, res) => {
+router.get("/profiles", authMiddleware, async (req, res) => {
   try {
     await ensurePeerProfilesSeeded();
     const { roll, gender, department, year, lookingForRoommate } = req.query;
     const filter = { isActive: true };
 
-    if (roll) filter.studentRoll = roll;
+    if (roll) {
+      if (String(roll) !== String(req.user.rollNumber)) {
+        return res.status(403).json({
+          success: false,
+          message: "You can only query your own roommate profile by roll number.",
+        });
+      }
+      filter.studentRoll = roll;
+    }
     if (gender) filter.gender = gender;
     if (department) filter.department = department;
     if (year) filter.year = Number(year);
@@ -163,8 +172,11 @@ router.get("/profiles", async (req, res) => {
 });
 
 // GET /api/matchmaker/profiles/:roll
-router.get("/profiles/:roll", async (req, res) => {
+router.get("/profiles/:roll", authMiddleware, async (req, res) => {
   try {
+    if (String(req.params.roll) !== String(req.user.rollNumber)) {
+      return res.status(403).json({ success: false, message: "Not authorized to view this profile." });
+    }
     await ensurePeerProfilesSeeded();
     const profile = await RoommateProfile.findOne({ studentRoll: req.params.roll });
     if (!profile) {
@@ -187,7 +199,7 @@ router.get("/profiles/:roll", async (req, res) => {
 });
 
 // POST /api/matchmaker/profiles
-router.post("/profiles", async (req, res) => {
+router.post("/profiles", authMiddleware, async (req, res) => {
   try {
     await ensurePeerProfilesSeeded();
     const {
@@ -219,6 +231,12 @@ router.post("/profiles", async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "studentRoll is required to save roommate profile.",
+      });
+    }
+    if (String(studentRoll).trim() !== String(req.user.rollNumber)) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only update your own roommate profile.",
       });
     }
 
@@ -281,8 +299,14 @@ router.post("/profiles", async (req, res) => {
 });
 
 // POST /api/matchmaker/find-matches/:roll
-router.post("/find-matches/:roll", async (req, res) => {
+router.post("/find-matches/:roll", authMiddleware, async (req, res) => {
   try {
+    if (String(req.params.roll) !== String(req.user.rollNumber)) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only run roommate matching for your own UMS Roll Number.",
+      });
+    }
     await ensurePeerProfilesSeeded();
     let myProfile = await RoommateProfile.findOne({ studentRoll: req.params.roll });
 

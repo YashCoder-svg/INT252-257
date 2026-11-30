@@ -1,18 +1,25 @@
 const express = require("express");
 const router = express.Router();
 const RoomSwap = require("../models/RoomSwap");
+const authMiddleware = require("../middleware/authMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
+const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
 
 // @route   GET /api/room-swaps
-// @desc    Get all room swap requests (with optional filters)
-// @access  Public (in demo mode)
-router.get("/", async (req, res) => {
+// @desc    Get room swap requests (Admin sees all; Student sees only own)
+// @access  Private (Student or Admin)
+router.get("/", studentOrAdminMiddleware, async (req, res) => {
   try {
     const { status, roll, gender } = req.query;
     let filter = {};
     
     if (status) filter.status = status;
-    if (roll) filter.requestedByRoll = roll;
-    if (gender) filter.requestedByGender = gender;
+    if (req.user && !req.admin) {
+      filter.requestedByRoll = req.user.rollNumber;
+    } else {
+      if (roll) filter.requestedByRoll = roll;
+      if (gender) filter.requestedByGender = gender;
+    }
     
     const swaps = await RoomSwap.find(filter)
       .sort({ createdAt: -1 })
@@ -35,8 +42,8 @@ router.get("/", async (req, res) => {
 
 // @route   GET /api/room-swaps/:id
 // @desc    Get single room swap request by ID
-// @access  Public
-router.get("/:id", async (req, res) => {
+// @access  Private (Owner Student or Admin)
+router.get("/:id", studentOrAdminMiddleware, async (req, res) => {
   try {
     const swap = await RoomSwap.findById(req.params.id);
     
@@ -44,6 +51,13 @@ router.get("/:id", async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Room swap request not found",
+      });
+    }
+
+    if (req.user && !req.admin && String(swap.requestedByRoll) !== String(req.user.rollNumber)) {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to view this room swap request",
       });
     }
     
@@ -63,9 +77,16 @@ router.get("/:id", async (req, res) => {
 
 // @route   POST /api/room-swaps
 // @desc    Create a new room swap request
-// @access  Public (in demo mode)
-router.post("/", async (req, res) => {
+// @access  Private (Authenticated Student)
+router.post("/", authMiddleware, async (req, res) => {
   try {
+    if (req.body.requestedByRoll && String(req.body.requestedByRoll).trim() !== String(req.user.rollNumber)) {
+      return res.status(403).json({
+        success: false,
+        code: "FORBIDDEN_IDENTITY",
+        message: "You can only submit a room swap request for your own UMS Roll Number.",
+      });
+    }
     const {
       requestedByName,
       requestedByRoll,
@@ -177,7 +198,7 @@ router.post("/", async (req, res) => {
 // @route   PUT /api/room-swaps/:id/status
 // @desc    Update room swap status (Admin action)
 // @access  Admin
-router.put("/:id/status", async (req, res) => {
+router.put("/:id/status", adminMiddleware, async (req, res) => {
   try {
     const { status, adminNotes, matchedWithRoll, matchedWithName } = req.body;
     
@@ -219,8 +240,8 @@ router.put("/:id/status", async (req, res) => {
 
 // @route   DELETE /api/room-swaps/:id
 // @desc    Cancel room swap request (Student action)
-// @access  Public
-router.delete("/:id", async (req, res) => {
+// @access  Private (Owner Student or Admin)
+router.delete("/:id", studentOrAdminMiddleware, async (req, res) => {
   try {
     const swap = await RoomSwap.findById(req.params.id);
     
@@ -228,6 +249,13 @@ router.delete("/:id", async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Room swap request not found",
+      });
+    }
+
+    if (req.user && !req.admin && String(swap.requestedByRoll) !== String(req.user.rollNumber)) {
+      return res.status(403).json({
+        success: false,
+        message: "Not authorized to cancel this room swap request",
       });
     }
     

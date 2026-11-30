@@ -1,5 +1,8 @@
 const express = require("express");
 const router = express.Router();
+const authMiddleware = require("../middleware/authMiddleware");
+
+router.use(authMiddleware);
 
 let friendRequests = [];
 let groupBookings = [];
@@ -10,9 +13,15 @@ router.post("/send", async (req, res) => {
     const { fromStudent, toStudent, senderRollNumber, receiverRollNumber, message } = req.body;
 
     const normalizedFrom = fromStudent || {
-      rollNumber: String(senderRollNumber || "12304567").trim(),
-      name: req.body.senderName || "LPU Student",
+      rollNumber: String(req.user.rollNumber).trim(),
+      name: req.body.senderName || req.user.name || "LPU Student",
     };
+    if (String(normalizedFrom.rollNumber) !== String(req.user.rollNumber)) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only send pairing invites from your own UMS Roll Number.",
+      });
+    }
     const normalizedTo = toStudent || {
       rollNumber: String(receiverRollNumber || "12345680").trim(),
       name: req.body.receiverName || "Matched Roommate",

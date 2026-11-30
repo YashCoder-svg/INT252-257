@@ -49,6 +49,16 @@ function getFallbackImagesForHostel(h) {
   };
 }
 
+const STUDENT_API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api`;
+
+function getStudentHeaders(withJson = false) {
+  const token = typeof window !== "undefined" ? localStorage.getItem("lpu_student_token") : null;
+  return {
+    ...(withJson ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 function StatusBadge({ status }) {
   const map = {
     ALLOCATED: "bg-green-100 text-green-700",
@@ -72,10 +82,13 @@ export default function StudentDashboard() {
   const [search, setSearch] = useState("");
   const [myApplications, setMyApplications] = useState([]);
 
-  // Auth guard — redirect to login if not authenticated
+  // Auth guard — redirect to login if not authenticated or missing JWT
   useEffect(() => {
     const auth = localStorage.getItem("lpu_student_authenticated");
-    if (!auth) {
+    const token = localStorage.getItem("lpu_student_token");
+    if (!auth || !token) {
+      localStorage.removeItem("lpu_student_authenticated");
+      localStorage.removeItem("lpu_student_token");
       window.location.href = "/student/login";
     }
   }, []);
@@ -230,8 +243,15 @@ export default function StudentDashboard() {
       new URLSearchParams(window.location.search).get("roll") ||
       localStorage.getItem("lpu_student_roll") ||
       "12304567";
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/applications?roll=${currentRoll}`)
-      .then((r) => r.json())
+    fetch(`${STUDENT_API}/applications?roll=${currentRoll}`, { headers: getStudentHeaders() })
+      .then((r) => {
+        if (r.status === 401) {
+          localStorage.removeItem("lpu_student_authenticated");
+          localStorage.removeItem("lpu_student_token");
+          window.location.href = "/student/login";
+        }
+        return r.json();
+      })
       .then((d) => {
         if (!c && d.success) {
           // Only show THIS student's applications
@@ -362,9 +382,9 @@ export default function StudentDashboard() {
     };
     let app = null;
     try {
-      const res = await fetch("http://localhost:5000/api/applications", {
+      const res = await fetch(`${STUDENT_API}/applications`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getStudentHeaders(true),
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
@@ -1346,10 +1366,10 @@ function MatchmakerHub({ studentRoll, studentGender }) {
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/profiles?roll=${studentRoll}`)
+      fetch(`${STUDENT_API}/matchmaker/profiles?roll=${studentRoll}`, { headers: getStudentHeaders() })
         .then((r) => r.json())
         .catch(() => null),
-      fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/find-matches/${studentRoll}`, { method: "POST" })
+      fetch(`${STUDENT_API}/matchmaker/find-matches/${studentRoll}`, { method: "POST", headers: getStudentHeaders() })
         .then((r) => r.json())
         .catch(() => null),
     ]).then(([d, m]) => {
@@ -1395,17 +1415,18 @@ function MatchmakerHub({ studentRoll, studentGender }) {
     };
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/profiles`, {
+      const res = await fetch(`${STUDENT_API}/matchmaker/profiles`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getStudentHeaders(true),
         body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (data.success) {
         setProfile(data.data);
         setMatchBanner("Profile saved. Discovering compatible roommates in your wing...");
-        const mRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/find-matches/${studentRoll}`, {
+        const mRes = await fetch(`${STUDENT_API}/matchmaker/find-matches/${studentRoll}`, {
           method: "POST",
+          headers: getStudentHeaders(),
         });
         const mData = await mRes.json();
         if (mData.success) setMatches(mData.data || []);
@@ -1419,8 +1440,9 @@ function MatchmakerHub({ studentRoll, studentGender }) {
   const handleFindMatches = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/find-matches/${studentRoll}`, {
+      const res = await fetch(`${STUDENT_API}/matchmaker/find-matches/${studentRoll}`, {
         method: "POST",
+        headers: getStudentHeaders(),
       });
       const data = await res.json();
       if (data.success) {
@@ -1677,9 +1699,9 @@ function MatchmakerHub({ studentRoll, studentGender }) {
                         btn.disabled = true;
                         btn.textContent = "✓ Pairing Invite Sent";
                         try {
-                          await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/friend-requests/send`, {
+                          await fetch(`${STUDENT_API}/friend-requests/send`, {
                             method: "POST",
-                            headers: { "Content-Type": "application/json" },
+                            headers: getStudentHeaders(true),
                             body: JSON.stringify({
                               senderRollNumber: studentRoll,
                               receiverRollNumber: match.studentRoll,
@@ -1765,7 +1787,7 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
 
   const loadSwaps = () => {
     setLoading(true);
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/room-swaps?roll=${studentRoll}`)
+    fetch(`${STUDENT_API}/room-swaps?roll=${studentRoll}`, { headers: getStudentHeaders() })
       .then(r => r.json())
       .then(d => {
         setLoading(false);
@@ -1803,9 +1825,9 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
     };
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/room-swaps`, {
+      const res = await fetch(`${STUDENT_API}/room-swaps`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getStudentHeaders(true),
         body: JSON.stringify(payload),
       });
       const data = await res.json();
@@ -1840,8 +1862,9 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
 
   const handleCancelSwap = async (swapId) => {
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/room-swaps/${swapId}`, {
+      const res = await fetch(`${STUDENT_API}/room-swaps/${swapId}`, {
         method: "DELETE",
+        headers: getStudentHeaders(),
       });
       const data = await res.json();
       
