@@ -226,13 +226,17 @@ export default function StudentDashboard() {
         }
       })
       .catch(() => {});
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/applications?roll=${studentRoll}`)
+    const currentRoll =
+      new URLSearchParams(window.location.search).get("roll") ||
+      localStorage.getItem("lpu_student_roll") ||
+      "12304567";
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/applications?roll=${currentRoll}`)
       .then((r) => r.json())
       .then((d) => {
         if (!c && d.success) {
           // Only show THIS student's applications
           const mine = (d.data || []).filter(
-            (a) => String(a.studentRollNumber) === String(studentRoll)
+            (a) => String(a.studentRollNumber) === String(currentRoll)
           );
           setMyApplications(mine);
         }

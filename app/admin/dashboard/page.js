@@ -364,7 +364,7 @@ export default function AdminDashboard() {
         {/* Metric Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {[
-            { label: "Active Hostels",  value: hostels.length,              sub: "12 Blocks Configured",   accent: "text-[var(--primary)]",   bg: "bg-orange-50" },
+            { label: "Active Hostels",  value: hostels.length,              sub: `${hostels.length} Blocks Configured`,   accent: "text-[var(--primary)]",   bg: "bg-orange-50" },
             { label: "Total Rooms",     value: totalRoomsN || 1080,         sub: "Across all floors",       accent: "text-blue-600",           bg: "bg-blue-50"   },
             { label: "Vacant Beds",     value: vacantBeds.toLocaleString(), sub: "Available inventory",     accent: "text-[var(--success)]",   bg: "bg-green-50"  },
             { label: "Student Queue",   value: applications.length,         sub: "Fall 2026 submissions",   accent: "text-amber-600",          bg: "bg-amber-50"  },
