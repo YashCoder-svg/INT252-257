@@ -452,6 +452,10 @@ export default function StudentLogin() {
       localStorage.setItem("lpu_student_gender", verifiedStudent.gender);
       localStorage.setItem("lpu_student_roll", verifiedStudent.rollNumber);
       localStorage.setItem("lpu_student_name", verifiedStudent.name);
+      localStorage.setItem("lpu_student_email", verifiedStudent.email || "");
+      localStorage.setItem("lpu_student_department", verifiedStudent.department || "");
+      localStorage.setItem("lpu_student_year", String(verifiedStudent.year || "1"));
+      localStorage.setItem("lpu_student_cgpa", String(verifiedStudent.cgpa || ""));
       localStorage.setItem("lpu_student_authenticated", "true");
     } catch (_) {}
 
@@ -466,7 +470,7 @@ export default function StudentLogin() {
 
   return (
     <div className="min-h-screen bg-stone-100 flex flex-col justify-center py-6 px-4 sm:px-6 lg:px-8">
-      <div className="w-full max-w-[1120px] mx-auto bg-white rounded-3xl shadow-xl border border-stone-200/80 overflow-hidden grid lg:grid-cols-12">
+      <div className="w-full max-w-[1120px] mx-auto bg-white rounded-lg border border-stone-200 overflow-hidden grid lg:grid-cols-12">
         
         {/* ── LEFT COLUMN: Interactive Form (Compact, Above-the-Fold, Professional) ── */}
         <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
@@ -485,7 +489,7 @@ export default function StudentLogin() {
                   alt="LPU NAAC A++"
                   className="h-5 object-contain hidden sm:block"
                 />
-                <div className="inline-flex rounded-xl bg-stone-100 p-1 border border-stone-200">
+                <div className="inline-flex rounded-md bg-stone-100 p-1 border border-stone-200">
                   <button
                     type="button"
                     onClick={() => {
@@ -533,51 +537,21 @@ export default function StudentLogin() {
               </div>
             </div>
 
-            {/* Quick Demo & Validation Bar */}
-            <div className="mb-4 p-2.5 rounded-xl bg-stone-50 border border-stone-200/80 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 pl-1">
-                Quick Autofill:
-              </span>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => handleAutofill("Male")}
-                  className="py-1.5 px-3 rounded-lg border border-orange-200 bg-orange-50 text-[var(--primary-dark)] hover:bg-orange-100 transition-all text-xs font-bold"
-                >
-                  👦 Boy (12304567)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAutofill("Female")}
-                  className="py-1.5 px-3 rounded-lg border border-pink-200 bg-pink-50 text-pink-700 hover:bg-pink-100 transition-all text-xs font-bold"
-                >
-                  👧 Girl (12304568)
-                </button>
-                <button
-                  type="button"
-                  onClick={handleTestUnauthorized}
-                  className="py-1.5 px-3 rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-all text-xs font-bold"
-                >
-                  🚫 Test Invalid (401)
-                </button>
-              </div>
-            </div>
 
             {/* Success Alert */}
             {successMsg && (
-              <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-                <span>✅</span>
+              <div className="mb-4 px-3.5 py-2.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
                 <span>{successMsg}</span>
               </div>
             )}
 
             {/* 401 / 403 / 400 / 409 Validation Alert Banner */}
             {authError && (
-              <div className="mb-4 rounded-xl bg-red-50 border-2 border-red-300 p-3.5 text-red-900 shadow-xs">
+              <div className="mb-4 rounded-md bg-red-50 border border-red-300 p-3.5 text-red-900">
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-black uppercase tracking-wider">
-                      🔒 {authError.status}
+                      {authError.status}
                     </span>
                     <span className="text-xs font-extrabold text-red-900">
                       {authError.title}
@@ -615,7 +589,7 @@ export default function StudentLogin() {
                   <button
                     type="button"
                     onClick={() => handleGenderSelect("Male")}
-                    className={`flex items-center gap-3 p-2.5 rounded-xl border-2 text-left transition-all ${
+                    className={`flex items-center gap-3 p-2.5 rounded-md border text-left transition-colors ${
                       formData.gender === "Male"
                         ? "border-[var(--primary)] bg-orange-50/70 shadow-2xs"
                         : "border-stone-200 bg-white hover:border-orange-300"
@@ -646,7 +620,7 @@ export default function StudentLogin() {
                   <button
                     type="button"
                     onClick={() => handleGenderSelect("Female")}
-                    className={`flex items-center gap-3 p-2.5 rounded-xl border-2 text-left transition-all ${
+                    className={`flex items-center gap-3 p-2.5 rounded-md border text-left transition-colors ${
                       formData.gender === "Female"
                         ? "border-[var(--primary)] bg-orange-50/70 shadow-2xs"
                         : "border-stone-200 bg-white hover:border-orange-300"
@@ -776,7 +750,7 @@ export default function StudentLogin() {
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-primary w-full py-3 rounded-xl text-sm font-bold disabled:opacity-60 shadow-md"
+                className="btn-primary w-full py-3 rounded-md text-sm font-semibold"
               >
                 {loading ? (
                   <>
@@ -804,21 +778,6 @@ export default function StudentLogin() {
 
           {/* Bottom Reference & Admin Switcher */}
           <div className="mt-5 pt-4 border-t border-stone-200/80">
-            <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-stone-600 mb-3">
-              <div className="font-bold text-stone-800 mb-1 flex items-center justify-between">
-                <span>🔑 Verified Demo Accounts (Password: password123)</span>
-                <span className="text-[10px] text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded">
-                  JWT Auth Guard Active
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-stone-500">
-                <div>• <strong>12304567</strong> — Arjun Sharma (Male · BH)</div>
-                <div>• <strong>12304568</strong> — Priya Patel (Female · GH)</div>
-                <div>• <strong>12345680</strong> — Rahul Verma (Male · BH)</div>
-                <div>• <strong>12345681</strong> — Sneha Singh (Female · GH)</div>
-              </div>
-            </div>
-
             <div className="flex items-center justify-between text-xs text-stone-500">
               <span>
                 Helpdesk:{" "}

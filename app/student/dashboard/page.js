@@ -72,6 +72,14 @@ export default function StudentDashboard() {
   const [search, setSearch] = useState("");
   const [myApplications, setMyApplications] = useState([]);
 
+  // Auth guard — redirect to login if not authenticated
+  useEffect(() => {
+    const auth = localStorage.getItem("lpu_student_authenticated");
+    if (!auth) {
+      window.location.href = "/student/login";
+    }
+  }, []);
+
   // Booking state
   const [selectedCategory, setSelectedCategory] = useState(ROOM_CATEGORIES[0]);
   const [selectedHostel, setSelectedHostel] = useState(STATIC_HOSTELS[0]);
@@ -112,6 +120,10 @@ export default function StudentDashboard() {
       const storedGender = localStorage.getItem("lpu_student_gender");
       const storedRoll = localStorage.getItem("lpu_student_roll");
       const storedName = localStorage.getItem("lpu_student_name");
+      const storedEmail = localStorage.getItem("lpu_student_email");
+      const storedDept = localStorage.getItem("lpu_student_department");
+      const storedYear = localStorage.getItem("lpu_student_year");
+      const storedCgpa = localStorage.getItem("lpu_student_cgpa");
 
       if (urlTab) {
         setActiveTab(urlTab);
@@ -121,14 +133,14 @@ export default function StudentDashboard() {
           applicationId: "APP-2026-3125817",
           status: "SUBMITTED",
           submittedAt: new Date().toISOString(),
-          studentName: "Arjun Sharma",
-          studentRollNumber: "12304567",
-          department: "Computer Science",
-          cgpa: "8.5",
+          studentName: storedName || "Arjun Sharma",
+          studentRollNumber: storedRoll || "12304567",
+          department: storedDept || "Computer Science",
+          cgpa: storedCgpa || "8.5",
           preferences: [
             {
-              hostelCode: "BH-1",
-              hostelName: "Boys Hostel 1",
+              hostelCode: storedGender === "Female" ? "GH-1" : "BH-1",
+              hostelName: storedGender === "Female" ? "Girls Hostel 1" : "Boys Hostel 1",
               roomType: "Double",
               acPreference: "AC",
             },
@@ -146,24 +158,24 @@ export default function StudentDashboard() {
       else if (storedRoll) detectedRoll = storedRoll;
 
       if (storedName) detectedName = storedName;
+
+      // Pre-fill form with all stored values from login
+      setBookingForm((prev) => ({
+        ...prev,
+        gender: detectedGender,
+        studentName: storedName || (detectedGender === "Female" ? "Priya Patel" : "Arjun Sharma"),
+        studentRollNumber: storedRoll || detectedRoll,
+        studentEmail: storedEmail || (detectedGender === "Female" ? "priya.patel@student.lpu.co.in" : "arjun.sharma@student.lpu.co.in"),
+        department: storedDept || "Computer Science",
+        year: storedYear || "2",
+        cgpa: storedCgpa || "8.5",
+      }));
     } catch (_) {}
 
-    const defaultName =
-      detectedName || (detectedGender === "Female" ? "Priya Patel" : "Arjun Sharma");
-    const defaultEmail =
-      detectedGender === "Female"
-        ? "priya.patel@student.lpu.co.in"
-        : "arjun.sharma@student.lpu.co.in";
+    const defaultName = detectedName || (detectedGender === "Female" ? "Priya Patel" : "Arjun Sharma");
 
     setStudentGender(detectedGender);
-    setGenderFilter(detectedGender); // Recommend BH to Boys and GH to Girls automatically!
-    setBookingForm((prev) => ({
-      ...prev,
-      gender: detectedGender,
-      studentName: defaultName,
-      studentRollNumber: detectedRoll,
-      studentEmail: defaultEmail,
-    }));
+    setGenderFilter(detectedGender);
 
     const firstRec = STATIC_HOSTELS.find((h) => h.genderAllowed === detectedGender);
     if (firstRec) {
@@ -224,9 +236,9 @@ export default function StudentDashboard() {
   // Recommended hostels for logged-in student's gender (BH for Boys, GH for Girls)
   const recommendedHostels = allHostels.filter((h) => h.genderAllowed === studentGender);
 
+  // Always filter to student's own gender — no cross-gender access
   const filteredHostels = allHostels.filter((h) => {
-    if (genderFilter === "Male" && h.genderAllowed !== "Male") return false;
-    if (genderFilter === "Female" && h.genderAllowed !== "Female") return false;
+    if (h.genderAllowed !== studentGender) return false;
     if (search) {
       const q = search.toLowerCase();
       return h.name?.toLowerCase().includes(q) || h.code?.toLowerCase().includes(q);
@@ -401,7 +413,7 @@ export default function StudentDashboard() {
         <div className="flex items-center gap-2">
           {/* Gender & Recommended Wing Pill */}
           <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-xs text-[var(--primary-dark)] font-bold">
-            <span>{studentGender === "Female" ? "👧 Female · GH Recommended" : "👦 Male · BH Recommended"}</span>
+            <span>{studentGender === "Female" ? "Female · GH Wing" : "Male · BH Wing"}</span>
           </div>
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 border border-green-200 text-xs text-green-700 font-medium">
             <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse inline-block" />
@@ -413,12 +425,19 @@ export default function StudentDashboard() {
           >
             Home
           </Link>
-          <Link
-            href="/student/login"
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.removeItem("lpu_student_authenticated");
+              localStorage.removeItem("lpu_student_gender");
+              localStorage.removeItem("lpu_student_roll");
+              localStorage.removeItem("lpu_student_name");
+              window.location.href = "/student/login";
+            }}
             className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-50 border border-red-100 text-red-600 hover:bg-red-100 transition-colors"
           >
             Logout
-          </Link>
+          </button>
         </div>
       </nav>
 
@@ -428,34 +447,14 @@ export default function StudentDashboard() {
           <div>
             <h1 className="text-lg font-black text-stone-900">Residential Booking Portal</h1>
             <p className="text-xs text-stone-500">
-              Session 2026-27 · Smart Gender-Based Hostel Recommendation ({studentGender === "Female" ? "GH for Girls" : "BH for Boys"})
+              Session 2026-27 · {studentGender === "Female" ? "Girls Hostel (GH) — Female Wing" : "Boys Hostel (BH) — Male Wing"}
             </p>
           </div>
-          {/* Quick Gender Switcher to test Boys (BH) vs Girls (GH) recommendation */}
-          <div className="inline-flex items-center gap-1.5 bg-stone-100 p-1 rounded-xl border border-stone-200 self-start sm:self-auto">
-            <span className="text-[11px] font-bold text-stone-500 px-2">Student Gender:</span>
-            <button
-              type="button"
-              onClick={() => handleSwitchStudentGender("Male")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                studentGender === "Male"
-                  ? "bg-[var(--primary)] text-white shadow-2xs"
-                  : "text-stone-600 hover:text-stone-900"
-              }`}
-            >
-              👦 Male (Recommend BH)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSwitchStudentGender("Female")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                studentGender === "Female"
-                  ? "bg-[var(--primary)] text-white shadow-2xs"
-                  : "text-stone-600 hover:text-stone-900"
-              }`}
-            >
-              👧 Female (Recommend GH)
-            </button>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-100 border border-stone-200 self-start sm:self-auto">
+            <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
+            <span className="text-xs font-semibold text-stone-700">
+              {studentGender === "Female" ? "Female Student — GH Wing" : "Male Student — BH Wing"}
+            </span>
           </div>
         </div>
       </div>
@@ -567,8 +566,8 @@ export default function StudentDashboard() {
           {[
             { id: "book", label: "Individual Booking" },
             { id: "group", label: "Group Booking (With Friends)" },
-            { id: "matchmaker", label: "🤝 Matchmaker Hub" },
-            { id: "room-swap", label: "🔄 Room Swap" },
+            { id: "matchmaker", label: "Matchmaker" },
+            { id: "room-swap", label: "Room Swap" },
             { id: "waitlist", label: "Wait List" },
             { id: "my-applications", label: `My Applications (${myApplications.length})` },
           ].map((t) => (
@@ -692,36 +691,18 @@ export default function StudentDashboard() {
                 </div>
               </div>
 
-              {/* Search + gender filter */}
+              {/* Search only — gender is locked from login */}
               <div className="flex flex-col sm:flex-row gap-3 mb-4">
                 <input
                   type="text"
-                  placeholder="Search hostel name or code (e.g. BH-1, GH-1)…"
+                  placeholder={`Search ${studentGender === "Female" ? "GH" : "BH"} hostel name or code…`}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="input-light flex-1 max-w-xs"
                 />
-                <div className="flex gap-1.5 flex-wrap">
-                  {[
-                    { key: "Male", label: "Boys Hostels (BH-1 to BH-9)" },
-                    { key: "Female", label: "Girls Hostels (GH-1 to GH-3)" },
-                    { key: "All", label: "Show All (12)" },
-                  ].map((g) => (
-                    <button
-                      key={g.key}
-                      type="button"
-                      onClick={() => setGenderFilter(g.key)}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-                        genderFilter === g.key
-                          ? "border-[var(--primary)] bg-orange-50 text-[var(--primary-dark)]"
-                          : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
-                      }`}
-                    >
-                      {g.label}
-                      {g.key === studentGender && " ★ Recommended"}
-                    </button>
-                  ))}
-                </div>
+                <span className="inline-flex items-center px-3 py-1.5 rounded-lg bg-orange-50 border border-orange-200 text-xs font-semibold text-[var(--primary-dark)]">
+                  {studentGender === "Female" ? "Girls Hostels (GH-1 to GH-3)" : "Boys Hostels (BH-1 to BH-9)"}
+                </span>
               </div>
 
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -874,7 +855,7 @@ export default function StudentDashboard() {
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <div className="flex items-center gap-2">
                         <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-black uppercase tracking-wider">
-                          🔒 {bookingError.status}
+                          {bookingError.status}
                         </span>
                         <span className="text-xs font-extrabold text-red-900">
                           {bookingError.title}
@@ -934,8 +915,8 @@ export default function StudentDashboard() {
                       type="text"
                       required
                       value={bookingForm.studentRollNumber}
-                      onChange={(e) => setBookingForm({ ...bookingForm, studentRollNumber: e.target.value })}
-                      className="input-light"
+                      readOnly
+                      className="input-light bg-stone-50 cursor-not-allowed text-stone-500"
                     />
                   </div>
                   <div>
@@ -950,16 +931,14 @@ export default function StudentDashboard() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-stone-600 mb-1.5">
-                      Gender (Auto-Recommends BH/GH) *
+                      Gender (Locked at Login)
                     </label>
-                    <select
-                      value={studentGender}
-                      onChange={(e) => handleSwitchStudentGender(e.target.value)}
-                      className="input-light"
-                    >
-                      <option value="Male">Male (Boy — Recommends BH-1 to BH-9)</option>
-                      <option value="Female">Female (Girl — Recommends GH-1 to GH-3)</option>
-                    </select>
+                    <input
+                      type="text"
+                      readOnly
+                      value={studentGender === "Female" ? "Female — Girls Hostel (GH)" : "Male — Boys Hostel (BH)"}
+                      className="input-light bg-stone-50 cursor-not-allowed text-stone-500"
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-stone-600 mb-1.5">Department *</label>
@@ -1362,10 +1341,10 @@ function MatchmakerHub({ studentRoll, studentGender }) {
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      fetch(`http://localhost:5000/api/matchmaker/profiles?roll=${studentRoll}`)
+      fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/profiles?roll=${studentRoll}`)
         .then((r) => r.json())
         .catch(() => null),
-      fetch(`http://localhost:5000/api/matchmaker/find-matches/${studentRoll}`, { method: "POST" })
+      fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/find-matches/${studentRoll}`, { method: "POST" })
         .then((r) => r.json())
         .catch(() => null),
     ]).then(([d, m]) => {
@@ -1411,7 +1390,7 @@ function MatchmakerHub({ studentRoll, studentGender }) {
     };
 
     try {
-      const res = await fetch("http://localhost:5000/api/matchmaker/profiles", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/profiles`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -1419,8 +1398,8 @@ function MatchmakerHub({ studentRoll, studentGender }) {
       const data = await res.json();
       if (data.success) {
         setProfile(data.data);
-        setMatchBanner("✅ Lifestyle profile saved! Discovering compatible roommates in your wing...");
-        const mRes = await fetch(`http://localhost:5000/api/matchmaker/find-matches/${studentRoll}`, {
+        setMatchBanner("Profile saved. Discovering compatible roommates in your wing...");
+        const mRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/find-matches/${studentRoll}`, {
           method: "POST",
         });
         const mData = await mRes.json();
@@ -1435,7 +1414,7 @@ function MatchmakerHub({ studentRoll, studentGender }) {
   const handleFindMatches = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/matchmaker/find-matches/${studentRoll}`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/matchmaker/find-matches/${studentRoll}`, {
         method: "POST",
       });
       const data = await res.json();
@@ -1460,29 +1439,29 @@ function MatchmakerHub({ studentRoll, studentGender }) {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-2xl p-6">
-        <h2 className="text-2xl font-black mb-2">🤝 Matchmaker Hub</h2>
-        <p className="text-sm text-white/90">
+      <div className="pb-4 mb-2 border-b border-stone-200">
+        <h2 className="text-xl font-bold text-stone-900">Roommate Matching</h2>
+        <p className="text-sm text-stone-500 mt-1">
           Fill your lifestyle preferences and find compatible roommates with matching habits
         </p>
       </div>
 
       {/* Profile Form */}
-      <div className="bg-white border border-[var(--border)] rounded-2xl p-6">
+      <div className="bg-white border border-[var(--border)] rounded-lg p-6">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <h3 className="text-lg font-bold text-stone-900">Your Lifestyle Preferences</h3>
           <button
             type="button"
             onClick={handleFindMatches}
             disabled={loading}
-            className="btn-secondary px-4 py-1.5 rounded-xl text-xs font-bold"
+            className="btn-secondary px-4 py-1.5 rounded-md text-xs font-bold"
           >
-            {loading ? "Searching..." : "🔍 Instant Match Discovery"}
+            {loading ? "Searching..." : "Find Matches"}
           </button>
         </div>
 
         {matchBanner && (
-          <div className="mb-4 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+          <div className="mb-4 px-4 py-2.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
             {matchBanner}
           </div>
         )}
@@ -1608,10 +1587,10 @@ function MatchmakerHub({ studentRoll, studentGender }) {
                   key={interest}
                   type="button"
                   onClick={() => toggleInterest(interest)}
-                  className={`px-3 py-2 rounded-lg text-sm font-semibold border transition-all ${
+                  className={`px-3 py-2 rounded-md text-sm font-semibold border transition-colors ${
                     formData.interests.includes(interest)
-                      ? "bg-purple-500 text-white border-purple-500"
-                      : "bg-white text-stone-700 border-stone-300 hover:border-purple-400"
+                      ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                      : "bg-white text-stone-700 border-stone-300 hover:border-[var(--primary)]"
                   }`}
                 >
                   {interest}
@@ -1640,7 +1619,7 @@ function MatchmakerHub({ studentRoll, studentGender }) {
               type="checkbox"
               checked={formData.lookingForRoommate}
               onChange={(e) => setFormData({ ...formData, lookingForRoommate: e.target.checked })}
-              className="rounded border-stone-300 text-purple-500 w-4 h-4"
+              className="rounded border-stone-300 text-[var(--primary)] w-4 h-4"
             />
             <label className="text-sm text-stone-700 font-semibold">
               I am actively looking for a roommate
@@ -1651,36 +1630,36 @@ function MatchmakerHub({ studentRoll, studentGender }) {
           <button
             type="submit"
             disabled={saving}
-            className="btn-primary w-full py-3 rounded-xl disabled:opacity-60"
+            className="btn-primary w-full py-3 rounded-md disabled:opacity-60"
           >
-            {saving ? "Saving..." : "💾 Save My Profile"}
+            {saving ? "Saving..." : "Save Profile"}
           </button>
         </form>
       </div>
 
       {/* Find Matches */}
       {(profile || matches.length > 0 || true) && (
-        <div className="bg-white border border-[var(--border)] rounded-2xl p-6">
+        <div className="bg-white border border-[var(--border)] rounded-lg p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-stone-900">Find Compatible Roommates</h3>
             <button
               onClick={handleFindMatches}
               disabled={loading}
-              className="btn-primary px-6 py-2.5 rounded-xl text-sm disabled:opacity-60"
+              className="btn-primary px-6 py-2.5 rounded-md text-sm disabled:opacity-60"
             >
-              {loading ? "Searching..." : "🔍 Find Matches"}
+              {loading ? "Searching..." : "Find Matches"}
             </button>
           </div>
 
           {matches.length > 0 ? (
             <div className="space-y-4">
               {matches.map((match, idx) => (
-                <div key={idx} className="border border-stone-200 rounded-xl p-5 hover:border-purple-300 transition-all">
+                <div key={idx} className="border border-stone-200 rounded-lg p-5 hover:border-[var(--primary)] transition-colors">
                   <div className="flex items-start justify-between mb-3">
                     <div>
                       <div className="flex items-center gap-3 mb-1">
                         <h4 className="font-bold text-stone-900">{match.studentRoll}</h4>
-                        <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-bold">
+                        <span className="px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-xs font-bold">
                           {Math.round(match.compatibilityScore)}% Match
                         </span>
                       </div>
@@ -1693,20 +1672,20 @@ function MatchmakerHub({ studentRoll, studentGender }) {
                         btn.disabled = true;
                         btn.textContent = "✓ Pairing Invite Sent";
                         try {
-                          await fetch("http://localhost:5000/api/friend-requests/send", {
+                          await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/friend-requests/send`, {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
                               senderRollNumber: studentRoll,
                               receiverRollNumber: match.studentRoll,
-                              message: `Matched via AI Lifestyle Matchmaker (${Math.round(match.compatibilityScore)}% compatibility)`,
+                              message: `Matched via Lifestyle Matchmaker (${Math.round(match.compatibilityScore)}% compatibility)`,
                             }),
                           });
                         } catch (_) {}
                       }}
-                      className="text-xs font-bold px-3.5 py-1.5 rounded-xl bg-purple-600 text-white hover:bg-purple-700 transition-colors disabled:bg-green-600"
+                      className="text-xs font-bold px-3.5 py-1.5 rounded-md bg-[var(--primary)] text-white hover:bg-[var(--primary-dark)] transition-colors disabled:bg-green-600"
                     >
-                      🤝 Send Roommate Invite
+                      Send Roommate Invite
                     </button>
                   </div>
 
@@ -1736,7 +1715,7 @@ function MatchmakerHub({ studentRoll, studentGender }) {
                   {match.interests?.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {match.interests.map((interest, i) => (
-                        <span key={i} className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-xs">
+                        <span key={i} className="px-2 py-0.5 rounded-full bg-orange-50 text-[var(--primary-dark)] text-xs">
                           {interest}
                         </span>
                       ))}
@@ -1747,7 +1726,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
             </div>
           ) : (
             <div className="text-center py-10 text-stone-500">
-              <div className="text-4xl mb-2">🔍</div>
               <p className="text-sm">Click "Find Matches" to discover compatible roommates</p>
             </div>
           )}
@@ -1768,11 +1746,11 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
   const [swapBanner, setSwapBanner] = useState(null); // { type: "error"|"success", status, code, message }
 
   const [formData, setFormData] = useState({
-    currentHostel: studentGender === "Female" ? "GH-1" : "BH-1",
-    currentRoom: "101",
-    currentBedNumber: "1",
-    targetStudentRoll: studentGender === "Female" ? "12345681" : "12345680",
-    reason: "Mutual study partner room swap in same hostel wing",
+    currentHostel: "",
+    currentRoom: "",
+    currentBedNumber: "",
+    targetStudentRoll: "",
+    reason: "",
   });
 
   // Load existing swap requests
@@ -1782,7 +1760,7 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
 
   const loadSwaps = () => {
     setLoading(true);
-    fetch(`http://localhost:5000/api/room-swaps?roll=${studentRoll}`)
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/room-swaps?roll=${studentRoll}`)
       .then(r => r.json())
       .then(d => {
         setLoading(false);
@@ -1820,7 +1798,7 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
     };
 
     try {
-      const res = await fetch("http://localhost:5000/api/room-swaps", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/room-swaps`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -1834,6 +1812,7 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
           code: "SWAP_SUBMITTED",
           message: "Room swap request submitted and sent to Chief Warden for approval!",
         });
+        setFormData({ currentHostel: "", currentRoom: "", currentBedNumber: "", targetStudentRoll: "", reason: "" });
         loadSwaps();
       } else {
         setSwapBanner({
@@ -1855,20 +1834,20 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
   };
 
   const handleCancelSwap = async (swapId) => {
-    if (!confirm("Are you sure you want to cancel this swap request?")) return;
-    
     try {
-      const res = await fetch(`http://localhost:5000/api/room-swaps/${swapId}`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/room-swaps/${swapId}`, {
         method: "DELETE",
       });
       const data = await res.json();
       
       if (data.success) {
-        alert("✅ Swap request cancelled");
+        setSwapBanner({ type: "success", status: "200 OK", code: "CANCELLED", message: "Swap request cancelled." });
         loadSwaps();
+      } else {
+        setSwapBanner({ type: "error", status: "400", code: "CANCEL_FAILED", message: data.message || "Could not cancel request." });
       }
     } catch (err) {
-      alert("Error cancelling request");
+      setSwapBanner({ type: "error", status: "500", code: "NETWORK_ERROR", message: "Error cancelling request." });
     }
   };
 
@@ -1886,83 +1865,33 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-2xl p-6">
+      <div className="pb-4 mb-2 border-b border-stone-200">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-black mb-2">🔄 Room Swap</h2>
-            <p className="text-sm text-white/90">
+            <h2 className="text-xl font-bold text-stone-900">Room Swap</h2>
+            <p className="text-sm text-stone-500 mt-1">
               Request to swap rooms with other students in same hostel wing
             </p>
           </div>
           <button
             onClick={() => setShowForm(!showForm)}
-            className="px-4 py-2 rounded-xl bg-white text-blue-600 font-bold text-sm hover:bg-blue-50 transition-all"
+            className="btn-secondary text-sm"
           >
-            {showForm ? "Close Form" : "+ New Request"}
+            {showForm ? "Close" : "New Request"}
           </button>
         </div>
       </div>
 
       {/* Request Form */}
       {showForm && (
-        <div className="bg-white border border-[var(--border)] rounded-2xl p-6">
+        <div className="bg-white border border-[var(--border)] rounded-lg p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="text-lg font-bold text-stone-900">Create Swap Request</h3>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => {
-                  setSwapBanner(null);
-                  setFormData({
-                    currentHostel: studentGender === "Female" ? "GH-1" : "BH-1",
-                    currentRoom: "101",
-                    currentBedNumber: "1",
-                    targetStudentRoll: studentGender === "Female" ? "12345681" : "12345680",
-                    reason: "Mutual study partner room swap in same hostel wing",
-                  });
-                }}
-                className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
-              >
-                ✅ Valid Swap
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSwapBanner(null);
-                  setFormData({
-                    currentHostel: studentGender === "Female" ? "GH-1" : "BH-1",
-                    currentRoom: "101",
-                    currentBedNumber: "1",
-                    targetStudentRoll: studentRoll,
-                    reason: "Testing self-swap edge case validation",
-                  });
-                }}
-                className="text-xs font-bold px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"
-              >
-                🚫 Test Self-Swap (400)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSwapBanner(null);
-                  setFormData({
-                    currentHostel: studentGender === "Female" ? "BH-1" : "GH-1",
-                    currentRoom: "101",
-                    currentBedNumber: "1",
-                    targetStudentRoll: studentGender === "Female" ? "12304567" : "12304568",
-                    reason: "Testing cross-gender hostel swap restriction",
-                  });
-                }}
-                className="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
-              >
-                🚫 Test Cross-Gender (400)
-              </button>
-            </div>
           </div>
 
           {swapBanner && (
             <div
-              className={`mb-4 rounded-xl p-3.5 border-2 text-xs ${
+              className={`mb-4 rounded-md p-3.5 border text-xs ${
                 swapBanner.type === "error"
                   ? "bg-red-50 border-red-300 text-red-900"
                   : "bg-emerald-50 border-emerald-300 text-emerald-900"
@@ -2058,29 +1987,28 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
             <button
               type="submit"
               disabled={submitting}
-              className="btn-primary w-full py-3 rounded-xl disabled:opacity-60"
+              className="btn-primary w-full py-3 rounded-md disabled:opacity-60"
             >
-              {submitting ? "Submitting..." : "📤 Submit Swap Request"}
+              {submitting ? "Submitting..." : "Submit Swap Request"}
             </button>
           </form>
         </div>
       )}
 
       {/* My Swap Requests */}
-      <div className="bg-white border border-[var(--border)] rounded-2xl p-6">
+      <div className="bg-white border border-[var(--border)] rounded-lg p-6">
         <h3 className="text-lg font-bold text-stone-900 mb-4">My Swap Requests</h3>
         
         {loading ? (
           <div className="text-center py-10 text-stone-500">Loading...</div>
         ) : mySwaps.length === 0 ? (
           <div className="text-center py-10 text-stone-500">
-            <div className="text-4xl mb-2">🔄</div>
             <p className="text-sm">No swap requests yet. Create one to get started!</p>
           </div>
         ) : (
           <div className="space-y-4">
             {mySwaps.map((swap) => (
-              <div key={swap._id} className="border border-stone-200 rounded-xl p-5 hover:border-blue-300 transition-all">
+              <div key={swap._id} className="border border-stone-200 rounded-lg p-5 hover:border-stone-300 transition-colors">
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <div className="flex items-center gap-3 mb-1">

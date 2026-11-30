@@ -11,6 +11,7 @@ const Admin = require("./models/Admin");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const { rateLimit } = require("./middleware/rateLimit");
 
 // ── Week 13: Operational Telemetry & Performance Monitoring State ──
 const serverMetrics = {
@@ -58,7 +59,16 @@ function sanitizeInput(obj) {
   return { cleaned, hadMalicious };
 }
 
-app.use(cors({ origin: "*", exposedHeaders: ["X-Response-Time"] }));
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(",").map(s => s.trim())
+  : ["*"];
+app.use(cors({
+  origin: allowedOrigins.includes("*") ? "*" : (origin, cb) => {
+    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+    cb(new Error("CORS: origin not allowed"));
+  },
+  exposedHeaders: ["X-Response-Time"],
+}));
 app.use(express.json({ limit: "1mb" }));
 
 app.use((req, res, next) => {
@@ -99,6 +109,11 @@ app.use((req, res, next) => {
 
   next();
 });
+
+// Rate limit auth endpoints to prevent brute force (20 req/15min per IP)
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: "Too many auth attempts. Try again in 15 minutes." });
+app.use("/api/auth", authLimiter);
+app.use("/api/admin-auth", authLimiter);
 
 app.use("/api/hostels", require("./routes/hostels"));
 app.use("/api/applications", require("./routes/applications"));

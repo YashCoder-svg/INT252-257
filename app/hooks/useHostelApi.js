@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL
   ? `${process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, "")}/api`
-  : "http://localhost:5000/api";
+  : process.env.NEXT_PUBLIC_API_URL ? `${process.env.NEXT_PUBLIC_API_URL}/api` : "http://localhost:5000/api";
 
 // In-memory Stale-While-Revalidate (SWR) cache for client-side performance optimization
 const memoryCache = new Map();

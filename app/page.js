@@ -2,7 +2,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import LpuLogo from "./components/LpuLogo";
-import HostelAiBot from "./components/HostelAiBot";
 import {
   BuildingIcon,
   BedIcon,
@@ -780,14 +779,14 @@ export default function Home() {
           <div className="flex items-center gap-3">
             <Link
               href="/student/login"
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white font-bold text-sm shadow-sm transition-all"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white font-semibold text-sm transition-colors"
             >
               <span>Student Login</span>
               <ChevronRightIcon className="w-4 h-4" />
             </Link>
             <Link
               href="/admin/login"
-              className="hidden sm:inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-stone-300 hover:border-stone-400 text-stone-700 font-semibold text-sm transition-colors"
+              className="hidden sm:inline-flex items-center justify-center px-4 py-2 rounded-md border border-stone-300 hover:border-stone-400 text-stone-700 font-semibold text-sm transition-colors"
             >
               Admin
             </Link>
@@ -812,12 +811,12 @@ export default function Home() {
 
           <div
             className={`relative z-10 w-full max-w-7xl mx-auto transition-all duration-700 ${
-              heroLoaded ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+              heroLoaded ? "opacity-100" : "opacity-0"
             }`}
           >
             <div className="text-center max-w-4xl mx-auto">
               {/* Status Pill Badge */}
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-orange-500/20 border border-orange-400/30 backdrop-blur-sm text-white text-xs font-semibold mb-6 shadow-lg">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-orange-500/30 border border-orange-400/40 text-white text-xs font-semibold mb-6">
                 <span className="w-2 h-2 rounded-full bg-orange-400 animate-pulse" />
                 <span>Lovely Professional University • Session 2026–2027</span>
               </div>
@@ -825,7 +824,7 @@ export default function Home() {
               {/* Main Headline with Shimmer Effect */}
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15] mb-6">
                 <span className="text-white block mb-2">Hostel Allotment, Solved by</span>
-                <span className="hero-shimmer-sweep block text-5xl sm:text-6xl lg:text-7xl">
+                <span className="text-[var(--primary)] block text-5xl sm:text-6xl lg:text-7xl">
                   Constraints, Not Chaos.
                 </span>
               </h1>
@@ -839,7 +838,7 @@ export default function Home() {
               <div className="flex flex-wrap items-center justify-center gap-4 mb-8">
                 <Link
                   href="/student/login"
-                  className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-base shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                  className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-base transition-colors"
                 >
                   <span>👤 Enter Student Portal</span>
                   <ChevronRightIcon className="w-5 h-5" />
@@ -918,12 +917,12 @@ export default function Home() {
                         image: card.image,
                       })
                     }
-                    className="relative h-44 rounded-2xl overflow-hidden border border-stone-200 shadow-sm group cursor-pointer"
+                    className="relative h-44 rounded-lg overflow-hidden border border-stone-200 group cursor-pointer"
                   >
                     <img
                       src={card.image}
                       alt={card.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                     <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-white text-[10px] font-bold">
@@ -1078,7 +1077,7 @@ export default function Home() {
                             image: activeImg,
                           })
                         }
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 cursor-pointer"
+                        className="w-full h-full object-cover cursor-pointer"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent pointer-events-none" />
 
@@ -1280,7 +1279,7 @@ export default function Home() {
                     <img
                       src={item.image}
                       alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                     <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-white text-[10px] font-bold shadow-xs">
@@ -1342,7 +1341,7 @@ export default function Home() {
                       <img
                         src={facility.image}
                         alt={facility.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        className="w-full h-full object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
                       <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
@@ -1472,7 +1471,7 @@ export default function Home() {
                       <img
                         src={item.image}
                         alt={item.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        className="w-full h-full object-cover"
                       />
                     </div>
                     <div className="p-5">
@@ -1684,8 +1683,6 @@ export default function Home() {
           </div>
         </div>
       </footer>
-
-      <HostelAiBot />
     </div>
   );
 }

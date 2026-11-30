@@ -155,13 +155,13 @@ export default function AdminLogin() {
 
   return (
     <div className="min-h-screen bg-stone-100 flex flex-col justify-center py-6 px-4 sm:px-6 lg:px-8">
-      <div className="w-full max-w-[1080px] mx-auto bg-white rounded-3xl shadow-xl border border-stone-200/80 overflow-hidden grid lg:grid-cols-12">
+      <div className="w-full max-w-[1080px] mx-auto bg-white rounded-lg  border border-stone-200/80 overflow-hidden grid lg:grid-cols-12">
         
         {/* ── Left Panel: Branding & Capabilities ── */}
         <div className="lg:col-span-5 bg-gradient-to-br from-stone-800 via-stone-900 to-stone-950 p-7 sm:p-9 flex flex-col justify-between text-white relative overflow-hidden">
           <div className="relative z-10">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center border border-white/20">
+              <div className="w-12 h-12 bg-white/10 rounded-lg flex items-center justify-center border border-white/20">
                 <LpuLogo size={34} showText={false} />
               </div>
               <div>
@@ -222,7 +222,7 @@ export default function AdminLogin() {
                 ← Back to Home
               </Link>
               <span className="px-2.5 py-1 rounded-full bg-stone-100 border border-stone-200 text-[11px] font-bold text-stone-600">
-                🛡️ Restricted Warden Access
+                Restricted Warden Access
               </span>
             </div>
 
@@ -233,43 +233,14 @@ export default function AdminLogin() {
               </p>
             </div>
 
-            {/* Quick Autofill & Negative Validation Bar */}
-            <div className="mb-4 p-2.5 rounded-xl bg-stone-50 border border-stone-200/80 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 pl-1">
-                Quick Autofill:
-              </span>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => handleAutofill("admin_lpu")}
-                  className="py-1.5 px-3 rounded-lg border border-orange-200 bg-orange-50 text-[var(--primary-dark)] hover:bg-orange-100 transition-all text-xs font-bold"
-                >
-                  ✅ Chief Warden (admin_lpu)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAutofill("warden_gh")}
-                  className="py-1.5 px-3 rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-100 transition-all text-xs font-bold"
-                >
-                  👩 GH Warden (warden_gh)
-                </button>
-                <button
-                  type="button"
-                  onClick={handleTestUnauthorized}
-                  className="py-1.5 px-3 rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-all text-xs font-bold"
-                >
-                  🚫 Test Invalid (401)
-                </button>
-              </div>
-            </div>
 
             {/* 401 Unauthorized Alert Box */}
             {authError && (
-              <div className="mb-4 rounded-xl bg-red-50 border-2 border-red-300 p-3.5 text-red-900 shadow-xs">
+              <div className="mb-4 rounded-md bg-red-50 border border-red-300 p-3.5 text-red-900">
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-black uppercase tracking-wider">
-                      🔒 {authError.status}
+                      {authError.status}
                     </span>
                     <span className="text-xs font-extrabold text-red-900">
                       {authError.title}
@@ -291,9 +262,6 @@ export default function AdminLogin() {
                   <label className="block text-xs font-bold uppercase tracking-wider text-stone-700">
                     Administrator / Warden ID <span className="text-[var(--primary)]">*</span>
                   </label>
-                  <span className="text-[10px] text-stone-400 font-medium">
-                    Valid: admin_lpu, warden_bh, warden_gh
-                  </span>
                 </div>
                 <input
                   type="text"
@@ -328,7 +296,7 @@ export default function AdminLogin() {
                 <input
                   type={showPassword ? "text" : "password"}
                   required
-                  placeholder="Enter warden password (demo: adminpassword)"
+                  placeholder="Enter warden password"
                   value={formData.password}
                   onChange={(e) => {
                     setFormData({ ...formData, password: e.target.value });
@@ -360,21 +328,6 @@ export default function AdminLogin() {
           </div>
 
           <div className="mt-6 pt-4 border-t border-stone-200/80">
-            <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-stone-600 mb-3">
-              <div className="font-bold text-stone-800 mb-1 flex items-center justify-between">
-                <span>🛡️ Authorized Warden Accounts (Password: adminpassword)</span>
-                <span className="text-[10px] text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded">
-                  RBAC Protected
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-1 text-stone-500">
-                <div>• <strong>admin_lpu</strong> (Chief Warden)</div>
-                <div>• <strong>admin@lpu.co.in</strong> (Central Admin)</div>
-                <div>• <strong>warden_bh</strong> (Boys Wing BH)</div>
-                <div>• <strong>warden_gh</strong> (Girls Wing GH)</div>
-              </div>
-            </div>
-
             <div className="flex items-center justify-between text-xs text-stone-500">
               <span>Secured · Lovely Professional University</span>
               <Link

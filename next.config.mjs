@@ -1,32 +1,44 @@
+/** @type {import('next').NextConfig} */
 const nextConfig = {
-  reactStrictMode: true,
-  // Allow SVG and image optimization
+  // Standalone output for Docker/container deployment
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
+
+  // Allow images from LPU CDN and local
   images: {
-    dangerouslyAllowSVG: true,
-    contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'www.lpu.in',
-      },
-      {
-        protocol: 'https',
-        hostname: 'lpu.in',
-      },
-      {
-        protocol: 'https',
-        hostname: 'images.unsplash.com',
-      },
+      { protocol: 'https', hostname: 'www.lpu.in' },
+      { protocol: 'https', hostname: 'lpusite.lpu.in' },
     ],
+    // Optimize local images
+    formats: ['image/webp'],
   },
-  // API rewrites for local backend dev
-  async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: "http://localhost:5000/api/:path*",
-      },
-    ];
+
+  // Environment variables exposed to browser
+  env: {
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000',
+  },
+
+  // Compression
+  compress: true,
+
+  // Power by header removal
+  poweredByHeader: false,
+
+  // Strict mode for catching bugs early
+  reactStrictMode: true,
+
+  // Webpack optimizations
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      // Don't bundle server-only packages on the client
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        net: false,
+        tls: false,
+      };
+    }
+    return config;
   },
 };
 

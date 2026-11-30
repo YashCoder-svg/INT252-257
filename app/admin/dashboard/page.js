@@ -82,6 +82,14 @@ export default function AdminDashboard() {
   const [showAddRoom,      setShowAddRoom]      = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
 
+  // Auth guard — redirect to login if not authenticated
+  useEffect(() => {
+    const auth = localStorage.getItem("lpu_admin_authenticated");
+    if (!auth) {
+      window.location.href = "/admin/login";
+    }
+  }, []);
+
   const [addHostelForm, setAddHostelForm] = useState({
     name: "", code: "", genderAllowed: "Male",
     campusLocation: "LPU Campus Block E",
@@ -150,7 +158,9 @@ export default function AdminDashboard() {
     };
     let added = false;
     try {
-      const res  = await fetch(`${API}/hostels`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const token = typeof window !== "undefined" ? localStorage.getItem("lpu_admin_token") : null;
+      const headers = { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+      const res  = await fetch(`${API}/hostels`, { method: "POST", headers, body: JSON.stringify(body) });
       const data = await res.json();
       if (data.success) {
         setHostels((prev) => [...prev, data.data]);
@@ -188,13 +198,14 @@ export default function AdminDashboard() {
   // ── Room CRUD ──
   const selectHostel = async (hostel) => {
     setSelectedHostel(hostel);
+    setHostelRooms([]);
     setRoomsLoading(true);
-    let rooms = [];
     try {
-      const res = await fetch(`${API}/hostels/${hostel._id}/rooms`).then((r) => r.json());
-      if (res.success) rooms = res.data;
+      const token = typeof window !== "undefined" ? localStorage.getItem("lpu_admin_token") : null;
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(`${API}/hostels/${hostel._id}/rooms`, { headers }).then((r) => r.json());
+      if (res.success) setHostelRooms(res.data || []);
     } catch (_) {}
-    setHostelRooms(rooms.length > 0 ? rooms : STATIC_ROOMS);
     setRoomsLoading(false);
   };
 
@@ -208,20 +219,23 @@ export default function AdminDashboard() {
     };
     let added = false;
     try {
-      const res  = await fetch(`${API}/hostels/${selectedHostel._id}/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const token = typeof window !== "undefined" ? localStorage.getItem("lpu_admin_token") : null;
+      const headers = { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+      const res  = await fetch(`${API}/hostels/${selectedHostel._id}/rooms`, { method: "POST", headers, body: JSON.stringify(body) });
       const data = await res.json();
       if (data.success) {
         setHostelRooms((prev) => [...prev, data.data]);
         showToast(`Room ${body.roomNumber} added to ${selectedHostel.code}!`);
         added = true;
+      } else {
+        showToast(data.message || "Failed to add room.", "error");
       }
     } catch (_) {}
     if (!added) {
-      const fakeRoom = { _id: `local-${Date.now()}`, ...body, availableBeds: body.totalBeds };
-      setHostelRooms((prev) => [...prev, fakeRoom]);
-      showToast(`Room ${body.roomNumber} added (offline mode).`);
+      showToast("Could not connect to server. Room not saved.", "error");
     }
     setShowAddRoom(false);
+    setAddRoomForm({ roomNumber: "", floor: "1", roomType: "Double", acType: "AC", totalBeds: "2", isPwDAccessible: false });
     setSubmitting(false);
   };
 
@@ -254,10 +268,6 @@ export default function AdminDashboard() {
       return;
     }
 
-    if (!confirm(`Run smart allocation for ${pendingApps.length} pending applications?\n\nThis will:\n✓ Match students with same preferences to same hostel\n✓ Allocate rooms based on CGPA priority\n✓ Consider gender-based hostel recommendations`)) {
-      return;
-    }
-
     setSubmitting(true);
     
     try {
@@ -270,7 +280,7 @@ export default function AdminDashboard() {
       const data = await res.json();
       
       if (data.success) {
-        showToast(`✅ Allocation complete! ${data.data.allocated.length} students allocated, ${data.data.notAllocated.length} pending`, "success");
+        showToast(`Allocation complete! ${data.data.allocated.length} students allocated, ${data.data.notAllocated.length} pending`, "success");
         
         // Reload applications to see updated statuses
         try {
@@ -337,7 +347,15 @@ export default function AdminDashboard() {
             Hostel Administrator
           </div>
           <Link href="/" className="btn-ghost text-xs px-3 py-2 rounded-lg border border-[var(--border)]">← Home</Link>
-          <Link href="/admin/login" className="text-xs font-semibold px-3 py-2 rounded-lg border border-red-100 bg-red-50 text-red-600 hover:bg-red-100 transition-colors">Logout</Link>
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.removeItem("lpu_admin_authenticated");
+              localStorage.removeItem("lpu_admin_role");
+              window.location.href = "/admin/login";
+            }}
+            className="text-xs font-semibold px-3 py-2 rounded-lg border border-red-100 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+          >Logout</button>
         </div>
       </nav>
 
@@ -551,7 +569,7 @@ export default function AdminDashboard() {
                       <h2 className="text-lg font-bold text-stone-900">{selectedHostel.code} — Rooms Inventory</h2>
                       <p className="text-xs text-stone-500 mt-0.5">{selectedHostel.name} · {hostelRooms.length} rooms configured</p>
                     </div>
-                    <button onClick={() => setShowAddRoom(true)} className="btn-primary text-sm px-4 py-2.5 rounded-[10px]">
+                    <button onClick={() => { setAddRoomForm({ roomNumber: "", floor: "1", roomType: "Double", acType: "AC", totalBeds: "2", isPwDAccessible: false }); setShowAddRoom(true); }} className="btn-primary text-sm px-4 py-2.5 rounded-[10px]">
                       + Add Room to {selectedHostel.code}
                     </button>
                   </div>
@@ -856,7 +874,9 @@ export default function AdminDashboard() {
             </div>
             {roomSwaps.length === 0 ? (
               <div className="bg-white border border-[var(--border)] rounded-2xl p-12 text-center text-stone-500">
-                <div className="text-4xl mb-2">🔄</div>
+                <div className="w-10 h-10 mx-auto mb-3 rounded-full bg-stone-100 flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7h8M8 12h8M8 17h4" /></svg>
+                </div>
                 <p className="font-bold text-stone-800">No Active Room Swap Requests</p>
                 <p className="text-xs mt-1">Student swap requests submitted from the Student Portal appear here for Warden approval.</p>
               </div>
@@ -867,7 +887,11 @@ export default function AdminDashboard() {
                     <div>
                       <div className="flex items-center gap-2.5 mb-1">
                         <span className="font-mono font-bold text-stone-900">{sw.requestedByName} ({sw.requestedByRoll})</span>
-                        <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">{sw.status}</span>
+                        <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
+                          sw.status === "APPROVED" ? "bg-green-100 text-green-800" :
+                          sw.status === "REJECTED" ? "bg-red-100 text-red-700" :
+                          "bg-amber-100 text-amber-800"
+                        }`}>{sw.status}</span>
                       </div>
                       <p className="text-xs text-stone-600">
                         Current: <strong>{sw.currentHostel} · Room {sw.currentRoom}</strong> &rarr; Target Student Roll: <strong>{sw.targetStudentRoll || "Any Compatible Peer"}</strong>
