@@ -30,9 +30,5 @@
         }
       ]
     }
-  ],
-  "env": {
-    "NEXT_PUBLIC_API_URL": "@hostel_api_url",
-    "NODE_ENV": "production"
-  }
+  ]
 }
