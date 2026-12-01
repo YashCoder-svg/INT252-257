@@ -138,13 +138,43 @@ export default function StudentLogin() {
       setMode("login");
       setSuccessMsg(`UMS ID ${cleanRoll} (${cleanName}) registered. Please sign in below.`);
     } catch (_) {
-      setLoading(false);
-      setAuthError({
-        status: "503 SERVICE UNAVAILABLE",
-        code: "SERVER_UNREACHABLE",
-        title: "Authentication Server Unreachable",
-        message: "Unable to reach the authentication service. Please try again shortly.",
-      });
+      // Fallback for static/Vercel deployment when Express backend is not hosted
+      try {
+        const previewStudents = JSON.parse(localStorage.getItem("lpu_preview_students") || "[]");
+        const seededRolls = ["12304567", "12304568", "12345678", "12345679", "12345680", "12345681", "12345682"];
+        if (seededRolls.includes(cleanRoll) || previewStudents.some((s) => s.rollNumber === cleanRoll)) {
+          setLoading(false);
+          setAuthError({
+            status: "409 CONFLICT",
+            code: "ALREADY_REGISTERED",
+            title: "409 Conflict — UMS ID Already Registered",
+            message: `Registration Number '${cleanRoll}' is already registered. Duplicate accounts are blocked.`,
+          });
+          return;
+        }
+        previewStudents.push({
+          rollNumber: cleanRoll,
+          password: cleanPassword,
+          name: cleanName,
+          email: `${cleanRoll}@student.lpu.co.in`,
+          gender: formData.gender,
+          department: formData.department || "Computer Science",
+          year: 2,
+          cgpa: 8.4,
+        });
+        localStorage.setItem("lpu_preview_students", JSON.stringify(previewStudents));
+        setLoading(false);
+        setMode("login");
+        setSuccessMsg(`UMS ID ${cleanRoll} (${cleanName}) registered. Please sign in below.`);
+      } catch (__) {
+        setLoading(false);
+        setAuthError({
+          status: "503 SERVICE UNAVAILABLE",
+          code: "SERVER_UNREACHABLE",
+          title: "Authentication Server Unreachable",
+          message: "Unable to reach the authentication service. Please try again shortly.",
+        });
+      }
     }
   };
 
@@ -228,13 +258,57 @@ export default function StudentLogin() {
         verifiedStudent.gender
       )}&roll=${encodeURIComponent(verifiedStudent.rollNumber)}`;
     } catch (_) {
-      setLoading(false);
-      setAuthError({
-        status: "503 SERVICE UNAVAILABLE",
-        code: "SERVER_UNREACHABLE",
-        title: "Authentication Server Unreachable",
-        message: "Unable to verify credentials with the server. Please ensure the backend service is running.",
-      });
+      // Fallback verification for Vercel frontend-only deployment when Express API is not running
+      const SEEDED_STUDENTS = [
+        { rollNumber: "12304567", password: "password123", name: "Arjun Sharma", email: "arjun.sharma@student.lpu.co.in", gender: "Male", department: "Computer Science", year: 2, cgpa: 8.5 },
+        { rollNumber: "12304568", password: "password123", name: "Priya Patel", email: "priya.patel@student.lpu.co.in", gender: "Female", department: "Electronics", year: 1, cgpa: 9.2 },
+        { rollNumber: "12345678", password: "password123", name: "Arjun Sharma", email: "arjun.sharma@student.lpu.co.in", gender: "Male", department: "Computer Science", year: 2, cgpa: 8.5 },
+        { rollNumber: "12345679", password: "password123", name: "Priya Patel", email: "priya.patel@student.lpu.co.in", gender: "Female", department: "Electronics", year: 1, cgpa: 9.2 },
+        { rollNumber: "12345680", password: "password123", name: "Rahul Verma", email: "rahul.verma@student.lpu.co.in", gender: "Male", department: "Business Administration", year: 3, cgpa: 7.8 },
+        { rollNumber: "12345681", password: "password123", name: "Sneha Singh", email: "sneha.singh@student.lpu.co.in", gender: "Female", department: "Information Technology", year: 2, cgpa: 8.9 },
+        { rollNumber: "12345682", password: "password123", name: "Aditya Kumar", email: "aditya.kumar@student.lpu.co.in", gender: "Male", department: "Mechanical Engineering", year: 4, cgpa: 8.1 },
+      ];
+      let previewStudents = [];
+      try {
+        previewStudents = JSON.parse(localStorage.getItem("lpu_preview_students") || "[]");
+      } catch (__) {}
+
+      const matched = [...SEEDED_STUDENTS, ...previewStudents].find((s) => s.rollNumber === cleanRoll);
+      if (!matched) {
+        setLoading(false);
+        setAuthError({
+          status: "401 UNAUTHORIZED",
+          code: "UNREGISTERED_STUDENT",
+          title: "401 Unauthorized — Unregistered Student",
+          message: `Registration Number '${cleanRoll}' is not registered in the LPU UMS Hostel Portal.`,
+        });
+        return;
+      }
+      if (matched.password !== cleanPassword) {
+        setLoading(false);
+        setAuthError({
+          status: "401 UNAUTHORIZED",
+          code: "INVALID_PASSWORD",
+          title: "401 Unauthorized — Invalid Password",
+          message: "Incorrect password entered for this UMS Registration Number.",
+        });
+        return;
+      }
+
+      const resolvedGender = matched.gender || formData.gender;
+      localStorage.setItem("lpu_student_token", "preview-student-session");
+      localStorage.setItem("lpu_student_gender", resolvedGender);
+      localStorage.setItem("lpu_student_roll", matched.rollNumber);
+      localStorage.setItem("lpu_student_name", matched.name);
+      localStorage.setItem("lpu_student_email", matched.email || "");
+      localStorage.setItem("lpu_student_department", matched.department || "");
+      localStorage.setItem("lpu_student_year", String(matched.year || "1"));
+      localStorage.setItem("lpu_student_cgpa", String(matched.cgpa || ""));
+      localStorage.setItem("lpu_student_authenticated", "true");
+
+      window.location.href = `/student/dashboard?gender=${encodeURIComponent(
+        resolvedGender
+      )}&roll=${encodeURIComponent(matched.rollNumber)}`;
     }
   };
 

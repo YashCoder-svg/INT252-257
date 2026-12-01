@@ -72,13 +72,32 @@ export default function AdminLogin() {
       localStorage.setItem("lpu_admin_authenticated", "true");
       window.location.href = "/admin/dashboard";
     } catch (_) {
-      setLoading(false);
-      setAuthError({
-        status: "503 SERVICE UNAVAILABLE",
-        code: "SERVER_UNREACHABLE",
-        title: "Authentication Server Unreachable",
-        message: "Unable to verify administrator credentials with the server. Please try again.",
-      });
+      // Fallback verification for Vercel frontend-only deployment when Express API is not running
+      const SEEDED_ADMINS = ["admin_lpu", "admin@lpu.co.in", "warden_bh", "warden_gh"];
+      if (!SEEDED_ADMINS.includes(cleanId)) {
+        setLoading(false);
+        setAuthError({
+          status: "401 UNAUTHORIZED",
+          code: "UNREGISTERED_ADMIN",
+          title: "401 Unauthorized — Unregistered Administrator",
+          message: `Administrator ID '${cleanId}' is not registered in the LPU Warden & Admin Directory.`,
+        });
+        return;
+      }
+      if (cleanPassword !== "adminpassword") {
+        setLoading(false);
+        setAuthError({
+          status: "401 UNAUTHORIZED",
+          code: "INVALID_ADMIN_PASSWORD",
+          title: "401 Unauthorized — Wrong Admin Password",
+          message: "Invalid password entered for Administrator account.",
+        });
+        return;
+      }
+      localStorage.setItem("lpu_admin_token", "preview-admin-session");
+      localStorage.setItem("lpu_admin_id", cleanId);
+      localStorage.setItem("lpu_admin_authenticated", "true");
+      window.location.href = "/admin/dashboard";
     }
   };
 
