@@ -626,21 +626,85 @@ export default function StudentDashboard() {
         {/* ══════════════════════════════════════════
             TAB: INDIVIDUAL & GROUP BOOKING
         ══════════════════════════════════════════ */}
-        {(activeTab === "book" || activeTab === "group") && !confirmation && (
-          <div>
-            {/* Terms notice */}
-            <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3 mb-5 text-xs text-stone-600 leading-relaxed">
-              <strong className="text-[var(--primary-dark)]">Terms &amp; Conditions:</strong> The hostel room/facility is allocated based on CGPA merit and gender wing eligibility ({studentGender === "Female" ? "GH blocks for Girls" : "BH blocks for Boys"}).
-              {activeTab === "group" && (
-                <span> For Group Booking, all members must apply and list each other&apos;s roll numbers to be allocated together.</span>
-              )}
-            </div>
+        {(activeTab === "book" || activeTab === "group") && !confirmation && (() => {
+          const isGroup = activeTab === "group";
+          const validFriendsCount = bookingForm.friendRollNumbers.filter((rn) => /^\d{8}$/.test(rn.trim())).length;
+          return (
+          <div className={isGroup ? "space-y-6" : ""}>
+            {isGroup ? (
+              /* Executive Indigo/Slate Group Booking Header & 4-Step Stepper */
+              <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-md border border-indigo-900/50">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 mb-2">
+                      Tier-1 Priority Group Allocation · {studentGender === "Female" ? "Girls Wing (GH-1 to GH-3)" : "Boys Wing (BH-1 to BH-9)"}
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                      Group Hostel Booking (With Friends)
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
+                      Apply together with up to 3 friends from the same residential wing to be allotted beds inside the same room. Follow the four guided steps below to link your friends&apos; LPU Registration Numbers.
+                    </p>
+                  </div>
+                  <div className="bg-white/10 border border-white/15 rounded-xl px-4 py-3 text-xs shrink-0">
+                    <div className="text-slate-300 font-semibold uppercase tracking-wider text-[10px]">Group Readiness</div>
+                    <div className="text-lg font-black text-white mt-0.5">{validFriendsCount + 1} Member{validFriendsCount > 0 ? "s" : ""}</div>
+                    <div className="text-[11px] text-indigo-200">You + {validFriendsCount} verified friend{validFriendsCount === 1 ? "" : "s"}</div>
+                  </div>
+                </div>
+
+                {/* 4-Step Progress Bar */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {[
+                    { num: "01", title: "Room Category", sub: selectedCategory ? selectedCategory.label : "Choose shared seater", done: !!selectedCategory },
+                    { num: "02", title: "Hostel Block", sub: selectedHostel ? `${selectedHostel.code} Selected` : "Pick preferred tower", done: !!selectedHostel },
+                    { num: "03", title: "Registration Numbers", sub: validFriendsCount > 0 ? `${validFriendsCount} friend(s) linked` : "Add 1–3 friends", done: validFriendsCount > 0 },
+                    { num: "04", title: "Review & Submit", sub: "Verify & lock group", done: false },
+                  ].map((st) => (
+                    <div
+                      key={st.num}
+                      className={`rounded-xl px-3.5 py-2.5 border transition-all ${
+                        st.done
+                          ? "bg-indigo-500/25 border-indigo-400/50"
+                          : "bg-white/5 border-white/10"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-extrabold tracking-widest text-indigo-300">STEP {st.num}</span>
+                        {st.done && <span className="text-[10px] font-bold text-emerald-300">✓ Ready</span>}
+                      </div>
+                      <div className="text-xs font-bold text-white mt-0.5">{st.title}</div>
+                      <div className="text-[11px] text-slate-300 truncate">{st.sub}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              /* Terms notice for Individual Booking */
+              <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3 mb-5 text-xs text-stone-600 leading-relaxed">
+                <strong className="text-[var(--primary-dark)]">Terms &amp; Conditions:</strong> The hostel room/facility is allocated based on CGPA merit and gender wing eligibility ({studentGender === "Female" ? "GH blocks for Girls" : "BH blocks for Boys"}).
+              </div>
+            )}
 
             {/* Step 1: Seater Category with Real LPU Room Photos */}
-            <div className="mb-6">
-              <h3 className="text-sm font-bold text-[var(--primary-dark)] mb-3 uppercase tracking-wide">
-                Step 1 — Select Seater Category (Real LPU Room Interiors)
-              </h3>
+            <div className={isGroup ? "bg-white border border-slate-200 rounded-2xl p-6 shadow-xs" : "mb-6"}>
+              {isGroup ? (
+                <div className="flex items-start gap-3 mb-4 pb-3 border-b border-slate-100">
+                  <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0">01</span>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                      Step 1 — Choose Shared Room Configuration (Real LPU Interiors)
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Select a multi-bed room tier that accommodates your group size: Double Seater (You + 1 friend), Triple Seater (You + 2 friends), or Quad Seater (You + 3 friends).
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <h3 className="text-sm font-bold text-[var(--primary-dark)] mb-3 uppercase tracking-wide">
+                  Step 1 — Select Seater Category (Real LPU Room Interiors)
+                </h3>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {ROOM_CATEGORIES.map((cat) => (
                   <button
@@ -649,7 +713,11 @@ export default function StudentDashboard() {
                     onClick={() => setSelectedCategory(cat)}
                     className={`text-left rounded-xl border-2 transition-all overflow-hidden bg-white ${
                       selectedCategory?.id === cat.id
-                        ? "border-[var(--primary)] ring-2 ring-orange-200"
+                        ? isGroup
+                          ? "border-indigo-600 ring-2 ring-indigo-100 shadow-sm"
+                          : "border-[var(--primary)] ring-2 ring-orange-200"
+                        : isGroup
+                        ? "border-slate-200 hover:border-indigo-300"
                         : "border-stone-200 hover:border-orange-300"
                     }`}
                   >
@@ -662,7 +730,11 @@ export default function StudentDashboard() {
                       <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
                       <span
                         className={`absolute top-2.5 right-2.5 text-[10px] px-2.5 py-0.5 rounded-full font-bold shadow-xs ${
-                          cat.ac ? "bg-[var(--primary)] text-white" : "bg-stone-800 text-white"
+                          cat.ac
+                            ? isGroup
+                              ? "bg-indigo-600 text-white"
+                              : "bg-[var(--primary)] text-white"
+                            : "bg-slate-800 text-white"
                         }`}
                       >
                         {cat.ac ? "AC Suite" : "Non-AC"}
@@ -675,7 +747,9 @@ export default function StudentDashboard() {
                       <div className="flex items-center justify-between mb-0.5">
                         <span className="text-xs font-black text-stone-900">{cat.label}</span>
                         {selectedCategory?.id === cat.id && (
-                          <span className="text-xs font-bold text-[var(--primary)]">Selected</span>
+                          <span className={`text-xs font-bold ${isGroup ? "text-indigo-600" : "text-[var(--primary)]"}`}>
+                            ✓ Selected
+                          </span>
                         )}
                       </div>
                       <div className="text-[11px] text-stone-500">{cat.desc}</div>
@@ -686,26 +760,48 @@ export default function StudentDashboard() {
             </div>
 
             {/* Step 2: Select Hostel (With Real LPU Hostel Photos & BH/GH Recommendation Badges) */}
-            <div className="mb-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                <h3 className="text-sm font-bold text-[var(--primary-dark)] uppercase tracking-wide">
-                  Step 2 — Select Hostel ({studentGender === "Female" ? "Recommended: Girls Hostels GH-1 to GH-3" : "Recommended: Boys Hostels BH-1 to BH-9"})
-                </h3>
-                <span className="text-xs font-semibold text-stone-500">
-                  Showing {filteredHostels.length} Hostel Blocks
-                </span>
-              </div>
+            <div className={isGroup ? "bg-white border border-slate-200 rounded-2xl p-6 shadow-xs" : "mb-6"}>
+              {isGroup ? (
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                  <div className="flex items-start gap-3">
+                    <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0">02</span>
+                    <div>
+                      <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                        Step 2 — Select Preferred Hostel Block ({studentGender === "Female" ? "Girls Hostels GH-1 to GH-3" : "Boys Hostels BH-1 to BH-9"})
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Choose a hostel block with sufficient vacant beds so your entire group can be assigned adjacent beds in the same room.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-600 shrink-0">
+                    Showing {filteredHostels.length} Hostel Blocks
+                  </span>
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                  <h3 className="text-sm font-bold text-[var(--primary-dark)] uppercase tracking-wide">
+                    Step 2 — Select Hostel ({studentGender === "Female" ? "Recommended: Girls Hostels GH-1 to GH-3" : "Recommended: Boys Hostels BH-1 to BH-9"})
+                  </h3>
+                  <span className="text-xs font-semibold text-stone-500">
+                    Showing {filteredHostels.length} Hostel Blocks
+                  </span>
+                </div>
+              )}
 
               {/* Consent notice */}
-              <div className="bg-white border border-stone-200 rounded-xl p-4 mb-4 text-xs text-stone-600">
-                In case my preferred seater configuration is not available in my preferred hostel, I give my consent to book the same seater configuration in any other recommended {studentGender === "Female" ? "GH" : "BH"} hostel.
+              <div className={`${isGroup ? "bg-slate-50 border-slate-200" : "bg-white border-stone-200"} border rounded-xl p-4 mb-4 text-xs text-stone-600`}>
+                <div className="font-semibold text-slate-800 mb-1">Alternate Hostel Block Allocation Consent</div>
+                In case our preferred seater configuration is not available in our preferred hostel, I give my consent to book the same seater configuration together in any other recommended {studentGender === "Female" ? "GH" : "BH"} hostel.
                 <div className="flex gap-3 mt-3">
                   <button
                     type="button"
                     onClick={() => setConsentGiven(false)}
                     className={`px-4 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
                       !consentGiven
-                        ? "border-[var(--primary)] bg-orange-50 text-[var(--primary-dark)]"
+                        ? isGroup
+                          ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                          : "border-[var(--primary)] bg-orange-50 text-[var(--primary-dark)]"
                         : "border-stone-200 text-stone-600 hover:border-stone-300"
                     }`}
                   >
@@ -716,7 +812,9 @@ export default function StudentDashboard() {
                     onClick={() => setConsentGiven(true)}
                     className={`px-4 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
                       consentGiven
-                        ? "border-[var(--primary)] bg-orange-50 text-[var(--primary-dark)]"
+                        ? isGroup
+                          ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                          : "border-[var(--primary)] bg-orange-50 text-[var(--primary-dark)]"
                         : "border-stone-200 text-stone-600 hover:border-stone-300"
                     }`}
                   >
@@ -734,7 +832,11 @@ export default function StudentDashboard() {
                   onChange={(e) => setSearch(e.target.value)}
                   className="input-light flex-1 max-w-xs"
                 />
-                <span className="inline-flex items-center px-3 py-1.5 rounded-lg bg-orange-50 border border-orange-200 text-xs font-semibold text-[var(--primary-dark)]">
+                <span className={`inline-flex items-center px-3 py-1.5 rounded-lg border text-xs font-semibold ${
+                  isGroup
+                    ? "bg-indigo-50 border-indigo-200 text-indigo-700"
+                    : "bg-orange-50 border-orange-200 text-[var(--primary-dark)]"
+                }`}>
                   {studentGender === "Female" ? "Girls Hostels (GH-1 to GH-3)" : "Boys Hostels (BH-1 to BH-9)"}
                 </span>
               </div>
@@ -755,7 +857,11 @@ export default function StudentDashboard() {
                       onClick={() => setSelectedHostel(h)}
                       className={`text-left rounded-xl border-2 transition-all overflow-hidden bg-white ${
                         isSelected
-                          ? "border-[var(--primary)] ring-2 ring-orange-200 shadow-md"
+                          ? isGroup
+                            ? "border-indigo-600 ring-2 ring-indigo-100 shadow-md"
+                            : "border-[var(--primary)] ring-2 ring-orange-200 shadow-md"
+                          : isGroup
+                          ? "border-slate-200 hover:border-indigo-300"
                           : "border-stone-200 hover:border-orange-300"
                       }`}
                     >
@@ -771,14 +877,20 @@ export default function StudentDashboard() {
                           <span
                             className={`text-xs font-extrabold px-2.5 py-0.5 rounded-md ${
                               isSelected
-                                ? "bg-[var(--primary)] text-white"
+                                ? isGroup
+                                  ? "bg-indigo-600 text-white"
+                                  : "bg-[var(--primary)] text-white"
+                                : isGroup
+                                ? "bg-white/95 text-indigo-800"
                                 : "bg-white/95 text-[var(--primary-dark)]"
                             }`}
                           >
                             {h.code}
                           </span>
                           {isRecommended ? (
-                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-white shadow-xs">
+                            <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-white shadow-xs ${
+                              isGroup ? "bg-indigo-600" : "bg-[var(--primary)]"
+                            }`}>
                               ★ Recommended for {studentGender === "Female" ? "Girls" : "Boys"}
                             </span>
                           ) : (
@@ -798,7 +910,7 @@ export default function StudentDashboard() {
                       <div className="p-4">
                         <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-[var(--primary)] rounded-full"
+                            className={`h-full rounded-full ${isGroup ? "bg-indigo-600" : "bg-[var(--primary)]"}`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -814,49 +926,108 @@ export default function StudentDashboard() {
             </div>
 
             {/* Step 3: Group friends (group tab only) */}
-            {activeTab === "group" && (
-              <div className="mb-6 bg-white border border-[var(--border)] rounded-xl p-5">
-                <h3 className="text-sm font-bold text-[var(--primary-dark)] mb-3 uppercase tracking-wide">
-                  Step 3 — Friend Roll Numbers
-                </h3>
-                <p className="text-xs text-stone-500 mb-4">
-                  Enter your friends&apos; registration numbers. All must apply and list each other.
-                </p>
-                <div className="grid sm:grid-cols-3 gap-3">
-                  {bookingForm.friendRollNumbers.map((rn, idx) => (
-                    <div key={idx}>
-                      <label className="block text-xs font-semibold text-stone-600 mb-1">
-                        Friend {idx + 1} Roll No.
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 12345679"
-                        value={rn}
-                        onChange={(e) => {
-                          const nf = [...bookingForm.friendRollNumbers];
-                          nf[idx] = e.target.value;
-                          setBookingForm({ ...bookingForm, friendRollNumbers: nf });
-                        }}
-                        className="input-light"
-                      />
+            {isGroup && (
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                  <div className="flex items-start gap-3">
+                    <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0">03</span>
+                    <div>
+                      <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                        Step 3 — Enter Friends&apos; Registration Numbers
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Link up to 3 friends using their official 8-digit LPU UMS Registration Numbers so our Tier-1 Group Allocation Engine places you in the same room.
+                      </p>
                     </div>
-                  ))}
+                  </div>
+                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold shrink-0">
+                    {validFriendsCount} / 3 Valid Registration Nos.
+                  </span>
+                </div>
+
+                {/* Elaborative Guidelines */}
+                <div className="grid sm:grid-cols-3 gap-3 mb-5">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs">
+                    <div className="font-bold text-slate-800 mb-0.5">1. Same Residential Wing</div>
+                    <p className="text-slate-500 text-[11px] leading-relaxed">
+                      All listed friends must belong to the {studentGender === "Female" ? "Girls (GH)" : "Boys (BH)"} wing.
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs">
+                    <div className="font-bold text-slate-800 mb-0.5">2. Mutual Confirmation</div>
+                    <p className="text-slate-500 text-[11px] leading-relaxed">
+                      Each friend must submit their booking referencing your Registration Number ({studentRoll}).
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs">
+                    <div className="font-bold text-slate-800 mb-0.5">3. Tier-1 Room Priority</div>
+                    <p className="text-slate-500 text-[11px] leading-relaxed">
+                      Verified friend groups are prioritized first during Warden auto-allocation.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-4">
+                  {bookingForm.friendRollNumbers.map((rn, idx) => {
+                    const trimmed = rn.trim();
+                    const isValid = /^\d{8}$/.test(trimmed);
+                    return (
+                      <div key={idx} className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/50">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="text-xs font-bold text-slate-700">
+                            Friend {idx + 1} Registration Number {idx === 0 ? "*" : "(Optional)"}
+                          </label>
+                          {trimmed.length > 0 && (
+                            <span className={`text-[10px] font-bold ${isValid ? "text-emerald-600" : "text-amber-600"}`}>
+                              {isValid ? "✓ 8/8 digits" : `${trimmed.length}/8 digits`}
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          maxLength={8}
+                          placeholder="e.g. 12345679"
+                          value={rn}
+                          onChange={(e) => {
+                            const nf = [...bookingForm.friendRollNumbers];
+                            nf[idx] = e.target.value.replace(/\D/g, "").slice(0, 8);
+                            setBookingForm({ ...bookingForm, friendRollNumbers: nf });
+                          }}
+                          className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 transition-all"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {/* Step 4: Your Details + Submit */}
-            <div className="bg-white border border-[var(--border)] rounded-xl p-5">
-              <h3 className="text-sm font-bold text-[var(--primary-dark)] mb-4 uppercase tracking-wide">
-                {activeTab === "group" ? "Step 4" : "Step 3"} — Confirm Your Details &amp; Submit
-              </h3>
+            <div className={isGroup ? "bg-white border border-slate-200 rounded-2xl p-6 shadow-xs" : "bg-white border border-[var(--border)] rounded-xl p-5"}>
+              {isGroup ? (
+                <div className="flex items-start gap-3 mb-5 pb-3 border-b border-slate-100">
+                  <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0">04</span>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                      Step 4 — Review Group Application &amp; Confirm Submission
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Double-check your selected room category, hostel block, linked friends&apos; Registration Numbers, and personal UMS details before submitting.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <h3 className="text-sm font-bold text-[var(--primary-dark)] mb-4 uppercase tracking-wide">
+                  Step 3 — Confirm Your Details &amp; Submit
+                </h3>
+              )}
 
               {/* Selection summary */}
               {(selectedCategory || selectedHostel) && (
-                <div className="bg-[var(--bg-alt)] rounded-xl p-4 mb-4 text-xs space-y-1.5 border border-[var(--border)]">
+                <div className={`${isGroup ? "bg-indigo-50/60 border-indigo-200" : "bg-[var(--bg-alt)] border-[var(--border)]"} rounded-xl p-4 mb-4 text-xs space-y-1.5 border`}>
                   <div className="flex justify-between">
                     <span className="text-stone-500">Student Gender &amp; Recommended Wing</span>
-                    <span className="font-bold text-[var(--primary-dark)]">
+                    <span className={`font-bold ${isGroup ? "text-indigo-700" : "text-[var(--primary-dark)]"}`}>
                       {studentGender} ({studentGender === "Female" ? "Girls Hostel GH" : "Boys Hostel BH"})
                     </span>
                   </div>
@@ -871,6 +1042,14 @@ export default function StudentDashboard() {
                       <span className="text-stone-500">Hostel Selected</span>
                       <span className="font-semibold text-stone-900">
                         {selectedHostel.code} — {selectedHostel.name}
+                      </span>
+                    </div>
+                  )}
+                  {isGroup && validFriendsCount > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">Linked Friends&apos; Registration Numbers</span>
+                      <span className="font-bold text-indigo-700">
+                        {bookingForm.friendRollNumbers.filter((rn) => /^\d{8}$/.test(rn.trim())).join(", ")}
                       </span>
                     </div>
                   )}
@@ -1033,7 +1212,11 @@ export default function StudentDashboard() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="btn-primary w-full py-3.5 rounded-[10px] text-sm font-bold disabled:opacity-60"
+                  className={
+                    isGroup
+                      ? "w-full py-3.5 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                      : "btn-primary w-full py-3.5 rounded-[10px] text-sm font-bold disabled:opacity-60"
+                  }
                 >
                   {submitting ? (
                     <>
@@ -1042,7 +1225,7 @@ export default function StudentDashboard() {
                     </>
                   ) : (
                     <span>
-                      Submit {bookingMode === "group" ? "Group" : "Individual"} Booking for{" "}
+                      Submit {isGroup ? "Group" : "Individual"} Booking for{" "}
                       {selectedHostel?.code || (studentGender === "Female" ? "GH" : "BH")} →
                     </span>
                   )}
@@ -1050,7 +1233,8 @@ export default function StudentDashboard() {
               </form>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* ── Confirmation Screen ── */}
         {(activeTab === "book" || activeTab === "group") && confirmation && (
@@ -1067,7 +1251,7 @@ export default function StudentDashboard() {
                 ["Application ID", confirmation.applicationId, "font-mono font-bold text-[var(--primary)]"],
                 ["Student Name", confirmation.studentName, "font-semibold text-stone-900"],
                 ["Gender", confirmation.gender, "font-semibold text-stone-900"],
-                ["Roll Number", confirmation.studentRollNumber, "font-mono text-stone-900"],
+                ["Registration Number", confirmation.studentRollNumber, "font-mono text-stone-900"],
                 ["Hostel Applied", `${selectedHostel?.code} — ${selectedHostel?.name}`, "font-semibold text-stone-900"],
                 ["Room Category", selectedCategory?.label || "", "text-[var(--success)] font-semibold"],
                 ["Booking Type", bookingMode === "group" ? "Group Booking" : "Individual Booking", "text-stone-700"],
