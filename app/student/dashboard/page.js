@@ -2298,14 +2298,36 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
                 <label className="block text-xs font-bold text-stone-700 mb-2 uppercase">
                   Current Hostel *
                 </label>
-                <input
-                  type="text"
+                <select
                   required
-                  placeholder="e.g., BH-1"
                   value={formData.currentHostel}
                   onChange={(e) => setFormData({ ...formData, currentHostel: e.target.value })}
-                  className="input-light"
-                />
+                  className="input-light bg-white"
+                >
+                  <option value="">Select your current hostel...</option>
+                  {(studentGender === "Female"
+                    ? [
+                        { code: "GH-1", name: "GH-1 — Girls Hostel 1" },
+                        { code: "GH-2", name: "GH-2 — Girls Hostel 2" },
+                        { code: "GH-3", name: "GH-3 — Girls Hostel 3" },
+                      ]
+                    : [
+                        { code: "BH-1", name: "BH-1 — Boys Hostel 1" },
+                        { code: "BH-2", name: "BH-2 — Boys Hostel 2" },
+                        { code: "BH-3", name: "BH-3 — Boys Hostel 3" },
+                        { code: "BH-4", name: "BH-4 — Boys Hostel 4" },
+                        { code: "BH-5", name: "BH-5 — Boys Hostel 5" },
+                        { code: "BH-6", name: "BH-6 — Boys Hostel 6" },
+                        { code: "BH-7", name: "BH-7 — Boys Hostel 7" },
+                        { code: "BH-8", name: "BH-8 — Boys Hostel 8" },
+                        { code: "BH-9", name: "BH-9 — Boys Hostel 9" },
+                      ]
+                  ).map((h) => (
+                    <option key={h.code} value={h.code}>
+                      {h.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -2337,12 +2359,12 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
 
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-2 uppercase">
-                Target Student Roll Number *
+                Target Student Registration Number *
               </label>
               <input
                 type="text"
                 required
-                placeholder="Enter roll number of student you want to swap with"
+                placeholder="Enter 8-digit registration number of student you want to swap with"
                 value={formData.targetStudentRoll}
                 onChange={(e) => setFormData({ ...formData, targetStudentRoll: e.target.value })}
                 className="input-light"
