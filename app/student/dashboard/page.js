@@ -1143,14 +1143,52 @@ export default function StudentDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-stone-600 mb-1.5">Department *</label>
-                    <input
-                      type="text"
+                    <label className="block text-xs font-semibold text-stone-600 mb-1.5">Department / Program *</label>
+                    <select
                       required
                       value={bookingForm.department}
                       onChange={(e) => setBookingForm({ ...bookingForm, department: e.target.value })}
-                      className="input-light"
-                    />
+                      className="input-light bg-white"
+                    >
+                      <optgroup label="Engineering &amp; Technology">
+                        <option value="Computer Science">Computer Science &amp; Engineering (B.Tech CSE)</option>
+                        <option value="Information Technology">Information Technology (B.Tech IT)</option>
+                        <option value="Artificial Intelligence & ML">Artificial Intelligence &amp; Machine Learning (AI/ML)</option>
+                        <option value="Data Science & Analytics">Data Science &amp; Analytics</option>
+                        <option value="Electronics">Electronics &amp; Communication (ECE)</option>
+                        <option value="Mechanical Engineering">Mechanical Engineering (ME)</option>
+                        <option value="Civil Engineering">Civil Engineering (CE)</option>
+                        <option value="Electrical Engineering">Electrical Engineering (EE)</option>
+                        <option value="Aerospace & Robotics">Aerospace &amp; Robotics Engineering</option>
+                      </optgroup>
+                      <optgroup label="Computer Applications &amp; Sciences">
+                        <option value="BCA">BCA (Bachelor of Computer Applications)</option>
+                        <option value="MCA">MCA (Master of Computer Applications)</option>
+                        <option value="B.Sc. Computer Science">B.Sc. Computer Science / IT</option>
+                        <option value="Biotechnology">Biotechnology &amp; Biosciences</option>
+                        <option value="Physics & Mathematics">Physical &amp; Mathematical Sciences</option>
+                      </optgroup>
+                      <optgroup label="Management, Commerce &amp; Economics">
+                        <option value="Business Administration">BBA (Business Administration)</option>
+                        <option value="MBA">MBA (Master of Business Administration)</option>
+                        <option value="Commerce & Finance">B.Com / M.Com (Commerce &amp; Finance)</option>
+                        <option value="Economics">Economics &amp; Public Policy</option>
+                      </optgroup>
+                      <optgroup label="Law, Design, Arts &amp; Media">
+                        <option value="Law (BA LL.B / BBA LL.B)">Law (BA LL.B / BBA LL.B / LL.M)</option>
+                        <option value="Architecture & Planning">Architecture &amp; Interior Design</option>
+                        <option value="Fashion & Multimedia Design">Fashion, Film &amp; Multimedia Design</option>
+                        <option value="Journalism & Mass Comm">Journalism &amp; Mass Communication</option>
+                        <option value="Hotel Management & Tourism">Hotel Management &amp; Tourism</option>
+                        <option value="Humanities & Liberal Arts">Humanities, Psychology &amp; Liberal Arts</option>
+                      </optgroup>
+                      <optgroup label="Health Sciences &amp; Agriculture">
+                        <option value="Pharmacy">Pharmacy (B.Pharm / M.Pharm)</option>
+                        <option value="Physiotherapy & Paramedical">Physiotherapy &amp; Paramedical Sciences</option>
+                        <option value="Agriculture">Agriculture (B.Sc. Hons. Agriculture)</option>
+                        <option value="Other Program">Other Program / Department</option>
+                      </optgroup>
+                    </select>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
