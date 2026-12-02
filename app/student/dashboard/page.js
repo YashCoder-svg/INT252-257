@@ -351,7 +351,7 @@ export default function StudentDashboard() {
           status: "400 BAD REQUEST",
           code: "SELF_GROUP_FORBIDDEN",
           title: "Cannot Add Yourself as Roommate",
-          message: "You cannot list your own Registration Number in the Friend Roll Numbers list.",
+          message: "You cannot list your own Registration Number in the Friend Registration Numbers list.",
         });
         return;
       }
