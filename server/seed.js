@@ -155,12 +155,24 @@ async function seedData() {
         const occupiedBedsCount = room.totalBeds - room.availableBeds;
         for (let bedNum = 1; bedNum <= 4; bedNum++) {
           const isOcc = bedNum <= occupiedBedsCount;
+          const syntheticRoll = String(12400000 + totalBeds + 1);
+          const syntheticName = hostel.genderAllowed === "Female"
+            ? `LPU Resident ${hostel.code}-${room.roomNumber}-B${bedNum}`
+            : `LPU Resident ${hostel.code}-${room.roomNumber}-B${bedNum}`;
           allBedsForFloor.push({
             roomId: room._id,
             blockId: room.blockId,
             hostelId: room.hostelId,
             bedNumber: bedNum,
             isOccupied: isOcc,
+            occupiedBy: isOcc
+              ? {
+                  rollNumber: syntheticRoll,
+                  name: syntheticName,
+                  department: "Computer Science",
+                  gender: hostel.genderAllowed === "Female" ? "Female" : "Male",
+                }
+              : undefined,
             studentId: null
           });
           totalBeds++;
