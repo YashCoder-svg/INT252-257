@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import LpuLogo from "./components/LpuLogo";
+import { API } from "./lib/api";
 import {
   BuildingIcon,
   BedIcon,
@@ -700,14 +701,14 @@ export default function Home() {
 
   // Fetch live stats & hostels with graceful fallback
   useEffect(() => {
-    fetch("http://localhost:5000/api/stats")
+    fetch(API.stats)
       .then((r) => r.json())
       .then((d) => {
         if (d.success && d.data) setStats(d.data);
       })
       .catch(() => {});
 
-    fetch("http://localhost:5000/api/hostels")
+    fetch(API.hostels)
       .then((r) => r.json())
       .then((d) => {
         if (d.success && Array.isArray(d.data) && d.data.length > 0) {
@@ -718,14 +719,34 @@ export default function Home() {
   }, []);
 
   const filteredHostels = hostels.filter((h) => {
-    const matchesGender = filterGender === "All" ? true : h.genderAllowed === filterGender;
-    const matchesAc = filterAcOnly ? h.acAvailable : true;
+    const isFemaleHostel =
+      h.genderAllowed === "Female" || (h.code && h.code.toUpperCase().startsWith("GH"));
+    const normalizedGender = isFemaleHostel ? "Female" : "Male";
+    const matchesGender = filterGender === "All" ? true : normalizedGender === filterGender;
+    const matchesAc = filterAcOnly ? h.acAvailable !== false : true;
     const q = searchQuery.toLowerCase().trim();
+    if (!q) return matchesGender && matchesAc;
+
+    const compactQ = q.replace(/[-\s]+/g, "");
+    const searchableText = [
+      h.name || "",
+      h.code || "",
+      (h.code || "").replace(/[-\s]+/g, ""),
+      h.campusLocation || "",
+      normalizedGender,
+      isFemaleHostel ? "girls hostel gh female" : "boys hostel bh male",
+      h.acAvailable !== false ? "ac air conditioned" : "non-ac non ac cooler",
+      ...(Array.isArray(h.roomTypes) ? h.roomTypes : []),
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    const tokens = q.split(/\s+/).filter(Boolean);
     const matchesSearch =
-      !q ||
-      h.name?.toLowerCase().includes(q) ||
-      h.code?.toLowerCase().includes(q) ||
-      h.campusLocation?.toLowerCase().includes(q);
+      searchableText.includes(q) ||
+      searchableText.replace(/[-\s]+/g, "").includes(compactQ) ||
+      tokens.every((t) => searchableText.includes(t) || searchableText.replace(/[-\s]+/g, "").includes(t.replace(/[-\s]+/g, "")));
+
     return matchesGender && matchesAc && matchesSearch;
   });
 
@@ -1002,15 +1023,25 @@ export default function Home() {
 
             {/* Filter & Search Bar */}
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-                <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <div className="relative min-w-[220px] flex-1 sm:flex-initial">
+                <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search block (e.g. BH-1, GH-2)..."
+                  placeholder="Search block (e.g. BH-1, GH-2, Boys, AC)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-[var(--primary)] transition-all"
+                  className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-[var(--primary)] transition-all"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-sm font-bold px-1"
+                  >
+                    ×
+                  </button>
+                )}
               </div>
 
               <div className="inline-flex p-1 rounded-xl bg-stone-100 border border-stone-200">
@@ -1045,6 +1076,27 @@ export default function Home() {
               </button>
             </div>
           </div>
+
+          {/* Active Search / Filter Summary */}
+          {(searchQuery.trim() || filterGender !== "All" || filterAcOnly) && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-orange-50 border border-orange-200 text-xs sm:text-sm">
+              <span className="font-semibold text-stone-800">
+                Showing <strong className="text-[var(--primary-dark)]">{filteredHostels.length}</strong> of {hostels.length} hostels
+                {searchQuery.trim() ? ` matching "${searchQuery.trim()}"` : ""}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setFilterGender("All");
+                  setFilterAcOnly(false);
+                }}
+                className="font-bold text-[var(--primary-dark)] hover:underline"
+              >
+                Reset Filters
+              </button>
+            </div>
+          )}
 
           {/* Hostels Grid with Real LPU Building & Room Interior Photos */}
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
