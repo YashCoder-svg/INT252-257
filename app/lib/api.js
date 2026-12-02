@@ -1,10 +1,17 @@
 // Central API configuration — single source of truth
 // Use NEXT_PUBLIC_API_URL env var for production deployments
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (typeof window !== 'undefined' && window.__NEXT_DATA__?.runtimeConfig?.apiUrl) ||
-  'http://localhost:5000';
+const isLocalBrowser =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL
+  ? process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, "")
+  : isLocalBrowser
+  ? "http://localhost:5000"
+  : "";
+
+export const API_PREFIX = `${API_BASE}/api`;
 
 export const API = {
   base: API_BASE,

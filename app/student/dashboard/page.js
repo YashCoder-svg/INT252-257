@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import LpuLogo from "../../components/LpuLogo";
+import { API_PREFIX as STUDENT_API } from "../../lib/api";
 
 const STATIC_HOSTELS = [
   { _id: "h1",  code: "BH-1", name: "Boys Hostel 1",  genderAllowed: "Male",   campusLocation: "West Residential Zone",      totalBeds: 360, availableBeds: 84,  floors: 9,  acAvailable: true,  roomTypes: ["Double", "Triple"], imageUrl: "/images/lpu/boys-hostel.webp",       roomImageUrl: "/images/lpu/boys-hostel-room.webp" },
@@ -49,7 +50,7 @@ function getFallbackImagesForHostel(h) {
   };
 }
 
-const STUDENT_API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api`;
+// Using shared STUDENT_API from app/lib/api.js
 
 function getStudentHeaders(withJson = false) {
   const token = typeof window !== "undefined" ? localStorage.getItem("lpu_student_token") : null;
@@ -223,7 +224,7 @@ export default function StudentDashboard() {
   // Try live API; fall back to static
   useEffect(() => {
     let c = false;
-    fetch("http://localhost:5000/api/hostels")
+    fetch(`${STUDENT_API}/hostels`)
       .then((r) => r.json())
       .then((d) => {
         if (!c && d.success && d.data?.length > 0) {

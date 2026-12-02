@@ -226,19 +226,33 @@ async function ensureAuthCredentials() {
   console.log("[Server] Verified default Student & Warden/Admin auth accounts.");
 }
 
+let initPromise = null;
+
+async function initBackend() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      console.log("[Server] Connecting to MongoDB...");
+      await connectDB();
+
+      const count = await Hostel.countDocuments();
+      if (count === 0) {
+        console.log("[Server] Database is empty. Running automatic seed...");
+        await seedData();
+      } else {
+        console.log(`[Server] Database contains ${count} hostels. Ensuring auth credentials...`);
+        await ensureAuthCredentials();
+      }
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
+}
+
 async function startServer() {
   try {
-    console.log("[Server] Connecting to MongoDB...");
-    await connectDB();
-
-    const count = await Hostel.countDocuments();
-    if (count === 0) {
-      console.log("[Server] Database is empty. Running automatic seed...");
-      await seedData();
-    } else {
-      console.log(`[Server] Database contains ${count} hostels. Ensuring auth credentials...`);
-      await ensureAuthCredentials();
-    }
+    await initBackend();
 
     app.listen(PORT, () => {
       console.log(`[Server] 🚀 Backend API running on http://localhost:${PORT}`);
@@ -254,4 +268,8 @@ async function startServer() {
   }
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, initBackend };

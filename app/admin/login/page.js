@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import LpuLogo from "../../components/LpuLogo";
 
-const API_BASE = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api`;
+import { API_PREFIX as API_BASE } from "../../lib/api";
 
 export default function AdminLogin() {
   const [formData, setFormData] = useState({ adminId: "", password: "" });

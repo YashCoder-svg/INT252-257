@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import LpuLogo from "../../components/LpuLogo";
 
-const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api`;
+import { API_PREFIX as API } from "../../lib/api";
 
 function getAdminHeaders(withJson = false) {
   const token = typeof window !== "undefined" ? localStorage.getItem("lpu_admin_token") : null;
