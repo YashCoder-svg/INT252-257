@@ -81,11 +81,30 @@ async function seedData() {
   const createdHostels = await Hostel.insertMany(allHostels);
   console.log(`[Seeder] Seeded ${createdHostels.length} Hostels (BH-1 to BH-9, GH-1 to GH-3).`);
 
-  // Create floors, rooms, and beds for each hostel
+  // Realistic target vacant beds per hostel (out of 360 total beds each)
+  const TARGET_VACANT = {
+    "BH-1": 84,
+    "BH-2": 48,
+    "BH-3": 112,
+    "BH-4": 64,
+    "BH-5": 128,
+    "BH-6": 72,
+    "BH-7": 96,
+    "BH-8": 52,
+    "BH-9": 116,
+    "GH-1": 76,
+    "GH-2": 104,
+    "GH-3": 60,
+  };
+
+  // Create floors, rooms, and beds for each hostel with realistic occupancy
   let totalBeds = 0;
   for (const hostel of createdHostels) {
     const blocks = [];
-    
+    const targetVacant = TARGET_VACANT[hostel.code] ?? 80;
+    const targetOccupied = Math.max(0, 360 - targetVacant);
+    let occupiedAssigned = 0;
+
     // Create 9 floors per hostel
     for (let floor = 1; floor <= 9; floor++) {
       const block = {
@@ -96,17 +115,23 @@ async function seedData() {
       };
       blocks.push(block);
     }
-    
+
     const createdBlocks = await Block.insertMany(blocks);
-    
+
     // Create rooms and beds for each floor
-    for (const block of createdBlocks) {
+    for (let bIdx = 0; bIdx < createdBlocks.length; bIdx++) {
+      const block = createdBlocks[bIdx];
+      const floorNum = bIdx + 1;
       const rooms = [];
-      
+
       // 10 rooms per floor (5 AC, 5 Non-AC)
       for (let roomNum = 1; roomNum <= 10; roomNum++) {
         const isAC = roomNum <= 5;
-        const floorNum = blocks.indexOf(block) + 1;
+        // Calculate how many beds in this room should be pre-occupied
+        const remainingToOccupy = targetOccupied - occupiedAssigned;
+        const occInRoom = Math.min(4, Math.max(0, remainingToOccupy));
+        occupiedAssigned += occInRoom;
+
         const room = {
           blockId: block._id,
           hostelId: hostel._id,
@@ -115,33 +140,40 @@ async function seedData() {
           roomType: "Quad",
           acType: isAC ? "AC" : "Non-AC",
           totalBeds: 4,
-          availableBeds: 4,
+          availableBeds: 4 - occInRoom,
           rentPerSemester: isAC ? 25000 : 18000,
           isPwDAccessible: floorNum === 1
         };
         rooms.push(room);
       }
-      
+
       const createdRooms = await Room.insertMany(rooms);
-      
-      // Create beds for each room
+
+      // Create beds for each room matching room.availableBeds
+      const allBedsForFloor = [];
       for (const room of createdRooms) {
-        const beds = [];
+        const occupiedBedsCount = room.totalBeds - room.availableBeds;
         for (let bedNum = 1; bedNum <= 4; bedNum++) {
-          const bed = {
+          const isOcc = bedNum <= occupiedBedsCount;
+          allBedsForFloor.push({
             roomId: room._id,
             blockId: room.blockId,
             hostelId: room.hostelId,
             bedNumber: bedNum,
-            isOccupied: false,
+            isOccupied: isOcc,
             studentId: null
-          };
-          beds.push(bed);
+          });
           totalBeds++;
         }
-        await Bed.insertMany(beds);
       }
+      await Bed.insertMany(allBedsForFloor);
     }
+
+    // Sync hostel.availableCapacity accurately with seeded vacant beds
+    await Hostel.findByIdAndUpdate(hostel._id, {
+      totalCapacity: 360,
+      availableCapacity: 360 - occupiedAssigned,
+    });
   }
 
   for (const hostel of createdHostels) {
