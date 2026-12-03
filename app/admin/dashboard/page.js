@@ -121,13 +121,82 @@ export default function AdminDashboard() {
   const [heatmapData, setHeatmapData]     = useState([]);
   const [roomSwaps, setRoomSwaps]         = useState([]);
   const [healthMetrics, setHealthMetrics] = useState(null);
+  const [registeredStudents, setRegisteredStudents] = useState([]);
+  const [selectedNotification, setSelectedNotification] = useState(null);
 
+  const formatTimeAgo = (iso) => {
+    if (!iso) return "Recently";
+    const diffMs = Math.max(0, Date.now() - new Date(iso).getTime());
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return "Just now";
+    if (mins < 60) return `${mins} min${mins === 1 ? "" : "s"} ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days} day${days === 1 ? "" : "s"} ago`;
+  };
+
+  // Build live interactive Recent Activity feed from real registered students, applications & swaps
   const recentActivity = [
-    { id: 1, message: "New application from Arjun Sharma",       time: "2 mins ago"  },
-    { id: 2, message: "Room BH-1/201 allocated to Rahul Verma",  time: "15 mins ago" },
-    { id: 3, message: "BH-9 capacity updated to 120 available",  time: "1 hour ago"  },
-    { id: 4, message: "Monthly allocation report generated",      time: "3 hours ago" },
-  ];
+    ...registeredStudents.slice(0, 8).map((st) => ({
+      id: `reg-${st._id || st.rollNumber}`,
+      kind: "student",
+      badge: "Registered",
+      dotClass: "bg-emerald-500",
+      message: `New student registered: ${st.name} (${st.rollNumber})`,
+      sub: `${st.department || "General"} · ${st.gender === "Female" ? "GH Wing" : "BH Wing"}`,
+      time: formatTimeAgo(st.createdAt),
+      timestamp: st.createdAt ? new Date(st.createdAt).getTime() : 0,
+      payload: st,
+    })),
+    ...applications.slice(0, 8).map((a) => ({
+      id: `app-${a._id || a.applicationId}`,
+      kind: "application",
+      badge: a.status || "SUBMITTED",
+      dotClass: a.status === "ALLOCATED" ? "bg-blue-500" : "bg-[var(--primary)]",
+      message:
+        a.status === "ALLOCATED"
+          ? `Room allocated to ${a.studentName} (${a.studentRollNumber})`
+          : `Application from ${a.studentName} (${a.studentRollNumber})`,
+      sub: `${a.applicationId || "Application"} · ${a.department || ""}`,
+      time: formatTimeAgo(a.submittedAt || a.createdAt),
+      timestamp: new Date(a.submittedAt || a.createdAt || 0).getTime(),
+      payload: a,
+    })),
+    ...roomSwaps.slice(0, 4).map((sw) => ({
+      id: `swap-${sw._id}`,
+      kind: "swap",
+      badge: "Room Swap",
+      dotClass: "bg-indigo-500",
+      message: `Room swap request from ${sw.requestedByName || sw.requestedByRoll}`,
+      sub: `${sw.currentHostel || "Hostel"} · ${sw.status || "PENDING"}`,
+      time: formatTimeAgo(sw.createdAt),
+      timestamp: new Date(sw.createdAt || 0).getTime(),
+      payload: sw,
+    })),
+  ]
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 12);
+
+  const handleActivityClick = (activity) => {
+    if (activity.kind === "student") {
+      setSelectedNotification(activity.payload);
+    } else if (activity.kind === "application") {
+      setTab("applications");
+      setAppStatusFilter("ALL");
+      setAppSearch(activity.payload.studentRollNumber || activity.payload.studentName || "");
+      showToast(`Opened ${activity.payload.studentName}'s application (${activity.payload.studentRollNumber})`);
+      setTimeout(() => {
+        document.getElementById("admin-tabs-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    } else if (activity.kind === "swap") {
+      setTab("room-swaps");
+      showToast("Opened Room Swaps queue");
+      setTimeout(() => {
+        document.getElementById("admin-tabs-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+  };
 
   // Try live API; handle 401 by redirecting to login
   useEffect(() => {
@@ -148,13 +217,15 @@ export default function AdminDashboard() {
       fetch(`${API}/stats/heatmap`, { headers }).then((r) => r.json()).catch(() => null),
       fetch(`${API}/room-swaps`, { headers }).then((r) => r.json()).catch(() => null),
       fetch(`${API}/health/metrics`).then((r) => r.json()).catch(() => null),
-    ]).then(([hRes, aRes, hmRes, swRes, mRes]) => {
+      fetch(`${API}/students`, { headers }).then((r) => r.json()).catch(() => null),
+    ]).then(([hRes, aRes, hmRes, swRes, mRes, stRes]) => {
       if (cancelled) return;
       if (hRes?.success && hRes.data?.length > 0) setHostels(hRes.data);
       if (aRes?.success) setApplications(aRes.data);
       if (hmRes?.success && hmRes.data?.length > 0) setHeatmapData(hmRes.data);
       if (swRes?.success) setRoomSwaps(swRes.data || []);
       if (mRes?.success) setHealthMetrics(mRes.data);
+      if (stRes?.success && Array.isArray(stRes.data)) setRegisteredStudents(stRes.data);
     });
     return () => { cancelled = true; };
   }, []);
@@ -472,23 +543,129 @@ export default function AdminDashboard() {
           </div>
 
           <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm">
-            <h3 className="font-bold text-stone-900 text-sm mb-4">Recent Activity</h3>
-            <div className="space-y-3 max-h-40 overflow-y-auto hide-scrollbar">
-              {recentActivity.map((activity) => (
-                <div key={activity.id} className="flex items-start gap-2.5 text-xs">
-                  <span className="w-2 h-2 rounded-full bg-[var(--primary)] flex-shrink-0 mt-1" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-stone-700 leading-tight">{activity.message}</p>
-                    <p className="text-[10px] text-stone-400 mt-0.5">{activity.time}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-bold text-stone-900 text-sm">Recent Activity</h3>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Live ({recentActivity.length})
+              </span>
+            </div>
+            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+              {recentActivity.length === 0 ? (
+                <p className="text-xs text-stone-400">No recent activity yet.</p>
+              ) : (
+                recentActivity.map((activity) => (
+                  <button
+                    key={activity.id}
+                    type="button"
+                    onClick={() => handleActivityClick(activity)}
+                    className="w-full text-left flex items-start gap-2.5 text-xs p-2 rounded-xl border border-transparent hover:border-orange-200 hover:bg-orange-50/60 transition-all group cursor-pointer"
+                  >
+                    <span className={`w-2 h-2 rounded-full ${activity.dotClass} flex-shrink-0 mt-1.5`} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-stone-800 font-semibold leading-tight truncate group-hover:text-[var(--primary-dark)]">
+                          {activity.message}
+                        </p>
+                        <span className="text-[10px] font-bold text-stone-400 group-hover:text-[var(--primary)] shrink-0">
+                          View →
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-stone-100 text-stone-600">
+                          {activity.badge}
+                        </span>
+                        <span className="text-[10px] text-stone-400 truncate">{activity.sub}</span>
+                        <span className="text-[10px] text-stone-400 ml-auto shrink-0">{activity.time}</span>
+                      </div>
+                    </div>
+                  </button>
+                ))
+              )}
             </div>
           </div>
         </div>
 
+        {/* Registered Student Notification Detail Modal */}
+        {selectedNotification && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4">
+            <div className="bg-white rounded-2xl border border-stone-200 shadow-2xl max-w-md w-full p-6">
+              <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-stone-100">
+                <div>
+                  <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 mb-1.5">
+                    New Student Registration
+                  </span>
+                  <h3 className="text-lg font-black text-stone-900">{selectedNotification.name}</h3>
+                  <p className="text-xs text-stone-500 font-mono">
+                    UMS Registration No: {selectedNotification.rollNumber}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedNotification(null)}
+                  className="text-stone-400 hover:text-stone-700 text-lg font-bold px-2"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="space-y-2.5 text-xs mb-5 bg-stone-50 rounded-xl p-4 border border-stone-200/80">
+                <div className="flex justify-between">
+                  <span className="text-stone-500">Department / Program</span>
+                  <span className="font-bold text-stone-900">{selectedNotification.department || "Computer Science"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-stone-500">Gender &amp; Eligible Wing</span>
+                  <span className="font-bold text-stone-900">
+                    {selectedNotification.gender} ({selectedNotification.gender === "Female" ? "Girls Hostel GH" : "Boys Hostel BH"})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-stone-500">University Email</span>
+                  <span className="font-semibold text-stone-800">{selectedNotification.email || `${selectedNotification.rollNumber}@student.lpu.co.in`}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-stone-500">Year / CGPA</span>
+                  <span className="font-semibold text-stone-800">
+                    Year {selectedNotification.year || 2} · CGPA {selectedNotification.cgpa || "8.0"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-stone-500">Registered</span>
+                  <span className="font-semibold text-emerald-700">{formatTimeAgo(selectedNotification.createdAt)}</span>
+                </div>
+              </div>
+
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const roll = selectedNotification.rollNumber;
+                    setSelectedNotification(null);
+                    setTab("applications");
+                    setAppStatusFilter("ALL");
+                    setAppSearch(roll);
+                    setTimeout(() => {
+                      document.getElementById("admin-tabs-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }, 60);
+                  }}
+                  className="btn-primary flex-1 py-2.5 rounded-xl text-xs font-bold"
+                >
+                  View Student&apos;s Applications →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedNotification(null)}
+                  className="px-4 py-2.5 rounded-xl border border-stone-200 text-xs font-bold text-stone-600 hover:bg-stone-50"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Tab Navigation */}
-        <div className="filter-bar mb-8 overflow-x-auto">
+        <div id="admin-tabs-section" className="filter-bar mb-8 overflow-x-auto">
           {[
             { id: "hostels",          label: `Hostels (${hostels.length})` },
             { id: "rooms",            label: "Room Management" },

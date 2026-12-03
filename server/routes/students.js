@@ -1,7 +1,22 @@
 const express = require("express");
 const router = express.Router();
 const authMiddleware = require("../middleware/authMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 const Student = require("../models/Student");
+
+// GET all registered students (Admin/Warden only — used for live Recent Activity & Directory)
+router.get("/", adminMiddleware, async (req, res) => {
+  try {
+    const students = await Student.find()
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .select("rollNumber name email department gender year cgpa category createdAt");
+    res.json({ success: true, count: students.length, data: students });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.use("/:rollNumber", authMiddleware);
 const allowedPreferences = {
   sleepSchedule: ["Early Bird", "Night Owl", "Flexible"],
