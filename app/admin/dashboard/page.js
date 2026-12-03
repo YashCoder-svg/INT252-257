@@ -473,7 +473,73 @@ export default function AdminDashboard() {
         </div>
       </nav>
 
-      <main className="max-w-[1200px] mx-auto px-6 py-8">
+      <div className="flex min-h-[calc(100vh-4rem)]">
+        {/* ══ LEFT SIDEBAR NAVIGATION (Desktop) ══ */}
+        <aside className="hidden lg:flex lg:flex-col justify-between w-64 shrink-0 bg-white border-r border-[var(--border)] sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto px-3.5 py-5">
+          <div>
+            <div className="px-3 mb-3 text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
+              Warden Control Menu
+            </div>
+            <nav className="space-y-1">
+              {[
+                { id: "hostels",          label: "Hostels",                 count: hostels.length,      icon: "M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" },
+                { id: "rooms",            label: "Room Management",         count: null,                icon: "M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" },
+                { id: "applications",     label: "Applications",            count: applications.length, icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" },
+                { id: "smart-allocation", label: "Smart Allocation",        count: null,                icon: "M13 10V3L4 14h7v7l9-11h-7z" },
+                { id: "floor-heatmap",    label: "Floor Occupancy Heatmap", count: null,                icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" },
+                { id: "room-swaps",       label: "Room Swaps",              count: roomSwaps.length,    icon: "M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" },
+                { id: "monitoring",       label: "System Health & CI/CD",   count: null,                icon: "M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" },
+              ].map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(t.id);
+                      document.getElementById("admin-tabs-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                      active
+                        ? "bg-[var(--primary)] text-white shadow-sm"
+                        : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 shrink-0 ${active ? "text-white" : "text-stone-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={t.icon} />
+                      </svg>
+                      <span className="truncate">{t.label}</span>
+                    </span>
+                    {t.count !== null && (
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                          active ? "bg-white/20 text-white" : "bg-stone-100 text-stone-600"
+                        }`}
+                      >
+                        {t.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="mt-6 pt-4 border-t border-stone-100 px-2">
+            <div className="rounded-xl bg-stone-50 border border-stone-200/80 p-3 text-[11px]">
+              <div className="flex items-center gap-1.5 font-bold text-stone-800 mb-0.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Live Database Sync
+              </div>
+              <p className="text-stone-500 leading-snug">
+                {hostels.length} Hostels · {vacantBeds.toLocaleString()} Vacant Beds
+              </p>
+            </div>
+          </div>
+        </aside>
+
+        <main className="flex-1 min-w-0 max-w-[1200px] mx-auto px-6 py-8">
 
         {/* Metric Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
@@ -664,8 +730,8 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* Tab Navigation */}
-        <div id="admin-tabs-section" className="filter-bar mb-8 overflow-x-auto">
+        {/* Tab Navigation (Mobile / Tablet only — Desktop uses Left Sidebar) */}
+        <div id="admin-tabs-section" className="lg:hidden filter-bar mb-8 overflow-x-auto">
           {[
             { id: "hostels",          label: `Hostels (${hostels.length})` },
             { id: "rooms",            label: "Room Management" },
@@ -680,6 +746,7 @@ export default function AdminDashboard() {
             </button>
           ))}
         </div>
+        <div id="admin-tabs-section-anchor" className="hidden lg:block mb-2" />
 
         {/* ══ TAB 1: HOSTELS ══ */}
         {tab === "hostels" && (
@@ -1242,6 +1309,7 @@ export default function AdminDashboard() {
           </div>
         )}
       </main>
+      </div>
 
       {/* ══ MODAL: ADD HOSTEL ══ */}
       {showAddHostel && (
