@@ -562,18 +562,6 @@ export default function AdminDashboard() {
               })}
             </nav>
           </div>
-
-          <div className="mt-6 pt-4 border-t border-stone-100 px-2">
-            <div className="rounded-xl bg-stone-50 border border-stone-200/80 p-3 text-[11px]">
-              <div className="flex items-center gap-1.5 font-bold text-stone-800 mb-0.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                Live Database Sync
-              </div>
-              <p className="text-stone-500 leading-snug">
-                {hostels.length} Hostels · {vacantBeds.toLocaleString()} Vacant Beds
-              </p>
-            </div>
-          </div>
         </aside>
 
         <main className="flex-1 min-w-0 max-w-[1200px] mx-auto px-6 py-8">
