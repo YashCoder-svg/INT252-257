@@ -1275,29 +1275,35 @@ export default function StudentDashboard() {
           );
         })()}
 
-        {/* ── Confirmation Screen ── */}
+        {/* ── Confirmation Screen (Booking In Queue — Pending Warden Approval) ── */}
         {(activeTab === "book" || activeTab === "group") && confirmation && (
-          <div className="bg-white border border-[var(--border)] rounded-2xl p-10 text-center max-w-lg mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-green-50 border border-green-200 text-green-600 flex items-center justify-center mx-auto mb-4">
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+          <div className="bg-white border border-amber-200 rounded-2xl p-10 text-center max-w-lg mx-auto shadow-sm">
+            <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
             </div>
-            <h3 className="text-2xl font-black text-stone-900 mb-1">Booking Submitted!</h3>
-            <p className="text-sm text-stone-500 mb-6">
-              Your hostel application has been registered. Save your ID below.
+            <span className="inline-block text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 mb-2">
+              In Queue · Pending Warden Approval
+            </span>
+            <h3 className="text-2xl font-black text-stone-900 mb-1">Booking In Queue!</h3>
+            <p className="text-sm text-stone-500 mb-6 leading-relaxed">
+              Your {bookingMode === "group" ? "group " : ""}hostel preference has been sent to the Chief Warden. Once the Warden approves your request, it will show <strong className="text-emerald-700">Booking Successfully Done</strong> in My Applications.
             </p>
             <div className="bg-[var(--bg-alt)] rounded-xl p-5 border border-[var(--border)] text-left mb-6 space-y-2">
               {[
                 ["Application ID", confirmation.applicationId, "font-mono font-bold text-[var(--primary)]"],
+                ["Approval Status", "In Queue (Pending Warden Approval)", "font-bold text-amber-600"],
                 ["Student Name", confirmation.studentName, "font-semibold text-stone-900"],
                 ["Gender", confirmation.gender, "font-semibold text-stone-900"],
                 ["Registration Number", confirmation.studentRollNumber, "font-mono text-stone-900"],
                 ["Hostel Applied", `${selectedHostel?.code} — ${selectedHostel?.name}`, "font-semibold text-stone-900"],
-                ["Room Category", selectedCategory?.label || "", "text-[var(--success)] font-semibold"],
-                ["Booking Type", bookingMode === "group" ? "Group Booking" : "Individual Booking", "text-stone-700"],
+                ["Room Category", selectedCategory?.label || "", "text-stone-900 font-semibold"],
+                ["Booking Type", bookingMode === "group" ? "Group Booking (With Friends)" : "Individual Booking", "text-stone-700 font-semibold"],
               ].map(([l, v, c]) => (
-                <div key={l} className="flex justify-between text-sm">
+                <div key={l} className="flex justify-between gap-2 text-sm">
                   <span className="text-stone-500">{l}:</span>
-                  <span className={c}>{v}</span>
+                  <span className={`${c} text-right`}>{v}</span>
                 </div>
               ))}
             </div>
@@ -1465,13 +1471,32 @@ export default function StudentDashboard() {
                     <div>
                       <div className="flex items-center gap-3 mb-2 flex-wrap">
                         <span className="font-mono font-black text-stone-900">{app.applicationId}</span>
-                        <StatusBadge status={app.status} />
+                        {app.status === "ALLOCATED" ? (
+                          <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            ✓ Booking Successfully Done (Approved by Warden)
+                          </span>
+                        ) : app.status === "REJECTED" ? (
+                          <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-red-100 text-red-700 border border-red-300">
+                            ✕ Rejected by Warden
+                          </span>
+                        ) : (
+                          <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                            ⏳ {app.status === "UNDER_REVIEW" ? "Booking In Progress (Under Warden Review)" : "Booking In Queue (Pending Warden Approval)"}
+                          </span>
+                        )}
                         {app.bookingMode === "group" && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
-                            Group
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            Group Booking
                           </span>
                         )}
                       </div>
+                      {app.status === "ALLOCATED" && (
+                        <div className="mb-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold">
+                          ✓ Approved by Chief Warden · Allotted: <strong>{app.assignedHostelName || app.preferences?.[0]?.hostelCode || "Hostel"}</strong>
+                          {app.assignedRoomNumber ? ` · Room ${app.assignedRoomNumber}` : ""}
+                          {app.assignedBedNumber ? ` · Bed #${app.assignedBedNumber}` : ""}
+                        </div>
+                      )}
                       <p className="text-sm text-stone-600">
                         <strong className="text-stone-900">{app.studentName}</strong> ({app.studentRollNumber}) ·{" "}
                         {app.department} · {app.gender || studentGender}

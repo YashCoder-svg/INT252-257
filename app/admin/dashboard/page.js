@@ -149,27 +149,39 @@ export default function AdminDashboard() {
       timestamp: st.createdAt ? new Date(st.createdAt).getTime() : 0,
       payload: st,
     })),
-    ...applications.slice(0, 8).map((a) => ({
+    ...applications.slice(0, 10).map((a) => ({
       id: `app-${a._id || a.applicationId}`,
       kind: "application",
-      badge: a.status || "SUBMITTED",
-      dotClass: a.status === "ALLOCATED" ? "bg-blue-500" : "bg-[var(--primary)]",
+      badge:
+        a.status === "ALLOCATED"
+          ? "Approved"
+          : a.status === "REJECTED"
+          ? "Rejected"
+          : a.bookingMode === "group"
+          ? "Group · Pending"
+          : "Pending Approval",
+      dotClass:
+        a.status === "ALLOCATED"
+          ? "bg-emerald-500"
+          : a.status === "REJECTED"
+          ? "bg-red-500"
+          : "bg-amber-500 animate-pulse",
       message:
         a.status === "ALLOCATED"
-          ? `Room allocated to ${a.studentName} (${a.studentRollNumber})`
-          : `Application from ${a.studentName} (${a.studentRollNumber})`,
-      sub: `${a.applicationId || "Application"} · ${a.department || ""}`,
+          ? `Booking approved for ${a.studentName} (${a.studentRollNumber})`
+          : `New ${a.bookingMode === "group" ? "Group " : ""}Booking request from ${a.studentName} (${a.studentRollNumber})`,
+      sub: `${a.applicationId || "Application"} · ${a.preferences?.[0]?.hostelCode || a.department || ""}`,
       time: formatTimeAgo(a.submittedAt || a.createdAt),
       timestamp: new Date(a.submittedAt || a.createdAt || 0).getTime(),
       payload: a,
     })),
-    ...roomSwaps.slice(0, 4).map((sw) => ({
+    ...roomSwaps.slice(0, 6).map((sw) => ({
       id: `swap-${sw._id}`,
       kind: "swap",
-      badge: "Room Swap",
-      dotClass: "bg-indigo-500",
+      badge: sw.status === "PENDING" ? "Swap · Pending" : `Swap · ${sw.status}`,
+      dotClass: sw.status === "PENDING" ? "bg-indigo-500 animate-pulse" : "bg-emerald-500",
       message: `Room swap request from ${sw.requestedByName || sw.requestedByRoll}`,
-      sub: `${sw.currentHostel || "Hostel"} · ${sw.status || "PENDING"}`,
+      sub: `${sw.currentHostel || "Hostel"} → ${sw.targetStudentRoll || "Peer"}`,
       time: formatTimeAgo(sw.createdAt),
       timestamp: new Date(sw.createdAt || 0).getTime(),
       payload: sw,
@@ -198,36 +210,62 @@ export default function AdminDashboard() {
     }
   };
 
-  // Try live API; handle 401 by redirecting to login
+  // Try live API + poll every 8 seconds so Warden gets live notifications for new bookings & swaps
   useEffect(() => {
     let cancelled = false;
+    let prevAppCount = null;
+    let prevSwapCount = null;
     const token = typeof window !== "undefined" ? localStorage.getItem("lpu_admin_token") : null;
     if (!token) return;
     const headers = getAdminHeaders();
-    Promise.all([
-      fetch(`${API}/hostels`).then((r) => r.json()).catch(() => null),
-      fetch(`${API}/applications`, { headers }).then((r) => {
-        if (r.status === 401 || r.status === 403) {
-          localStorage.removeItem("lpu_admin_authenticated");
-          localStorage.removeItem("lpu_admin_token");
-          window.location.href = "/admin/login";
+
+    const loadAll = () => {
+      Promise.all([
+        fetch(`${API}/hostels`).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/applications`, { headers }).then((r) => {
+          if (r.status === 401 || r.status === 403) {
+            localStorage.removeItem("lpu_admin_authenticated");
+            localStorage.removeItem("lpu_admin_token");
+            window.location.href = "/admin/login";
+          }
+          return r.json();
+        }).catch(() => null),
+        fetch(`${API}/stats/heatmap`, { headers }).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/room-swaps`, { headers }).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/health/metrics`).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/students`, { headers }).then((r) => r.json()).catch(() => null),
+      ]).then(([hRes, aRes, hmRes, swRes, mRes, stRes]) => {
+        if (cancelled) return;
+        if (hRes?.success && hRes.data?.length > 0) setHostels(hRes.data);
+        if (aRes?.success) {
+          const nextApps = aRes.data || [];
+          if (prevAppCount !== null && nextApps.length > prevAppCount) {
+            const newest = nextApps[0];
+            showToast(`New booking notification: ${newest?.studentName || "Student"} (${newest?.studentRollNumber || ""}) is in queue for approval!`);
+          }
+          prevAppCount = nextApps.length;
+          setApplications(nextApps);
         }
-        return r.json();
-      }).catch(() => null),
-      fetch(`${API}/stats/heatmap`, { headers }).then((r) => r.json()).catch(() => null),
-      fetch(`${API}/room-swaps`, { headers }).then((r) => r.json()).catch(() => null),
-      fetch(`${API}/health/metrics`).then((r) => r.json()).catch(() => null),
-      fetch(`${API}/students`, { headers }).then((r) => r.json()).catch(() => null),
-    ]).then(([hRes, aRes, hmRes, swRes, mRes, stRes]) => {
-      if (cancelled) return;
-      if (hRes?.success && hRes.data?.length > 0) setHostels(hRes.data);
-      if (aRes?.success) setApplications(aRes.data);
-      if (hmRes?.success && hmRes.data?.length > 0) setHeatmapData(hmRes.data);
-      if (swRes?.success) setRoomSwaps(swRes.data || []);
-      if (mRes?.success) setHealthMetrics(mRes.data);
-      if (stRes?.success && Array.isArray(stRes.data)) setRegisteredStudents(stRes.data);
-    });
-    return () => { cancelled = true; };
+        if (hmRes?.success && hmRes.data?.length > 0) setHeatmapData(hmRes.data);
+        if (swRes?.success) {
+          const nextSwaps = swRes.data || [];
+          if (prevSwapCount !== null && nextSwaps.length > prevSwapCount) {
+            showToast("New Room Swap request received — pending Warden approval!");
+          }
+          prevSwapCount = nextSwaps.length;
+          setRoomSwaps(nextSwaps);
+        }
+        if (mRes?.success) setHealthMetrics(mRes.data);
+        if (stRes?.success && Array.isArray(stRes.data)) setRegisteredStudents(stRes.data);
+      });
+    };
+
+    loadAll();
+    const timer = setInterval(loadAll, 8000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, []);
 
   const showToast = (msg, type = "success") => {
