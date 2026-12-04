@@ -10,6 +10,7 @@ const Bed = require("../models/Bed");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
+const { sendApprovalEmail } = require("../services/mailer");
 
 // GET /api/applications
 // Admin sees all applications; Student sees only their own (or 403 if ?roll= differs)
@@ -229,6 +230,8 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
       return res.status(404).json({ success: false, message: "Application not found." });
     }
 
+    let emailNotification = null;
+
     if (status === "ALLOCATED" && appDoc.status !== "ALLOCATED") {
       const pref = (appDoc.preferences && appDoc.preferences[0]) || {};
       let hostel = null;
@@ -237,10 +240,19 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
       if (!hostel) hostel = await Hostel.findOne({ genderAllowed: appDoc.gender });
 
       if (hostel) {
-        const room = await Room.findOne({ hostelId: hostel._id, availableBeds: { $gt: 0 } }).sort({
-          floor: 1,
-          roomNumber: 1,
-        });
+        // First try to match student's preferred roomType & acPreference; fall back to any vacant room in hostel
+        const preferredQuery = { hostelId: hostel._id, availableBeds: { $gt: 0 } };
+        if (pref.roomType) preferredQuery.roomType = pref.roomType;
+        if (pref.acPreference && pref.acPreference !== "Either") preferredQuery.acType = pref.acPreference;
+
+        let room = await Room.findOne(preferredQuery).sort({ floor: 1, roomNumber: 1 });
+        if (!room) {
+          room = await Room.findOne({ hostelId: hostel._id, availableBeds: { $gt: 0 } }).sort({
+            floor: 1,
+            roomNumber: 1,
+          });
+        }
+
         if (room) {
           const bed = await Bed.findOne({ roomId: room._id, isOccupied: false }).sort({
             bedNumber: 1,
@@ -250,7 +262,8 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
             bed.occupiedBy = {
               rollNumber: appDoc.studentRollNumber,
               name: appDoc.studentName,
-              allocatedAt: new Date(),
+              department: appDoc.department || "LPU Student",
+              gender: appDoc.gender || "Male",
             };
             await bed.save();
             await Room.findByIdAndUpdate(room._id, { $inc: { availableBeds: -1 } });
@@ -262,6 +275,45 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
             appDoc.assignedRoomNumber = room.roomNumber;
             appDoc.assignedBedNumber = bed.bedNumber;
             appDoc.allocatedAt = new Date();
+
+            // Gather live seat occupancy & existing roommates in this room for the LPU approval email
+            const roomBeds = await Bed.find({ roomId: room._id }).sort({ bedNumber: 1 }).lean();
+            const occupiedBeds = roomBeds.filter((b) => b.isOccupied);
+            const totalBeds = room.totalBeds || roomBeds.length || 2;
+            const vacantSeats = Math.max(0, totalBeds - occupiedBeds.length);
+            const existingRoommates = occupiedBeds
+              .filter((b) => b.occupiedBy?.rollNumber && b.occupiedBy.rollNumber !== appDoc.studentRollNumber)
+              .map((b) => ({
+                name: b.occupiedBy.name || "LPU Resident",
+                rollNumber: b.occupiedBy.rollNumber,
+                department: b.occupiedBy.department || "",
+                bedNumber: b.bedNumber,
+              }));
+
+            let recipientEmail = appDoc.studentEmail;
+            if (!recipientEmail) {
+              const studentDoc = await Student.findOne({ rollNumber: appDoc.studentRollNumber }).lean();
+              recipientEmail = studentDoc?.email || `${appDoc.studentRollNumber}@student.lpu.co.in`;
+            }
+
+            emailNotification = await sendApprovalEmail({
+              studentName: appDoc.studentName,
+              studentRollNumber: appDoc.studentRollNumber,
+              studentEmail: recipientEmail,
+              applicationId: appDoc.applicationId,
+              hostelCode: hostel.code,
+              hostelName: hostel.name,
+              roomNumber: room.roomNumber,
+              floor: room.floor ?? 1,
+              roomType: room.roomType || pref.roomType || "Double",
+              acType: room.acType || pref.acPreference || "AC",
+              bedNumber: bed.bedNumber,
+              totalBeds,
+              occupiedSeats: occupiedBeds.length,
+              vacantSeats,
+              rentPerSemester: room.rentPerSemester,
+              existingRoommates,
+            });
           }
         }
       }
@@ -274,6 +326,7 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
       success: true,
       message: `Status updated to ${status}`,
       data: appDoc,
+      emailNotification,
     });
   } catch (err) {
     console.error("[API:Applications] Status update error:", err);

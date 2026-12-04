@@ -13,7 +13,7 @@
     "start:client": "next start -p 3000",
     "start:server": "node server/index.js",
     "lint": "next lint",
-    "typecheck": "echo 'No TypeScript \u2014 skipping typecheck'"
+    "typecheck": "echo 'No TypeScript — skipping typecheck'"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -25,6 +25,7 @@
     "mongodb-memory-server": "^9.4.0",
     "mongoose": "^8.5.2",
     "next": "^14.2.5",
+    "nodemailer": "^10.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

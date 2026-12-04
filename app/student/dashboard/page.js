@@ -1060,67 +1060,88 @@ export default function StudentDashboard() {
               </div>
             )}
 
-            {/* Step 4: Your Details + Submit */}
-            <div className={isGroup ? "bg-white border border-slate-200 rounded-2xl p-6 shadow-xs" : "bg-white border border-[var(--border)] rounded-xl p-5"}>
-              {isGroup ? (
-                <div className="flex items-start gap-3 mb-5 pb-3 border-b border-slate-100">
-                  <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0">04</span>
+            {/* Step 3 / 4: Confirm Your Details & Submit */}
+            <div className={
+              isGroup
+                ? "bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-sm"
+                : "bg-white border border-orange-200/80 rounded-2xl overflow-hidden shadow-sm"
+            }>
+              {/* Header Strip */}
+              <div className={
+                isGroup
+                  ? "bg-gradient-to-r from-indigo-50 via-slate-50 to-white px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3"
+                  : "bg-gradient-to-r from-[#FFF7ED] via-[#FFFBF5] to-white px-6 py-4 border-b border-orange-200/70 flex flex-wrap items-center justify-between gap-3"
+              }>
+                <div className="flex items-center gap-3">
+                  <span className={
+                    isGroup
+                      ? "w-9 h-9 rounded-xl bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0 shadow-sm"
+                      : "w-9 h-9 rounded-xl bg-gradient-to-br from-[#EA580C] to-[#F97316] text-white font-black text-xs flex items-center justify-center shrink-0 shadow-sm shadow-orange-500/20"
+                  }>
+                    {isGroup ? "04" : "03"}
+                  </span>
                   <div>
-                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                      Step 4 — Review Group Application &amp; Confirm Submission
+                    <h3 className="text-sm sm:text-base font-black text-stone-900">
+                      {isGroup
+                        ? "Step 4 — Review Group Application & Confirm Submission"
+                        : "Step 3 — Confirm Your Details & Submit"}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Double-check your selected room category, hostel block, linked friends&apos; Registration Numbers, and personal UMS details before submitting.
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Verify your booking summary and registered UMS details. Official allotment details will be emailed upon Warden approval.
                     </p>
                   </div>
                 </div>
-              ) : (
-                <h3 className="text-sm font-bold text-[var(--primary-dark)] mb-4 uppercase tracking-wide">
-                  Step 3 — Confirm Your Details &amp; Submit
-                </h3>
-              )}
+                <span className={
+                  isGroup
+                    ? "text-[11px] font-bold px-3 py-1 rounded-full bg-indigo-100/80 text-indigo-800 border border-indigo-200"
+                    : "text-[11px] font-bold px-3 py-1 rounded-full bg-orange-100/80 text-orange-900 border border-orange-200"
+                }>
+                  Warden Approval Required
+                </span>
+              </div>
 
-              {/* Selection summary */}
+              <div className="p-6">
+              {/* Visual 4-Tile Booking Summary */}
               {(selectedCategory || selectedHostel) && (
-                <div className={`${isGroup ? "bg-indigo-50/60 border-indigo-200" : "bg-[var(--bg-alt)] border-[var(--border)]"} rounded-xl p-4 mb-4 text-xs space-y-1.5 border`}>
-                  <div className="flex justify-between">
-                    <span className="text-stone-500">Student Gender &amp; Recommended Wing</span>
-                    <span className={`font-bold ${isGroup ? "text-indigo-700" : "text-[var(--primary-dark)]"}`}>
-                      {studentGender} ({studentGender === "Female" ? "Girls Hostel GH" : "Boys Hostel BH"})
-                    </span>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+                  <div className={`rounded-xl p-3.5 border ${isGroup ? "bg-indigo-50/50 border-indigo-200/70" : "bg-orange-50/60 border-orange-200/70"}`}>
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Wing &amp; Gender</div>
+                    <div className={`text-xs font-black mt-1 ${isGroup ? "text-indigo-800" : "text-orange-900"}`}>
+                      {studentGender} ({studentGender === "Female" ? "GH Wing" : "BH Wing"})
+                    </div>
                   </div>
                   {selectedCategory && (
-                    <div className="flex justify-between">
-                      <span className="text-stone-500">Room Category</span>
-                      <span className="font-semibold text-stone-900">{selectedCategory.label}</span>
+                    <div className="rounded-xl p-3.5 border border-slate-200/80 bg-slate-50/70">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Room Category</div>
+                      <div className="text-xs font-black text-stone-900 mt-1">{selectedCategory.label}</div>
                     </div>
                   )}
                   {selectedHostel && (
-                    <div className="flex justify-between">
-                      <span className="text-stone-500">Hostel Selected</span>
-                      <span className="font-semibold text-stone-900">
-                        {selectedHostel.code} — {selectedHostel.name}
-                      </span>
+                    <div className="rounded-xl p-3.5 border border-slate-200/80 bg-slate-50/70">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Hostel Selected</div>
+                      <div className="text-xs font-black text-stone-900 mt-1">
+                        {selectedHostel.code} · {selectedHostel.name}
+                      </div>
                     </div>
                   )}
-                  {isGroup && validFriendsCount > 0 && (
-                    <div className="flex justify-between">
-                      <span className="text-stone-500">Linked Friends&apos; Registration Numbers</span>
-                      <span className="font-bold text-indigo-700">
-                        {bookingForm.friendRollNumbers.filter((rn) => /^\d{8}$/.test(rn.trim())).join(", ")}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex justify-between">
-                    <span className="text-stone-500">Booking Type</span>
-                    <span className="font-semibold text-[var(--primary)]">
+                  <div className={`rounded-xl p-3.5 border ${isGroup ? "bg-indigo-50/50 border-indigo-200/70" : "bg-orange-50/60 border-orange-200/70"}`}>
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-stone-500">Booking Type</div>
+                    <div className={`text-xs font-black mt-1 ${isGroup ? "text-indigo-700" : "text-[var(--primary)]"}`}>
                       {bookingMode === "group" ? "Group Booking" : "Individual Booking"}
-                    </span>
+                    </div>
                   </div>
+                  {isGroup && validFriendsCount > 0 && (
+                    <div className="col-span-2 lg:col-span-4 rounded-xl px-4 py-2.5 border border-indigo-200 bg-indigo-50/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate-600">Linked Friends&apos; Registration Numbers:</span>
+                      <span className="font-black text-indigo-800">
+                        {bookingForm.friendRollNumbers.filter((rn) => /^\d{8}$/.test(rn.trim())).join(" · ")}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 
-              <form onSubmit={handleSubmitBooking} className="space-y-4">
+              <form onSubmit={handleSubmitBooking} className="space-y-5">
                 {bookingError && (
                   <div className="rounded-xl bg-red-50 border-2 border-red-300 p-4 text-red-900 shadow-xs">
                     <div className="flex items-center justify-between gap-2 mb-1">
@@ -1156,105 +1177,123 @@ export default function StudentDashboard() {
                   </div>
                 )}
 
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-600 mb-1.5">Full Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={bookingForm.studentName}
-                      onChange={(e) => setBookingForm({ ...bookingForm, studentName: e.target.value })}
-                      className="input-light"
-                    />
+                {/* Section 1: Student Identity */}
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:p-5">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-stone-700 mb-3.5">
+                    Student Identity &amp; Notification Email
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-600 mb-1.5">
-                      Registration Number *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={bookingForm.studentRollNumber}
-                      readOnly
-                      className="input-light bg-stone-50 cursor-not-allowed text-stone-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-600 mb-1.5">Email Address *</label>
-                    <input
-                      type="email"
-                      required
-                      value={bookingForm.studentEmail}
-                      onChange={(e) => setBookingForm({ ...bookingForm, studentEmail: e.target.value })}
-                      className="input-light"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-600 mb-1.5">
-                      Gender (Locked at Login)
-                    </label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={studentGender === "Female" ? "Female — Girls Hostel (GH)" : "Male — Boys Hostel (BH)"}
-                      className="input-light bg-stone-50 cursor-not-allowed text-stone-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-600 mb-1.5">Department / Program *</label>
-                    <select
-                      required
-                      value={bookingForm.department}
-                      onChange={(e) => setBookingForm({ ...bookingForm, department: e.target.value })}
-                      className="input-light bg-white"
-                    >
-                      <optgroup label="Engineering &amp; Technology">
-                        <option value="Computer Science">Computer Science &amp; Engineering (B.Tech CSE)</option>
-                        <option value="Information Technology">Information Technology (B.Tech IT)</option>
-                        <option value="Artificial Intelligence & ML">Artificial Intelligence &amp; Machine Learning (AI/ML)</option>
-                        <option value="Data Science & Analytics">Data Science &amp; Analytics</option>
-                        <option value="Electronics">Electronics &amp; Communication (ECE)</option>
-                        <option value="Mechanical Engineering">Mechanical Engineering (ME)</option>
-                        <option value="Civil Engineering">Civil Engineering (CE)</option>
-                        <option value="Electrical Engineering">Electrical Engineering (EE)</option>
-                        <option value="Aerospace & Robotics">Aerospace &amp; Robotics Engineering</option>
-                      </optgroup>
-                      <optgroup label="Computer Applications &amp; Sciences">
-                        <option value="BCA">BCA (Bachelor of Computer Applications)</option>
-                        <option value="MCA">MCA (Master of Computer Applications)</option>
-                        <option value="B.Sc. Computer Science">B.Sc. Computer Science / IT</option>
-                        <option value="Biotechnology">Biotechnology &amp; Biosciences</option>
-                        <option value="Physics & Mathematics">Physical &amp; Mathematical Sciences</option>
-                      </optgroup>
-                      <optgroup label="Management, Commerce &amp; Economics">
-                        <option value="Business Administration">BBA (Business Administration)</option>
-                        <option value="MBA">MBA (Master of Business Administration)</option>
-                        <option value="Commerce & Finance">B.Com / M.Com (Commerce &amp; Finance)</option>
-                        <option value="Economics">Economics &amp; Public Policy</option>
-                      </optgroup>
-                      <optgroup label="Law, Design, Arts &amp; Media">
-                        <option value="Law (BA LL.B / BBA LL.B)">Law (BA LL.B / BBA LL.B / LL.M)</option>
-                        <option value="Architecture & Planning">Architecture &amp; Interior Design</option>
-                        <option value="Fashion & Multimedia Design">Fashion, Film &amp; Multimedia Design</option>
-                        <option value="Journalism & Mass Comm">Journalism &amp; Mass Communication</option>
-                        <option value="Hotel Management & Tourism">Hotel Management &amp; Tourism</option>
-                        <option value="Humanities & Liberal Arts">Humanities, Psychology &amp; Liberal Arts</option>
-                      </optgroup>
-                      <optgroup label="Health Sciences &amp; Agriculture">
-                        <option value="Pharmacy">Pharmacy (B.Pharm / M.Pharm)</option>
-                        <option value="Physiotherapy & Paramedical">Physiotherapy &amp; Paramedical Sciences</option>
-                        <option value="Agriculture">Agriculture (B.Sc. Hons. Agriculture)</option>
-                        <option value="Other Program">Other Program / Department</option>
-                      </optgroup>
-                    </select>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-stone-600 mb-1.5">Year</label>
+                      <label className="block text-xs font-bold text-stone-800 mb-1.5">Full Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={bookingForm.studentName}
+                        onChange={(e) => setBookingForm({ ...bookingForm, studentName: e.target.value })}
+                        className="w-full px-3.5 py-2.5 text-sm font-medium text-stone-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-bold text-stone-800">Registration Number *</label>
+                        <span className="text-[10px] font-bold text-stone-500 bg-stone-200/70 px-2 py-0.5 rounded-full">Verified UMS</span>
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        value={bookingForm.studentRollNumber}
+                        readOnly
+                        className="w-full px-3.5 py-2.5 text-sm font-bold text-stone-600 bg-slate-100 border border-slate-200 rounded-xl cursor-not-allowed"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-stone-800 mb-1.5">Registered Email Address *</label>
+                      <input
+                        type="email"
+                        required
+                        value={bookingForm.studentEmail}
+                        onChange={(e) => setBookingForm({ ...bookingForm, studentEmail: e.target.value })}
+                        className="w-full px-3.5 py-2.5 text-sm font-medium text-stone-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                      />
+                      <p className="text-[11px] text-stone-500 mt-1">
+                        Official LPU room allotment &amp; roommate details will be emailed here upon approval.
+                      </p>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-bold text-stone-800">Gender &amp; Wing</label>
+                        <span className="text-[10px] font-bold text-stone-500 bg-stone-200/70 px-2 py-0.5 rounded-full">Locked at Login</span>
+                      </div>
+                      <input
+                        type="text"
+                        readOnly
+                        value={studentGender === "Female" ? "Female — Girls Hostel (GH)" : "Male — Boys Hostel (BH)"}
+                        className="w-full px-3.5 py-2.5 text-sm font-bold text-stone-600 bg-slate-100 border border-slate-200 rounded-xl cursor-not-allowed"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 2: Academic Details & Special Request */}
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:p-5">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-stone-700 mb-3.5">
+                    Academic Profile &amp; Preferences
+                  </div>
+                  <div className="grid sm:grid-cols-12 gap-4">
+                    <div className="sm:col-span-6">
+                      <label className="block text-xs font-bold text-stone-800 mb-1.5">Department / Program *</label>
+                      <select
+                        required
+                        value={bookingForm.department}
+                        onChange={(e) => setBookingForm({ ...bookingForm, department: e.target.value })}
+                        className="w-full px-3.5 py-2.5 text-sm font-medium text-stone-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                      >
+                        <optgroup label="Engineering &amp; Technology">
+                          <option value="Computer Science">Computer Science &amp; Engineering (B.Tech CSE)</option>
+                          <option value="Information Technology">Information Technology (B.Tech IT)</option>
+                          <option value="Artificial Intelligence & ML">Artificial Intelligence &amp; Machine Learning (AI/ML)</option>
+                          <option value="Data Science & Analytics">Data Science &amp; Analytics</option>
+                          <option value="Electronics">Electronics &amp; Communication (ECE)</option>
+                          <option value="Mechanical Engineering">Mechanical Engineering (ME)</option>
+                          <option value="Civil Engineering">Civil Engineering (CE)</option>
+                          <option value="Electrical Engineering">Electrical Engineering (EE)</option>
+                          <option value="Aerospace & Robotics">Aerospace &amp; Robotics Engineering</option>
+                        </optgroup>
+                        <optgroup label="Computer Applications &amp; Sciences">
+                          <option value="BCA">BCA (Bachelor of Computer Applications)</option>
+                          <option value="MCA">MCA (Master of Computer Applications)</option>
+                          <option value="B.Sc. Computer Science">B.Sc. Computer Science / IT</option>
+                          <option value="Biotechnology">Biotechnology &amp; Biosciences</option>
+                          <option value="Physics & Mathematics">Physical &amp; Mathematical Sciences</option>
+                        </optgroup>
+                        <optgroup label="Management, Commerce &amp; Economics">
+                          <option value="Business Administration">BBA (Business Administration)</option>
+                          <option value="MBA">MBA (Master of Business Administration)</option>
+                          <option value="Commerce & Finance">B.Com / M.Com (Commerce &amp; Finance)</option>
+                          <option value="Economics">Economics &amp; Public Policy</option>
+                        </optgroup>
+                        <optgroup label="Law, Design, Arts &amp; Media">
+                          <option value="Law (BA LL.B / BBA LL.B)">Law (BA LL.B / BBA LL.B / LL.M)</option>
+                          <option value="Architecture & Planning">Architecture &amp; Interior Design</option>
+                          <option value="Fashion & Multimedia Design">Fashion, Film &amp; Multimedia Design</option>
+                          <option value="Journalism & Mass Comm">Journalism &amp; Mass Communication</option>
+                          <option value="Hotel Management & Tourism">Hotel Management &amp; Tourism</option>
+                          <option value="Humanities & Liberal Arts">Humanities, Psychology &amp; Liberal Arts</option>
+                        </optgroup>
+                        <optgroup label="Health Sciences &amp; Agriculture">
+                          <option value="Pharmacy">Pharmacy (B.Pharm / M.Pharm)</option>
+                          <option value="Physiotherapy & Paramedical">Physiotherapy &amp; Paramedical Sciences</option>
+                          <option value="Agriculture">Agriculture (B.Sc. Hons. Agriculture)</option>
+                          <option value="Other Program">Other Program / Department</option>
+                        </optgroup>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-bold text-stone-800 mb-1.5">Academic Year</label>
                       <select
                         value={bookingForm.year}
                         onChange={(e) => setBookingForm({ ...bookingForm, year: e.target.value })}
-                        className="input-light"
+                        className="w-full px-3.5 py-2.5 text-sm font-medium text-stone-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
                       >
                         {[1, 2, 3, 4, 5].map((y) => (
                           <option key={y} value={y}>
@@ -1263,8 +1302,8 @@ export default function StudentDashboard() {
                         ))}
                       </select>
                     </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-600 mb-1.5">CGPA</label>
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-bold text-stone-800 mb-1.5">CGPA (up to 2 decimals)</label>
                       <input
                         type="number"
                         min="0"
@@ -1273,60 +1312,62 @@ export default function StudentDashboard() {
                         required
                         value={bookingForm.cgpa}
                         onChange={(e) => setBookingForm({ ...bookingForm, cgpa: e.target.value })}
-                        className="input-light"
+                        className="w-full px-3.5 py-2.5 text-sm font-bold text-stone-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                      />
+                    </div>
+                    <div className="sm:col-span-12">
+                      <label className="block text-xs font-bold text-stone-800 mb-1.5">
+                        Special Accommodation / Remarks (Optional)
+                      </label>
+                      <textarea
+                        rows={2}
+                        placeholder="e.g. Ground floor preference due to medical reason, quiet study wing..."
+                        value={bookingForm.specialAccommodations}
+                        onChange={(e) => setBookingForm({ ...bookingForm, specialAccommodations: e.target.value })}
+                        className="w-full px-3.5 py-2.5 text-sm text-stone-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all resize-none"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-stone-600 mb-1.5">
-                    Special Accommodation (Optional)
+                {/* Consent & Submit Bar */}
+                <div className={`rounded-xl p-4 border ${isGroup ? "bg-indigo-50/40 border-indigo-200/70" : "bg-orange-50/50 border-orange-200/70"}`}>
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      required
+                      defaultChecked
+                      className="mt-0.5 w-4 h-4 rounded border-stone-300 accent-[#EA580C]"
+                    />
+                    <span className="text-xs font-medium text-stone-700 leading-relaxed">
+                      I understand that: (1) My booking preference will enter the Warden approval queue for Session 2026-27. (2) Once approved by the Hostel Warden, my room number, AC/Non-AC type, seat availability, and roommate details will be emailed to my registered email ID.
+                    </span>
                   </label>
-                  <textarea
-                    rows={2}
-                    placeholder="e.g. Ground floor due to medical reason…"
-                    value={bookingForm.specialAccommodations}
-                    onChange={(e) => setBookingForm({ ...bookingForm, specialAccommodations: e.target.value })}
-                    className="input-light resize-none"
-                  />
                 </div>
-
-                {/* Terms checkbox */}
-                <label className="flex items-start gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    required
-                    defaultChecked
-                    className="mt-0.5 w-4 h-4 rounded border-stone-300 text-[var(--primary)] focus:ring-[var(--primary)]"
-                  />
-                  <span className="text-xs text-stone-600 leading-relaxed">
-                    I understand that: (1) By submitting I am giving my consent for hostel booking for Session 2026-27. (2) The booking will be considered final as per hostel guidelines.
-                  </span>
-                </label>
 
                 <button
                   type="submit"
                   disabled={submitting}
                   className={
                     isGroup
-                      ? "w-full py-3.5 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-                      : "btn-primary w-full py-3.5 rounded-[10px] text-sm font-bold disabled:opacity-60"
+                      ? "w-full py-3.5 rounded-xl text-sm font-extrabold text-white bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 shadow-md shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                      : "w-full py-3.5 rounded-xl text-sm font-extrabold text-white bg-gradient-to-r from-[#EA580C] to-[#F97316] hover:from-[#C2410C] hover:to-[#EA580C] shadow-md shadow-orange-500/25 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
                   }
                 >
                   {submitting ? (
                     <>
                       <span className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                      <span>Submitting…</span>
+                      <span>Submitting to Warden Queue…</span>
                     </>
                   ) : (
                     <span>
-                      Submit {isGroup ? "Group" : "Individual"} Booking for{" "}
+                      Submit {isGroup ? "Group" : "Individual"} Booking Preference for{" "}
                       {selectedHostel?.code || (studentGender === "Female" ? "GH" : "BH")} →
                     </span>
                   )}
                 </button>
               </form>
+              </div>
             </div>
           </div>
           );

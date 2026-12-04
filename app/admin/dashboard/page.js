@@ -401,9 +401,26 @@ export default function AdminDashboard() {
   // ── Application actions ──
   const updateAppStatus = async (app, status) => {
     try {
-      await fetch(`${API}/applications/${app._id}/status`, { method: "PATCH", headers: getAdminHeaders(true), body: JSON.stringify({ status }) });
-    } catch (_) {}
-    setApplications((prev) => prev.map((a) => a._id === app._id ? { ...a, status } : a));
+      const res = await fetch(`${API}/applications/${app._id}/status`, {
+        method: "PATCH",
+        headers: getAdminHeaders(true),
+        body: JSON.stringify({ status }),
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        setApplications((prev) => prev.map((a) => (a._id === app._id ? { ...a, ...json.data } : a)));
+        if (status === "ALLOCATED" && json.emailNotification?.sent) {
+          showToast(
+            `Approved! LPU allotment email sent to ${json.emailNotification.to} (${json.emailNotification.summary || `Room ${json.data.assignedRoomNumber || ""}`})`
+          );
+          return;
+        }
+      } else {
+        setApplications((prev) => prev.map((a) => (a._id === app._id ? { ...a, status } : a)));
+      }
+    } catch (_) {
+      setApplications((prev) => prev.map((a) => (a._id === app._id ? { ...a, status } : a)));
+    }
     showToast(`${app.studentName}'s application marked as ${status}`);
   };
 
