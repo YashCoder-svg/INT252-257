@@ -569,18 +569,18 @@ export default function AdminDashboard() {
         {/* Metric Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {[
-            { label: "Active Hostels",  value: hostels.length,              sub: `${hostels.length} Blocks Configured`,   accent: "text-[var(--primary)]",   bg: "bg-orange-50" },
-            { label: "Total Rooms",     value: totalRoomsN || 1080,         sub: "Across all floors",       accent: "text-blue-600",           bg: "bg-blue-50"   },
-            { label: "Vacant Beds",     value: vacantBeds.toLocaleString(), sub: "Available inventory",     accent: "text-[var(--success)]",   bg: "bg-green-50"  },
-            { label: "Student Queue",   value: applications.length,         sub: "Fall 2026 submissions",   accent: "text-amber-600",          bg: "bg-amber-50"  },
+            { label: "Active Hostels",  value: hostels.length,              sub: `${hostels.length} Blocks Configured`, accent: "text-[var(--primary)]", bg: "bg-orange-50 border-orange-200/70" },
+            { label: "Total Rooms",     value: totalRoomsN || 1080,         sub: "Across all floors",                   accent: "text-blue-600",         bg: "bg-blue-50 border-blue-200/70"   },
+            { label: "Vacant Beds",     value: vacantBeds.toLocaleString(), sub: "Available inventory",                 accent: "text-[var(--success)]", bg: "bg-green-50 border-green-200/70"  },
+            { label: "Student Queue",   value: applications.length,         sub: "Fall 2026 submissions",               accent: "text-amber-600",        bg: "bg-amber-50 border-amber-200/70"  },
           ].map((m, i) => (
             <div key={i} className="stat-card group">
-              <div className={`text-sm mb-2 ${m.bg} w-12 h-12 rounded-xl flex items-center justify-center border border-stone-200`}>
-                <svg xmlns="http://www.w3.org/2000/svg" className={`w-5 h-5 ${m.accent}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  {i === 0 && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />}
-                  {i === 1 && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />}
-                  {i === 2 && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />}
-                  {i === 3 && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />}
+              <div className={`mb-2.5 ${m.bg} w-12 h-12 rounded-xl flex items-center justify-center border`}>
+                <svg xmlns="http://www.w3.org/2000/svg" className={`w-6 h-6 ${m.accent}`} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  {i === 0 && <path d="M17 11V3H7v4H3v14h8v-4h2v4h8V11h-4zM7 19H5v-2h2v2zm0-4H5v-2h2v2zm0-4H5V9h2v2zm4 4H9v-2h2v2zm0-4H9V9h2v2zm0-4H9V5h2v2zm4 8h-2v-2h2v2zm0-4h-2V9h2v2zm0-4h-2V5h2v2zm4 12h-2v-2h2v2zm0-4h-2v-2h2v2z" />}
+                  {i === 1 && <path d="M14 6v15H3v-2h2V3h9v1h5v15h2v2h-4V6h-3zm-4 5v2h2v-2h-2z" />}
+                  {i === 2 && <path d="M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z" />}
+                  {i === 3 && <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />}
                 </svg>
               </div>
               <div className="text-[28px] font-black text-stone-900 leading-none">{m.value}</div>
