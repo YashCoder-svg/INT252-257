@@ -439,9 +439,9 @@ export default function StudentDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-alt)]">
+    <div className="min-h-screen bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#EEF3F9] text-stone-900">
       {/* ── Navbar ── */}
-      <nav className="sticky top-0 z-40 bg-white border-b border-[var(--border)] shadow-sm px-4 sm:px-6 h-16 py-2.5 flex items-center justify-between">
+      <nav className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-orange-200/70 shadow-[0_1px_6px_rgba(15,23,42,0.05)] px-4 sm:px-6 h-16 py-2.5 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <LpuLogo size={36} showText={true} subtitle="Residential Booking · 2026-27" />
         </Link>
@@ -450,13 +450,13 @@ export default function StudentDashboard() {
           <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-xs text-[var(--primary-dark)] font-bold">
             <span>{studentGender === "Female" ? "Female · GH Wing" : "Male · BH Wing"}</span>
           </div>
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 border border-green-200 text-xs text-green-700 font-medium">
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 border border-green-200 text-xs text-green-700 font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse inline-block" />
             {bookingForm.studentRollNumber}
           </div>
           <Link
             href="/"
-            className="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] text-stone-500 hover:text-stone-800 transition-colors"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-stone-700 hover:bg-slate-50 transition-colors"
           >
             Home
           </Link>
@@ -469,32 +469,89 @@ export default function StudentDashboard() {
               localStorage.removeItem("lpu_student_name");
               window.location.href = "/student/login";
             }}
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-50 border border-red-100 text-red-600 hover:bg-red-100 transition-colors"
+            className="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-50 border border-red-200/80 text-red-600 hover:bg-red-100 transition-colors"
           >
             Logout
           </button>
         </div>
       </nav>
 
-      {/* ── Page Header ── */}
-      <div className="bg-white border-b border-[var(--border)]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex min-h-[calc(100vh-4rem)]">
+        {/* ══ LEFT SIDEBAR NAVIGATION (Desktop — LPU Warm Ivory Theme + Dark Bold Typography) ══ */}
+        <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 bg-gradient-to-b from-[#FFF7ED] via-[#FFFBF5] to-[#FEF3C7]/45 border-r border-orange-200/80 shadow-[2px_0_12px_rgba(234,88,12,0.05)] sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto px-3.5 py-5">
           <div>
-            <h1 className="text-lg font-black text-stone-900">Residential Booking Portal</h1>
-            <p className="text-xs text-stone-500">
-              Session 2026-27 · {studentGender === "Female" ? "Girls Hostel (GH) — Female Wing" : "Boys Hostel (BH) — Male Wing"}
-            </p>
+            <div className="px-3 mb-3 text-[11px] font-black uppercase tracking-wider text-stone-900/65">
+              Student Portal Menu
+            </div>
+            <nav className="space-y-1.5">
+              {[
+                { id: "book",            label: "Individual Booking",           count: null,                   icon: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" },
+                { id: "group",           label: "Group Booking (With Friends)", count: null,                   icon: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" },
+                { id: "matchmaker",      label: "Matchmaker",                   count: null,                   icon: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" },
+                { id: "room-swap",       label: "Room Swap",                    count: null,                   icon: "M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z" },
+                { id: "waitlist",        label: "Wait List",                    count: null,                   icon: "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" },
+                { id: "my-applications", label: "My Applications",              count: myApplications.length,  icon: "M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z" },
+              ].map((t) => {
+                const active = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(t.id);
+                      if (t.id === "group") setBookingMode("group");
+                      else if (t.id === "book") setBookingMode("individual");
+                      if (t.id !== "book" && t.id !== "group") setConfirmation(null);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-[13px] transition-all text-left ${
+                      active
+                        ? "bg-gradient-to-r from-[#EA580C] to-[#F97316] text-white font-extrabold shadow-md shadow-orange-500/20"
+                        : "text-stone-900 font-bold hover:bg-orange-100/80 hover:text-orange-950"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 shrink-0 ${active ? "text-white" : "text-orange-700/75"}`} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d={t.icon} />
+                      </svg>
+                      <span className="truncate">{t.label}</span>
+                    </span>
+                    {t.count !== null && (
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${
+                          active ? "bg-white/25 text-white" : "bg-white/95 text-orange-800 border border-orange-200/80"
+                        }`}
+                      >
+                        {t.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-100 border border-stone-200 self-start sm:self-auto">
-            <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
-            <span className="text-xs font-semibold text-stone-700">
-              {studentGender === "Female" ? "Female Student — GH Wing" : "Male Student — BH Wing"}
-            </span>
-          </div>
-        </div>
-      </div>
+        </aside>
 
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
+        {/* ══ MAIN CONTENT AREA ══ */}
+        <div className="flex-1 min-w-0">
+          {/* ── Page Header ── */}
+          <div className="bg-white/90 backdrop-blur-sm border-b border-slate-200/80">
+            <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-black text-stone-900">Residential Booking Portal</h1>
+                <p className="text-xs font-medium text-stone-500">
+                  Session 2026-27 · {studentGender === "Female" ? "Girls Hostel (GH) — Female Wing" : "Boys Hostel (BH) — Male Wing"}
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 self-start sm:self-auto">
+                <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
+                <span className="text-xs font-bold text-stone-800">
+                  {studentGender === "Female" ? "Female Student — GH Wing" : "Male Student — BH Wing"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-6">
         {/* ── Personalized Gender-Based Hostel Recommendation Banner (BH for Boys / GH for Girls) ── */}
         <div className="bg-white border-2 border-orange-200 rounded-2xl p-5 mb-6 shadow-2xs">
           <div className="grid lg:grid-cols-12 gap-5 items-center">
@@ -596,8 +653,8 @@ export default function StudentDashboard() {
           </div>
         </div>
 
-        {/* ── Tab Bar (like LPU UMS) ── */}
-        <div className="flex border-b border-[var(--border)] mb-6 bg-white rounded-t-xl overflow-x-auto">
+        {/* ── Mobile Tab Bar (hidden on desktop where Left Sidebar is visible) ── */}
+        <div className="flex lg:hidden border-b border-orange-200/80 mb-6 bg-orange-50/70 rounded-xl overflow-x-auto p-1 gap-1">
           {[
             { id: "book", label: "Individual Booking" },
             { id: "group", label: "Group Booking (With Friends)" },
@@ -613,10 +670,10 @@ export default function StudentDashboard() {
                 if (t.id === "group") setBookingMode("group");
                 else if (t.id === "book") setBookingMode("individual");
               }}
-              className={`px-4 sm:px-6 py-3.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-colors whitespace-nowrap ${
                 activeTab === t.id
-                  ? "border-[var(--primary)] text-[var(--primary)] bg-orange-50"
-                  : "border-transparent text-stone-500 hover:text-stone-800 hover:bg-stone-50"
+                  ? "bg-gradient-to-r from-[#EA580C] to-[#F97316] text-white shadow-sm"
+                  : "text-stone-900 hover:bg-orange-100/80"
               }`}
             >
               {t.label}
@@ -2490,6 +2547,8 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
             ))}
           </div>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );
