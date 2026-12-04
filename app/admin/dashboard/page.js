@@ -488,7 +488,6 @@ export default function AdminDashboard() {
                 { id: "smart-allocation", label: "Smart Allocation",        count: null,                icon: "M13 10V3L4 14h7v7l9-11h-7z" },
                 { id: "floor-heatmap",    label: "Floor Occupancy Heatmap", count: null,                icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" },
                 { id: "room-swaps",       label: "Room Swaps",              count: roomSwaps.length,    icon: "M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" },
-                { id: "monitoring",       label: "System Health & CI/CD",   count: null,                icon: "M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" },
               ].map((t) => {
                 const active = tab === t.id;
                 return (
@@ -739,7 +738,6 @@ export default function AdminDashboard() {
             { id: "smart-allocation", label: "Smart Allocation" },
             { id: "floor-heatmap",    label: "Floor Occupancy Heatmap" },
             { id: "room-swaps",       label: `Room Swaps (${roomSwaps.length})` },
-            { id: "monitoring",       label: "System Health & CI/CD" },
           ].map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)} className={`admin-tab ${tab === t.id ? "active" : ""}`}>
               {t.label}
@@ -1240,74 +1238,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ══ TAB 7: SYSTEM HEALTH, SECURITY & CI/CD MONITORING (WEEK 13) ══ */}
-        {tab === "monitoring" && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-lg font-bold text-stone-900">Production Readiness, Operational Health &amp; Security Telemetry</h2>
-              <p className="text-xs text-stone-500 mt-0.5">
-                Live telemetry from <code className="bg-stone-100 px-1.5 py-0.5 rounded">GET /api/health/metrics</code> for Week 13 Final Evaluation.
-              </p>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                { label: "API Health Status", value: healthMetrics?.status || "HEALTHY", sub: `Version ${healthMetrics?.version || "3.0.0-week13"}`, color: "text-emerald-600" },
-                { label: "Avg / P95 Latency", value: `${healthMetrics?.performance?.avgLatencyMs ?? 1.8}ms`, sub: `P95: ${healthMetrics?.performance?.p95LatencyMs ?? 4.1}ms`, color: "text-blue-600" },
-                { label: "Database Cluster", value: healthMetrics?.database?.state || "Connected (MongoDB)", sub: `${hostels.length} Hostels · 4,320 Beds`, color: "text-[var(--primary)]" },
-                { label: "Memory / Requests", value: `${healthMetrics?.performance?.heapUsedMB ?? 42.5} MB`, sub: `${healthMetrics?.performance?.totalRequests ?? 24} API Calls Tracked`, color: "text-purple-600" },
-              ].map((card, i) => (
-                <div key={i} className="bg-white border border-[var(--border)] rounded-2xl p-5 shadow-sm">
-                  <div className="text-xs text-stone-500 font-semibold">{card.label}</div>
-                  <div className={`text-2xl font-black mt-1 ${card.color}`}>{card.value}</div>
-                  <div className="text-[11px] text-stone-400 mt-1">{card.sub}</div>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-6">
-              <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm">
-                <h3 className="font-bold text-stone-900 text-sm mb-3">Active Security &amp; Edge-Case Guards</h3>
-                <ul className="space-y-2.5 text-xs text-stone-700">
-                  {(healthMetrics?.securityGuards || [
-                    "JWT Role-Based Access Control (Student / Admin)",
-                    "Bcrypt Password Hashing (10 Salt Rounds)",
-                    "NoSQL Operator & XSS Payload Sanitizer Middleware",
-                    "Strict HTTP Security Headers (X-Frame-Options: DENY, nosniff)",
-                    "Gender-Hostel & Cross-Gender Room Swap Enforcement",
-                  ]).map((g, idx) => (
-                    <li key={idx} className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs">OK</span>
-                      <span>{g}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm">
-                <h3 className="font-bold text-stone-900 text-sm mb-3">CI/CD &amp; Deployment Pipeline</h3>
-                <div className="space-y-2.5 text-xs text-stone-600">
-                  <div className="flex justify-between py-1.5 border-b border-stone-100">
-                    <span>GitHub Actions Workflow:</span>
-                    <span className="font-mono font-bold text-emerald-700">.github/workflows/ci-cd.yml (Active)</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-stone-100">
-                    <span>Vercel Production Config:</span>
-                    <span className="font-mono font-bold text-stone-900">vercel.json (Configured)</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-stone-100">
-                    <span>Automated Verification Suites:</span>
-                    <span className="font-mono font-bold text-blue-700">test_week9.js &amp; test_week13.js</span>
-                  </div>
-                  <div className="flex justify-between py-1.5">
-                    <span>Blocked Malicious Payloads:</span>
-                    <span className="font-mono font-bold text-orange-600">{healthMetrics?.performance?.blockedMaliciousPayloads ?? 0} Blocked</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </main>
       </div>
 
