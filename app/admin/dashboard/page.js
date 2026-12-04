@@ -478,7 +478,7 @@ export default function AdminDashboard() {
   const totalRoomsN  = hostels.reduce((s, h) => s + (h.totalRooms || 0), 0);
 
   return (
-    <div className="min-h-screen bg-[var(--bg-alt)] text-stone-900">
+    <div className="min-h-screen bg-gradient-to-br from-[#EEF3F9] via-[#F4F7FB] to-[#E8EFFA] text-slate-900">
 
       {/* Toast */}
       {toast && (
@@ -489,16 +489,16 @@ export default function AdminDashboard() {
       )}
 
       {/* Navbar */}
-      <nav className="sticky top-0 z-40 bg-white border-b border-[var(--border)] shadow-sm px-6 h-16 flex items-center justify-between">
+      <nav className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-orange-200/70 shadow-[0_1px_6px_rgba(15,23,42,0.05)] px-6 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-3 group">
           <LpuLogo size={38} showText={true} subtitle="Warden Office · Admin Panel" />
         </Link>
         <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--bg-alt)] border border-[var(--border)] text-xs text-stone-600">
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-50 border border-orange-200/80 text-xs font-semibold text-orange-900">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse inline-block" />
             Hostel Administrator
           </div>
-          <Link href="/" className="btn-ghost text-xs px-3 py-2 rounded-lg border border-[var(--border)]">← Home</Link>
+          <Link href="/" className="btn-ghost text-xs px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50">← Home</Link>
           <button
             type="button"
             onClick={() => {
@@ -506,19 +506,19 @@ export default function AdminDashboard() {
               localStorage.removeItem("lpu_admin_role");
               window.location.href = "/admin/login";
             }}
-            className="text-xs font-semibold px-3 py-2 rounded-lg border border-red-100 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+            className="text-xs font-semibold px-3 py-2 rounded-lg border border-red-200/80 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
           >Logout</button>
         </div>
       </nav>
 
       <div className="flex min-h-[calc(100vh-4rem)]">
-        {/* ══ LEFT SIDEBAR NAVIGATION (Desktop) ══ */}
-        <aside className="hidden lg:flex lg:flex-col justify-between w-64 shrink-0 bg-white border-r border-[var(--border)] sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto px-3.5 py-5">
+        {/* ══ LEFT SIDEBAR NAVIGATION (Desktop — Warm Sandstone Light Theme) ══ */}
+        <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 bg-gradient-to-b from-[#FFF7ED] via-[#FFFBF5] to-[#FEF3C7]/45 border-r border-orange-200/80 shadow-[2px_0_12px_rgba(234,88,12,0.05)] sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto px-3.5 py-5">
           <div>
-            <div className="px-3 mb-3 text-[10px] font-extrabold uppercase tracking-wider text-stone-400">
+            <div className="px-3 mb-3 text-[10px] font-extrabold uppercase tracking-wider text-orange-900/55">
               Warden Control Menu
             </div>
-            <nav className="space-y-1">
+            <nav className="space-y-1.5">
               {[
                 { id: "hostels",          label: "Hostels",                 count: hostels.length,      icon: "M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" },
                 { id: "rooms",            label: "Room Management",         count: null,                icon: "M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" },
@@ -538,12 +538,12 @@ export default function AdminDashboard() {
                     }}
                     className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
                       active
-                        ? "bg-[var(--primary)] text-white shadow-sm"
-                        : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                        ? "bg-gradient-to-r from-[#EA580C] to-[#F97316] text-white shadow-md shadow-orange-500/20"
+                        : "text-stone-700 hover:bg-orange-100/80 hover:text-orange-950"
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
-                      <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 shrink-0 ${active ? "text-white" : "text-stone-400"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 shrink-0 ${active ? "text-white" : "text-orange-700/60"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={t.icon} />
                       </svg>
                       <span className="truncate">{t.label}</span>
@@ -551,7 +551,7 @@ export default function AdminDashboard() {
                     {t.count !== null && (
                       <span
                         className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
-                          active ? "bg-white/20 text-white" : "bg-stone-100 text-stone-600"
+                          active ? "bg-white/25 text-white" : "bg-white/90 text-orange-800 border border-orange-200/80"
                         }`}
                       >
                         {t.count}
@@ -569,15 +569,15 @@ export default function AdminDashboard() {
         {/* Metric Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {[
-            { label: "Active Hostels",  value: hostels.length,              sub: `${hostels.length} Blocks Configured`, accent: "text-[var(--primary)]" },
-            { label: "Total Rooms",     value: totalRoomsN || 1080,         sub: "Across all floors",                   accent: "text-blue-600"         },
-            { label: "Vacant Beds",     value: vacantBeds.toLocaleString(), sub: "Available inventory",                 accent: "text-[var(--success)]" },
-            { label: "Student Queue",   value: applications.length,         sub: "Fall 2026 submissions",               accent: "text-amber-600"        },
+            { label: "Active Hostels",  value: hostels.length,              sub: `${hostels.length} Blocks Configured`, accent: "text-[var(--primary)]", borderTop: "border-t-orange-500" },
+            { label: "Total Rooms",     value: totalRoomsN || 1080,         sub: "Across all floors",                   accent: "text-blue-600",         borderTop: "border-t-blue-500"   },
+            { label: "Vacant Beds",     value: vacantBeds.toLocaleString(), sub: "Available inventory",                 accent: "text-[var(--success)]", borderTop: "border-t-emerald-500" },
+            { label: "Student Queue",   value: applications.length,         sub: "Fall 2026 submissions",               accent: "text-amber-600",        borderTop: "border-t-amber-500"  },
           ].map((m, i) => (
-            <div key={i} className="stat-card group">
-              <div className="text-[28px] font-black text-stone-900 leading-none">{m.value}</div>
+            <div key={i} className={`bg-white/95 rounded-2xl p-5 border border-slate-200/80 border-t-[3px] ${m.borderTop} shadow-sm hover:shadow-md transition-all`}>
+              <div className="text-[28px] font-black text-slate-900 leading-none">{m.value}</div>
               <div className={`text-xs font-bold mt-1.5 ${m.accent}`}>{m.label}</div>
-              <div className="text-[11px] text-stone-400 mt-0.5">{m.sub}</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">{m.sub}</div>
             </div>
           ))}
         </div>
