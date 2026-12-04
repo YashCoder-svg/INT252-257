@@ -1635,6 +1635,8 @@ export default function StudentDashboard() {
             )}
           </div>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -2547,8 +2549,6 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
             ))}
           </div>
         )}
-          </div>
-        </div>
       </div>
     </div>
   );
