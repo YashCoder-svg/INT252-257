@@ -34,28 +34,28 @@ const STATIC_APPLICATIONS = [
     _id: "a1", applicationId: "LPU-APP-001", status: "SUBMITTED",
     studentName: "Arjun Sharma", studentRollNumber: "12345678",
     department: "Computer Science", year: 2, cgpa: 8.5,
-    submittedAt: new Date(Date.now() - 2 * 60000).toISOString(),
+    submittedAt: "2026-08-10T09:00:00.000Z",
     preferences: [{ hostelCode: "BH-1", hostelName: "Boys Hostel 1", roomType: "Double", acPreference: "AC" }],
   },
   {
     _id: "a2", applicationId: "LPU-APP-002", status: "UNDER_REVIEW",
     studentName: "Priya Singh", studentRollNumber: "12345679",
     department: "Electronics Engineering", year: 3, cgpa: 9.1,
-    submittedAt: new Date(Date.now() - 20 * 60000).toISOString(),
+    submittedAt: "2026-08-10T08:40:00.000Z",
     preferences: [{ hostelCode: "GH-1", hostelName: "Girls Hostel 1", roomType: "Single", acPreference: "AC" }],
   },
   {
     _id: "a3", applicationId: "LPU-APP-003", status: "ALLOCATED",
     studentName: "Rahul Verma", studentRollNumber: "12345680",
     department: "Mechanical Engineering", year: 1, cgpa: 7.8,
-    submittedAt: new Date(Date.now() - 2 * 3600000).toISOString(),
+    submittedAt: "2026-08-10T07:00:00.000Z",
     preferences: [{ hostelCode: "BH-3", hostelName: "Boys Hostel 3", roomType: "Triple", acPreference: "Non-AC" }],
   },
   {
     _id: "a4", applicationId: "LPU-APP-004", status: "SUBMITTED",
     studentName: "Ananya Gupta", studentRollNumber: "12345681",
     department: "Computer Science", year: 2, cgpa: 8.9,
-    submittedAt: new Date(Date.now() - 5 * 3600000).toISOString(),
+    submittedAt: "2026-08-10T04:00:00.000Z",
     preferences: [{ hostelCode: "GH-2", hostelName: "Girls Hostel 2", roomType: "Double", acPreference: "AC" }],
   },
 ];
@@ -675,7 +675,7 @@ export default function AdminDashboard() {
                           {activity.badge}
                         </span>
                         <span className="text-[10px] text-stone-400 truncate">{activity.sub}</span>
-                        <span className="text-[10px] text-stone-400 ml-auto shrink-0">{activity.time}</span>
+                        <span suppressHydrationWarning className="text-[10px] text-stone-400 ml-auto shrink-0">{activity.time}</span>
                       </div>
                     </div>
                   </button>
