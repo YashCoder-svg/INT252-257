@@ -185,15 +185,25 @@ router.post("/", authMiddleware, async (req, res) => {
       .toString()
       .slice(-6)}${Math.floor(Math.random() * 10)}`;
 
+    const submittedEmail =
+      req.body.studentEmail && String(req.body.studentEmail).includes("@")
+        ? String(req.body.studentEmail).trim()
+        : student.email;
+
+    if (submittedEmail && submittedEmail !== student.email) {
+      student.email = submittedEmail;
+      await student.save();
+    }
+
     const newApp = await Application.create({
       applicationId,
       studentRollNumber: normalizedRoll,
-      studentName: student.name,
-      studentEmail: student.email,
-      department: student.department,
-      year: student.year,
+      studentName: req.body.studentName?.trim() || student.name,
+      studentEmail: submittedEmail,
+      department: req.body.department || student.department,
+      year: Number(req.body.year) || student.year,
       gender: student.gender,
-      cgpa: student.cgpa,
+      cgpa: req.body.cgpa !== undefined ? Number(req.body.cgpa) : student.cgpa,
       preferences: normalizedPreferences,
       specialAccommodations: specialAccommodations || "",
       status: "SUBMITTED",
