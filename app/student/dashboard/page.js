@@ -1212,7 +1212,7 @@ export default function StudentDashboard() {
                         type="number"
                         min="0"
                         max="10"
-                        step="0.1"
+                        step="0.01"
                         required
                         value={bookingForm.cgpa}
                         onChange={(e) => setBookingForm({ ...bookingForm, cgpa: e.target.value })}
