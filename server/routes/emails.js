@@ -1,6 +1,11 @@
 const express = require("express");
 const router = express.Router();
 const EmailLog = require("../models/EmailLog");
+const Application = require("../models/Application");
+const Hostel = require("../models/Hostel");
+const Room = require("../models/Room");
+const Bed = require("../models/Bed");
+const Student = require("../models/Student");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const {
@@ -8,6 +13,7 @@ const {
   updateSmtpConfig,
   verifySmtpConnection,
   sendApprovalEmail,
+  dispatchRoomAllotmentEmail,
 } = require("../services/mailer");
 
 // GET /api/emails/my - Logged-in student's received LPU hostel approval emails
@@ -157,6 +163,94 @@ router.post("/test", adminMiddleware, async (req, res) => {
     res.json({ success: true, message: `Email dispatched via ${result.mode} to ${recipient}`, data: result });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// POST /api/emails/send-bulk - Admin: send allotment/status emails to ALL registered students who booked/hold rooms
+router.post("/send-bulk", adminMiddleware, async (req, res) => {
+  try {
+    const scope = req.body.scope === "allocated" ? "allocated" : "all";
+    const appFilter =
+      scope === "allocated"
+        ? { status: "ALLOCATED" }
+        : { status: { $in: ["ALLOCATED", "SUBMITTED", "UNDER_REVIEW"] } };
+
+    const applications = await Application.find(appFilter).sort({ submittedAt: -1 }).lean();
+    const results = [];
+    const notifiedRolls = new Set();
+
+    for (const appDoc of applications) {
+      const roll = String(appDoc.studentRollNumber || "").trim().toUpperCase();
+      if (!roll || notifiedRolls.has(roll)) continue;
+      notifiedRolls.add(roll);
+
+      const pref = (appDoc.preferences && appDoc.preferences[0]) || {};
+      const hostel =
+        (appDoc.assignedHostelId && (await Hostel.findById(appDoc.assignedHostelId).lean())) ||
+        (pref.hostelCode && (await Hostel.findOne({ code: pref.hostelCode }).lean())) ||
+        (await Hostel.findOne({ genderAllowed: appDoc.gender }).lean());
+
+      const room =
+        (appDoc.assignedRoomId && (await Room.findById(appDoc.assignedRoomId).lean())) ||
+        (hostel && (await Room.findOne({ hostelId: hostel._id, roomNumber: appDoc.assignedRoomNumber || "101" }).lean()));
+
+      const mailRes = await dispatchRoomAllotmentEmail({
+        studentName: appDoc.studentName,
+        studentRollNumber: roll,
+        studentEmail: appDoc.studentEmail,
+        applicationId: appDoc.applicationId,
+        hostel: hostel || { code: pref.hostelCode || "BH-1", name: appDoc.assignedHostelName || pref.hostelName || "LPU Hostel" },
+        room: room || {
+          roomNumber: appDoc.assignedRoomNumber || "Pending Approval",
+          floor: 1,
+          roomType: pref.roomType || "Double",
+          acType: pref.acPreference || "AC",
+          totalBeds: 2,
+        },
+        bedNumber: appDoc.assignedBedNumber || (appDoc.status === "ALLOCATED" ? "B1" : "In Queue"),
+        pref,
+        type: appDoc.bookingMode === "group" ? "GROUP_BOOKING_APPROVAL" : "BOOKING_APPROVAL",
+        bookingLabel: appDoc.status === "ALLOCATED" ? "Booking" : "Room Preference",
+      });
+
+      results.push({ rollNumber: roll, email: mailRes.to, mode: mailRes.mode, sent: mailRes.sent });
+    }
+
+    // Also notify any registered Student assigned directly to a Bed in the database who didn't appear above
+    const occupiedBeds = await Bed.find({ isOccupied: true, "occupiedBy.rollNumber": { $exists: true } }).lean();
+    for (const bed of occupiedBeds) {
+      const roll = String(bed.occupiedBy?.rollNumber || "").trim().toUpperCase();
+      if (!roll || notifiedRolls.has(roll)) continue;
+      const studentDoc = await Student.findOne({ rollNumber: roll }).lean();
+      if (!studentDoc?.email) continue;
+      notifiedRolls.add(roll);
+
+      const hostel = await Hostel.findById(bed.hostelId).lean();
+      const room = await Room.findById(bed.roomId).lean();
+      const mailRes = await dispatchRoomAllotmentEmail({
+        studentName: studentDoc.name || bed.occupiedBy?.name || "LPU Student",
+        studentRollNumber: roll,
+        studentEmail: studentDoc.email,
+        applicationId: `ROOM-${room?.roomNumber || "ALLOT"}`,
+        hostel,
+        room,
+        bedNumber: bed.bedNumber,
+        type: "BOOKING_APPROVAL",
+        bookingLabel: "Room Allotment",
+      });
+      results.push({ rollNumber: roll, email: mailRes.to, mode: mailRes.mode, sent: mailRes.sent });
+    }
+
+    const sentCount = results.filter((r) => r.sent).length;
+    res.json({
+      success: true,
+      message: `Dispatched room notification emails to ${sentCount} registered student(s).`,
+      count: sentCount,
+      data: results,
+    });
+  } catch (err) {
+    console.error("[Emails] Bulk dispatch failed:", err);
+    res.status(500).json({ success: false, message: err.message || "Failed to dispatch bulk emails." });
   }
 });
 

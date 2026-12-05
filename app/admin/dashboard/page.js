@@ -128,6 +128,7 @@ export default function AdminDashboard() {
   const [emailSettings, setEmailSettings] = useState({ configured: false, host: "smtp.gmail.com", port: 465, user: "", mode: "ethereal-fallback" });
   const [smtpForm, setSmtpForm] = useState({ user: "", pass: "", host: "smtp.gmail.com", port: "465", testRecipient: "" });
   const [smtpSaving, setSmtpSaving] = useState(false);
+  const [bulkSending, setBulkSending] = useState(false);
   const [emailLogs, setEmailLogs] = useState([]);
   const [previewEmailLog, setPreviewEmailLog] = useState(null);
 
@@ -428,6 +429,28 @@ export default function AdminDashboard() {
       if (esRes?.success && esRes.data) setEmailSettings(esRes.data);
       if (elRes?.success && Array.isArray(elRes.data)) setEmailLogs(elRes.data);
     } catch (_) {}
+  };
+
+  // ── Bulk email all registered/allocated students ──
+  const handleSendBulkEmails = async (scope = "all") => {
+    setBulkSending(true);
+    try {
+      const res = await fetch(`${API}/emails/send-bulk`, {
+        method: "POST",
+        headers: getAdminHeaders(true),
+        body: JSON.stringify({ scope }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        showToast(json.message || `Sent emails to ${json.count} student(s)!`);
+        await refreshEmailState();
+      } else {
+        showToast(json.message || "Failed to send bulk emails.", "error");
+      }
+    } catch (_) {
+      showToast("Could not connect to bulk email endpoint.", "error");
+    }
+    setBulkSending(false);
   };
 
   // ── Save & Verify Gmail / SMTP settings ──
@@ -1062,6 +1085,14 @@ export default function AdminDashboard() {
               <div className="flex items-center gap-3 flex-wrap">
                 <button
                   type="button"
+                  onClick={() => handleSendBulkEmails("all")}
+                  disabled={bulkSending}
+                  className="btn-primary text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  {bulkSending ? "Sending…" : "Email All Registered Students"}
+                </button>
+                <button
+                  type="button"
                   onClick={handleExportCsv}
                   className="btn-secondary text-xs font-bold px-3.5 py-2 rounded-xl border border-stone-300 flex items-center gap-1.5"
                 >
@@ -1620,6 +1651,19 @@ export default function AdminDashboard() {
                 </div>
               ) : (
                 <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-200">
+                    <span className="text-xs text-stone-600">
+                      Emails send automatically to every student&apos;s own registered email upon approval, or click to notify everyone now:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleSendBulkEmails("all")}
+                      disabled={bulkSending}
+                      className="btn-primary text-xs px-3 py-1.5 rounded-lg disabled:opacity-60"
+                    >
+                      {bulkSending ? "Sending to All…" : "Send to All Registered Students"}
+                    </button>
+                  </div>
                   {emailLogs.map((log) => (
                     <div key={log._id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
