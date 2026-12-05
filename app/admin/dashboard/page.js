@@ -359,12 +359,20 @@ export default function AdminDashboard() {
 
   const confirmDeleteHostel = async (hostel) => {
     try {
-      await fetch(`${API}/hostels/${hostel._id}`, { method: "DELETE", headers: getAdminHeaders() });
-    } catch (_) {}
-    setHostels((prev) => prev.filter((h) => h._id !== hostel._id));
-    showToast(`Hostel ${hostel.code} removed.`);
+      const res = await fetch(`${API}/hostels/${hostel._id}`, { method: "DELETE", headers: getAdminHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        showToast(data.message || `Cannot delete ${hostel.code}.`, "error");
+        setDeleteConfirmation(null);
+        return;
+      }
+      setHostels((prev) => prev.filter((h) => h._id !== hostel._id));
+      showToast(`Hostel ${hostel.code} removed.`);
+      if (selectedHostel?._id === hostel._id) { setSelectedHostel(null); setHostelRooms([]); }
+    } catch (_) {
+      showToast(`Could not connect to server to delete ${hostel.code}.`, "error");
+    }
     setDeleteConfirmation(null);
-    if (selectedHostel?._id === hostel._id) { setSelectedHostel(null); setHostelRooms([]); }
   };
 
   // ── Room CRUD ──
@@ -412,9 +420,19 @@ export default function AdminDashboard() {
   };
 
   const confirmDeleteRoom = async (room) => {
-    try { await fetch(`${API}/rooms/${room._id}`, { method: "DELETE", headers: getAdminHeaders() }); } catch (_) {}
-    setHostelRooms((prev) => prev.filter((r) => r._id !== room._id));
-    showToast(`Room ${room.roomNumber} removed.`);
+    try {
+      const res = await fetch(`${API}/rooms/${room._id}`, { method: "DELETE", headers: getAdminHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        showToast(data.message || `Cannot delete Room ${room.roomNumber}.`, "error");
+        setDeleteConfirmation(null);
+        return;
+      }
+      setHostelRooms((prev) => prev.filter((r) => r._id !== room._id));
+      showToast(`Room ${room.roomNumber} removed.`);
+    } catch (_) {
+      showToast(`Could not connect to server to delete Room ${room.roomNumber}.`, "error");
+    }
     setDeleteConfirmation(null);
   };
 
@@ -636,6 +654,8 @@ export default function AdminDashboard() {
             type="button"
             onClick={() => {
               localStorage.removeItem("lpu_admin_authenticated");
+              localStorage.removeItem("lpu_admin_token");
+              localStorage.removeItem("lpu_admin_id");
               localStorage.removeItem("lpu_admin_role");
               window.location.href = "/admin/login";
             }}
@@ -881,7 +901,8 @@ export default function AdminDashboard() {
         )}
 
         {/* Tab Navigation (Mobile / Tablet only — Desktop uses Left Sidebar) */}
-        <div id="admin-tabs-section" className="lg:hidden filter-bar mb-8 overflow-x-auto">
+        <div id="admin-tabs-section" className="scroll-mt-20">
+        <div className="lg:hidden filter-bar mb-8 overflow-x-auto">
           {[
             { id: "hostels",          label: `Hostels (${hostels.length})` },
             { id: "rooms",            label: "Room Management" },
@@ -895,7 +916,7 @@ export default function AdminDashboard() {
             </button>
           ))}
         </div>
-        <div id="admin-tabs-section-anchor" className="hidden lg:block mb-2" />
+        </div>
 
         {/* ══ TAB 1: HOSTELS ══ */}
         {tab === "hostels" && (
@@ -1511,7 +1532,11 @@ export default function AdminDashboard() {
                 <div>
                   <label className="block text-xs font-semibold text-stone-600 mb-1.5">Sharing Type</label>
                   <select value={addRoomForm.roomType}
-                    onChange={(e) => setAddRoomForm({ ...addRoomForm, roomType: e.target.value })}
+                    onChange={(e) => {
+                      const nextType = e.target.value;
+                      const capMap = { Single: "1", Double: "2", Triple: "3", Quad: "4" };
+                      setAddRoomForm({ ...addRoomForm, roomType: nextType, totalBeds: capMap[nextType] || "2" });
+                    }}
                     className="input-light">
                     <option>Single</option><option>Double</option><option>Triple</option><option>Quad</option>
                   </select>
@@ -1526,10 +1551,9 @@ export default function AdminDashboard() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-stone-600 mb-1.5">Total Beds in Room</label>
-                <input type="number" min="1" max="6" required value={addRoomForm.totalBeds}
-                  onChange={(e) => setAddRoomForm({ ...addRoomForm, totalBeds: e.target.value })}
-                  className="input-light" />
+                <label className="block text-xs font-semibold text-stone-600 mb-1.5">Total Beds in Room (Auto-matched to Sharing Type)</label>
+                <input type="number" min="1" max="4" readOnly value={addRoomForm.totalBeds}
+                  className="input-light bg-stone-50 text-stone-600 cursor-not-allowed" />
               </div>
               <label className="flex items-center gap-2.5 cursor-pointer">
                 <input type="checkbox" checked={addRoomForm.isPwDAccessible}

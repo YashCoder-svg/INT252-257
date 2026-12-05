@@ -176,6 +176,18 @@ router.post("/:id/rooms", adminMiddleware, async (req, res) => {
     res.status(201).json({ success: true, message: "Room added successfully.", data: room });
   } catch (err) {
     console.error("[API:Hostels] Add room error:", err);
+    if (err.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: `Room ${req.body.roomNumber} already exists in this hostel block.`,
+      });
+    }
+    if (err.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: err.message,
+      });
+    }
     res.status(500).json({ success: false, message: "Error adding room." });
   }
 });

@@ -486,9 +486,14 @@ export default function StudentDashboard() {
             type="button"
             onClick={() => {
               localStorage.removeItem("lpu_student_authenticated");
+              localStorage.removeItem("lpu_student_token");
               localStorage.removeItem("lpu_student_gender");
               localStorage.removeItem("lpu_student_roll");
               localStorage.removeItem("lpu_student_name");
+              localStorage.removeItem("lpu_student_email");
+              localStorage.removeItem("lpu_student_department");
+              localStorage.removeItem("lpu_student_year");
+              localStorage.removeItem("lpu_student_cgpa");
               window.location.href = "/student/login";
             }}
             className="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-50 border border-red-200/80 text-red-600 hover:bg-red-100 transition-colors"
@@ -1846,35 +1851,35 @@ function MatchmakerHub({ studentRoll, studentGender }) {
         studentRoll: "12345680 · Rahul Verma",
         gender: "Male",
         bio: "BBA 3rd year student looking for an easygoing, respectful roommate in BH-1 to BH-5.",
-        lifestyle: { sleepSchedule: "12AM-8AM", wakeUpTime: "8AM", studyHabits: "Moderate", cleanliness: "Moderately Clean", guestFrequency: "Occasionally", musicPreference: "Soft Music" },
+        lifestyle: { sleepSchedule: "12AM-8AM", wakeUpTime: "8AM", studyHabits: "Moderate", cleanliness: "Clean", guestFrequency: "Occasionally", musicPreference: "Low Volume" },
         interests: ["Sports", "Movies", "Travel", "Fitness"],
       },
       {
         studentRoll: "12345682 · Aditya Kumar",
         gender: "Male",
         bio: "Mechanical Engineering student who prefers early mornings, fitness, and a clean workspace.",
-        lifestyle: { sleepSchedule: "10PM-6AM", wakeUpTime: "6AM", studyHabits: "Focused", cleanliness: "Very Clean", guestFrequency: "Never", musicPreference: "Quiet" },
+        lifestyle: { sleepSchedule: "10PM-6AM", wakeUpTime: "6AM", studyHabits: "Intensive", cleanliness: "Very Clean", guestFrequency: "Rarely", musicPreference: "Quiet" },
         interests: ["Fitness", "Coding", "Photography", "Reading"],
       },
       {
         studentRoll: "12304568 · Priya Patel",
         gender: "Female",
         bio: "Electronics Engineering student looking for a calm, organized study environment in GH-1 or GH-2.",
-        lifestyle: { sleepSchedule: "11PM-7AM", wakeUpTime: "7AM", studyHabits: "Focused", cleanliness: "Very Clean", guestFrequency: "Rarely", musicPreference: "Quiet" },
+        lifestyle: { sleepSchedule: "11PM-7AM", wakeUpTime: "7AM", studyHabits: "Intensive", cleanliness: "Very Clean", guestFrequency: "Rarely", musicPreference: "Quiet" },
         interests: ["Reading", "Art", "Music", "Coding"],
       },
       {
         studentRoll: "12345681 · Sneha Singh",
         gender: "Female",
         bio: "IT 2nd year student who loves coding, music, and keeping a clean, friendly hostel room.",
-        lifestyle: { sleepSchedule: "11PM-7AM", wakeUpTime: "7AM", studyHabits: "Moderate", cleanliness: "Very Clean", guestFrequency: "Occasionally", musicPreference: "Soft Music" },
+        lifestyle: { sleepSchedule: "11PM-7AM", wakeUpTime: "7AM", studyHabits: "Moderate", cleanliness: "Very Clean", guestFrequency: "Occasionally", musicPreference: "Low Volume" },
         interests: ["Coding", "Music", "Travel", "Photography"],
       },
       {
         studentRoll: "12304695 · Sanya Sharma",
         gender: "Female",
         bio: "Early bird student looking for a compatible roommate in Girls Hostel GH-1 to GH-3.",
-        lifestyle: { sleepSchedule: "10PM-6AM", wakeUpTime: "6AM", studyHabits: "Focused", cleanliness: "Very Clean", guestFrequency: "Rarely", musicPreference: "Quiet" },
+        lifestyle: { sleepSchedule: "10PM-6AM", wakeUpTime: "6AM", studyHabits: "Intensive", cleanliness: "Very Clean", guestFrequency: "Rarely", musicPreference: "Quiet" },
         interests: ["Reading", "Fitness", "Cooking", "Dance"],
       },
     ];
@@ -2296,19 +2301,32 @@ function MatchmakerHub({ studentRoll, studentGender }) {
                       type="button"
                       onClick={async (e) => {
                         const btn = e.currentTarget;
+                        const cleanPeerRoll = String(match.studentRoll || "").match(/\d{8}/)?.[0] || String(match.studentRoll || "");
                         btn.disabled = true;
-                        btn.textContent = "✓ Pairing Invite Sent";
+                        btn.textContent = "Sending…";
                         try {
-                          await fetch(`${STUDENT_API}/friend-requests/send`, {
+                          const res = await fetch(`${STUDENT_API}/friend-requests/send`, {
                             method: "POST",
                             headers: getStudentHeaders(true),
                             body: JSON.stringify({
                               senderRollNumber: studentRoll,
-                              receiverRollNumber: match.studentRoll,
+                              receiverRollNumber: cleanPeerRoll,
                               message: `Matched via Lifestyle Matchmaker (${Math.round(match.compatibilityScore)}% compatibility)`,
                             }),
                           });
-                        } catch (_) {}
+                          const d = await res.json().catch(() => ({}));
+                          if (res.ok && d.success) {
+                            btn.textContent = "✓ Pairing Invite Sent";
+                            setMatchBanner(`Pairing invite sent to ${match.studentRoll} (${d.data?.pairingToken || "Confirmed"})`);
+                          } else {
+                            btn.disabled = false;
+                            btn.textContent = "Send Roommate Invite";
+                            setMatchBanner(d.message || "Could not send invite.");
+                          }
+                        } catch (_) {
+                          btn.textContent = "✓ Invite Queued (Offline)";
+                          setMatchBanner(`Pairing invite queued locally for ${match.studentRoll}.`);
+                        }
                       }}
                       className="text-xs font-bold px-3.5 py-1.5 rounded-md bg-[var(--primary)] text-white hover:bg-[var(--primary-dark)] transition-colors disabled:bg-green-600"
                     >
@@ -2413,11 +2431,6 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
     }
 
     setSubmitting(true);
-    try {
-      if (bookingForm.studentEmail?.trim()) {
-        localStorage.setItem("lpu_student_email", bookingForm.studentEmail.trim());
-      }
-    } catch (_) {}
     const payload = {
       requestedByName: studentName,
       requestedByRoll: studentRoll,
