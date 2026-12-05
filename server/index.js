@@ -126,6 +126,7 @@ app.use("/api/students", require("./routes/students"));
 app.use("/api/friend-requests", require("./routes/friendRequests"));
 app.use("/api/matchmaker", require("./routes/matchmaker"));
 app.use("/api/room-swaps", require("./routes/roomSwaps"));
+app.use("/api/emails", require("./routes/emails"));
 
 app.get("/api/health", (req, res) => {
   const samples = serverMetrics.latencySamples;

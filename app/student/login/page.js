@@ -33,6 +33,7 @@ export default function StudentLogin() {
     password: "",
     gender: "Male",
     studentName: "",
+    email: "",
     department: "Computer Science",
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -118,6 +119,7 @@ export default function StudentLogin() {
           rollNumber: cleanRoll,
           password: cleanPassword,
           name: cleanName,
+          email: formData.email.trim() || `${cleanRoll}@student.lpu.co.in`,
           gender: formData.gender,
           department: formData.department || "Computer Science",
         }),
@@ -156,7 +158,7 @@ export default function StudentLogin() {
           rollNumber: cleanRoll,
           password: cleanPassword,
           name: cleanName,
-          email: `${cleanRoll}@student.lpu.co.in`,
+          email: formData.email.trim() || `${cleanRoll}@student.lpu.co.in`,
           gender: formData.gender,
           department: formData.department || "Computer Science",
           year: 2,
@@ -516,6 +518,22 @@ export default function StudentLogin() {
                     />
                   </div>
                   <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
+                      Notification Email (Gmail / LPU) <span className="text-[var(--primary)]">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="e.g. yourname@gmail.com"
+                      value={formData.email}
+                      onChange={(e) => {
+                        setFormData({ ...formData, email: e.target.value });
+                        setAuthError(null);
+                      }}
+                      className="input-light py-2.5"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
                       Department / Program <span className="text-[var(--primary)]">*</span>
                     </label>

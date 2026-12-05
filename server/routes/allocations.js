@@ -11,7 +11,7 @@ const Student = require("../models/Student");
 const { calculateCompatibility } = require("../utils/roommateMatching");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
-const { sendApprovalEmail } = require("../services/mailer");
+const { dispatchRoomAllotmentEmail } = require("../services/mailer");
 
 // Prevent overlapping allocation runs in the same server process.
 let allocationRunInProgress = false;
@@ -323,43 +323,36 @@ router.post("/run", adminMiddleware, async (req, res) => {
             }
 
             // Send official LPU approval email with room number, AC/Non-AC, vacant seats & existing roommates
-            const roomBeds = await Bed.find({ roomId: room._id }).sort({ bedNumber: 1 }).lean();
-            const occupiedBeds = roomBeds.filter((b) => b.isOccupied);
-            const totalBeds = room.totalBeds || roomBeds.length || 2;
-            const vacantSeats = Math.max(0, totalBeds - occupiedBeds.length);
-            const existingRoommates = occupiedBeds
-              .filter((b) => b.occupiedBy?.rollNumber && b.occupiedBy.rollNumber !== application.studentRollNumber)
-              .map((b) => ({
-                name: b.occupiedBy.name || "LPU Resident",
-                rollNumber: b.occupiedBy.rollNumber,
-                department: b.occupiedBy.department || "",
-                bedNumber: b.bedNumber,
-              }));
-
-            let recipientEmail = application.studentEmail;
-            if (!recipientEmail) {
-              const studentDoc = await Student.findOne({ rollNumber: application.studentRollNumber }).lean();
-              recipientEmail = studentDoc?.email || `${application.studentRollNumber}@student.lpu.co.in`;
-            }
-
-            const emailNotification = await sendApprovalEmail({
+            const emailNotification = await dispatchRoomAllotmentEmail({
               studentName: application.studentName,
               studentRollNumber: application.studentRollNumber,
-              studentEmail: recipientEmail,
+              studentEmail: application.studentEmail,
               applicationId: application.applicationId,
-              hostelCode: hostel.code,
-              hostelName: hostel.name,
-              roomNumber: room.roomNumber,
-              floor: room.floor ?? 1,
-              roomType: room.roomType || preference.roomType || "Double",
-              acType: room.acType || preference.acPreference || "AC",
+              hostel,
+              room,
               bedNumber: String(bed.bedNumber),
-              totalBeds,
-              occupiedSeats: occupiedBeds.length,
-              vacantSeats,
-              rentPerSemester: room.rentPerSemester,
-              existingRoommates,
+              pref: preference,
+              type: application.bookingMode === "group" ? "GROUP_BOOKING_APPROVAL" : "BOOKING_APPROVAL",
+              bookingLabel: application.bookingMode === "group" ? "Group Booking" : "Booking",
             });
+
+            if (emailNotification) {
+              await Application.updateOne(
+                { _id: application._id },
+                {
+                  $set: {
+                    approvalEmail: {
+                      sent: Boolean(emailNotification.sent),
+                      mode: emailNotification.mode || "",
+                      to: emailNotification.to || "",
+                      subject: emailNotification.subject || "",
+                      previewUrl: emailNotification.previewUrl || "",
+                      sentAt: emailNotification.sentAt || new Date(),
+                    },
+                  },
+                }
+              );
+            }
 
             assigned = {
               applicationId: application.applicationId,

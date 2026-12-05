@@ -10,7 +10,7 @@ const Bed = require("../models/Bed");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
-const { sendApprovalEmail } = require("../services/mailer");
+const { dispatchRoomAllotmentEmail } = require("../services/mailer");
 
 // GET /api/applications
 // Admin sees all applications; Student sees only their own (or 403 if ?roll= differs)
@@ -195,6 +195,11 @@ router.post("/", authMiddleware, async (req, res) => {
       await student.save();
     }
 
+    const bookingMode = req.body.bookingMode === "group" ? "group" : "individual";
+    const friendRollNumbers = Array.isArray(req.body.friendRollNumbers)
+      ? req.body.friendRollNumbers.map((r) => String(r || "").trim().toUpperCase()).filter((r) => /^\d{8}$/.test(r) && r !== normalizedRoll)
+      : [];
+
     const newApp = await Application.create({
       applicationId,
       studentRollNumber: normalizedRoll,
@@ -206,6 +211,8 @@ router.post("/", authMiddleware, async (req, res) => {
       cgpa: req.body.cgpa !== undefined ? Number(req.body.cgpa) : student.cgpa,
       preferences: normalizedPreferences,
       specialAccommodations: specialAccommodations || "",
+      bookingMode,
+      friendRollNumbers,
       status: "SUBMITTED",
       submittedAt: new Date(),
     });
@@ -241,6 +248,7 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
     }
 
     let emailNotification = null;
+    const groupEmailNotifications = [];
 
     if (status === "ALLOCATED" && appDoc.status !== "ALLOCATED") {
       const pref = (appDoc.preferences && appDoc.preferences[0]) || {};
@@ -250,20 +258,32 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
       if (!hostel) hostel = await Hostel.findOne({ genderAllowed: appDoc.gender });
 
       if (hostel) {
-        // First try to match student's preferred roomType & acPreference; fall back to any vacant room in hostel
-        const preferredQuery = { hostelId: hostel._id, availableBeds: { $gt: 0 } };
+        const groupSize = appDoc.bookingMode === "group" ? 1 + (appDoc.friendRollNumbers?.length || 0) : 1;
+        const genderFilter = { $or: [{ occupancyGender: null }, { occupancyGender: appDoc.gender }] };
+        const preferredQuery = { hostelId: hostel._id, availableBeds: { $gt: 0 }, ...genderFilter };
         if (pref.roomType) preferredQuery.roomType = pref.roomType;
         if (pref.acPreference && pref.acPreference !== "Either") preferredQuery.acType = pref.acPreference;
 
-        let room = await Room.findOne(preferredQuery).sort({ floor: 1, roomNumber: 1 });
+        // Prefer a room with enough beds for the whole group if group booking
+        let room =
+          groupSize > 1
+            ? await Room.findOne({ ...preferredQuery, availableBeds: { $gte: groupSize } }).sort({ floor: 1, roomNumber: 1 })
+            : null;
         if (!room) {
-          room = await Room.findOne({ hostelId: hostel._id, availableBeds: { $gt: 0 } }).sort({
+          room = await Room.findOne(preferredQuery).sort({ floor: 1, roomNumber: 1 });
+        }
+        if (!room) {
+          room = await Room.findOne({ hostelId: hostel._id, availableBeds: { $gt: 0 }, ...genderFilter }).sort({
             floor: 1,
             roomNumber: 1,
           });
         }
 
         if (room) {
+          if (!room.occupancyGender) {
+            await Room.updateOne({ _id: room._id, occupancyGender: null }, { $set: { occupancyGender: appDoc.gender } });
+          }
+
           const bed = await Bed.findOne({ roomId: room._id, isOccupied: false }).sort({
             bedNumber: 1,
           });
@@ -286,44 +306,109 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
             appDoc.assignedBedNumber = bed.bedNumber;
             appDoc.allocatedAt = new Date();
 
-            // Gather live seat occupancy & existing roommates in this room for the LPU approval email
-            const roomBeds = await Bed.find({ roomId: room._id }).sort({ bedNumber: 1 }).lean();
-            const occupiedBeds = roomBeds.filter((b) => b.isOccupied);
-            const totalBeds = room.totalBeds || roomBeds.length || 2;
-            const vacantSeats = Math.max(0, totalBeds - occupiedBeds.length);
-            const existingRoommates = occupiedBeds
-              .filter((b) => b.occupiedBy?.rollNumber && b.occupiedBy.rollNumber !== appDoc.studentRollNumber)
-              .map((b) => ({
-                name: b.occupiedBy.name || "LPU Resident",
-                rollNumber: b.occupiedBy.rollNumber,
-                department: b.occupiedBy.department || "",
-                bedNumber: b.bedNumber,
-              }));
+            // Allocate and/or notify all friends linked in a Group Booking
+            if (appDoc.bookingMode === "group" && Array.isArray(appDoc.friendRollNumbers) && appDoc.friendRollNumbers.length > 0) {
+              for (const friendRoll of appDoc.friendRollNumbers) {
+                const friendApp = await Application.findOne({
+                  studentRollNumber: friendRoll,
+                  status: { $in: ["SUBMITTED", "UNDER_REVIEW"] },
+                });
+                const friendStudent = await Student.findOne({ rollNumber: friendRoll }).lean();
+                let friendRoom = room;
+                let friendBed = await Bed.findOne({ roomId: friendRoom._id, isOccupied: false }).sort({ bedNumber: 1 });
+                if (!friendBed && friendApp) {
+                  friendRoom = await Room.findOne({
+                    hostelId: hostel._id,
+                    availableBeds: { $gt: 0 },
+                    ...genderFilter,
+                  }).sort({ floor: 1, roomNumber: 1 });
+                  if (friendRoom) {
+                    friendBed = await Bed.findOne({ roomId: friendRoom._id, isOccupied: false }).sort({ bedNumber: 1 });
+                  }
+                }
 
-            let recipientEmail = appDoc.studentEmail;
-            if (!recipientEmail) {
-              const studentDoc = await Student.findOne({ rollNumber: appDoc.studentRollNumber }).lean();
-              recipientEmail = studentDoc?.email || `${appDoc.studentRollNumber}@student.lpu.co.in`;
+                if (friendApp && friendRoom && friendBed) {
+                  friendBed.isOccupied = true;
+                  friendBed.occupiedBy = {
+                    rollNumber: friendApp.studentRollNumber,
+                    name: friendApp.studentName,
+                    department: friendApp.department || "LPU Student",
+                    gender: friendApp.gender || appDoc.gender,
+                  };
+                  await friendBed.save();
+                  await Room.findByIdAndUpdate(friendRoom._id, { $inc: { availableBeds: -1 } });
+                  await Hostel.findByIdAndUpdate(hostel._id, { $inc: { availableCapacity: -1 } });
+
+                  const friendMail = await dispatchRoomAllotmentEmail({
+                    studentName: friendApp.studentName,
+                    studentRollNumber: friendApp.studentRollNumber,
+                    studentEmail: friendApp.studentEmail || friendStudent?.email,
+                    applicationId: friendApp.applicationId,
+                    hostel,
+                    room: friendRoom,
+                    bedNumber: friendBed.bedNumber,
+                    pref,
+                    type: "GROUP_BOOKING_APPROVAL",
+                    bookingLabel: "Group Booking",
+                  });
+                  friendApp.status = "ALLOCATED";
+                  friendApp.assignedHostelId = hostel._id;
+                  friendApp.assignedHostelName = hostel.name;
+                  friendApp.assignedRoomId = friendRoom._id;
+                  friendApp.assignedRoomNumber = friendRoom.roomNumber;
+                  friendApp.assignedBedNumber = friendBed.bedNumber;
+                  friendApp.allocatedAt = new Date();
+                  friendApp.approvalEmail = {
+                    sent: Boolean(friendMail?.sent),
+                    mode: friendMail?.mode || "",
+                    to: friendMail?.to || "",
+                    subject: friendMail?.subject || "",
+                    previewUrl: friendMail?.previewUrl || "",
+                    sentAt: friendMail?.sentAt || new Date(),
+                  };
+                  await friendApp.save();
+                  if (friendMail) groupEmailNotifications.push(friendMail);
+                } else if (friendStudent?.email) {
+                  const friendMail = await dispatchRoomAllotmentEmail({
+                    studentName: friendStudent.name,
+                    studentRollNumber: friendStudent.rollNumber,
+                    studentEmail: friendStudent.email,
+                    applicationId: `${appDoc.applicationId}-GRP`,
+                    hostel,
+                    room,
+                    bedNumber: friendBed?.bedNumber || "Group Linked",
+                    pref,
+                    type: "GROUP_BOOKING_APPROVAL",
+                    bookingLabel: "Group Booking",
+                  });
+                  if (friendMail) groupEmailNotifications.push(friendMail);
+                }
+              }
             }
 
-            emailNotification = await sendApprovalEmail({
+            emailNotification = await dispatchRoomAllotmentEmail({
               studentName: appDoc.studentName,
               studentRollNumber: appDoc.studentRollNumber,
-              studentEmail: recipientEmail,
+              studentEmail: appDoc.studentEmail,
               applicationId: appDoc.applicationId,
-              hostelCode: hostel.code,
-              hostelName: hostel.name,
-              roomNumber: room.roomNumber,
-              floor: room.floor ?? 1,
-              roomType: room.roomType || pref.roomType || "Double",
-              acType: room.acType || pref.acPreference || "AC",
+              hostel,
+              room,
               bedNumber: bed.bedNumber,
-              totalBeds,
-              occupiedSeats: occupiedBeds.length,
-              vacantSeats,
-              rentPerSemester: room.rentPerSemester,
-              existingRoommates,
+              pref,
+              type: appDoc.bookingMode === "group" ? "GROUP_BOOKING_APPROVAL" : "BOOKING_APPROVAL",
+              bookingLabel: appDoc.bookingMode === "group" ? "Group Booking" : "Booking",
             });
+
+            if (emailNotification) {
+              appDoc.approvalEmail = {
+                sent: Boolean(emailNotification.sent),
+                mode: emailNotification.mode || "",
+                to: emailNotification.to || "",
+                subject: emailNotification.subject || "",
+                previewUrl: emailNotification.previewUrl || "",
+                sentAt: emailNotification.sentAt || new Date(),
+              };
+            }
           }
         }
       }
@@ -337,6 +422,7 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
       message: `Status updated to ${status}`,
       data: appDoc,
       emailNotification,
+      groupEmailNotifications,
     });
   } catch (err) {
     console.error("[API:Applications] Status update error:", err);

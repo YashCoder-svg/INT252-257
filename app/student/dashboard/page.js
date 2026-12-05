@@ -82,6 +82,8 @@ export default function StudentDashboard() {
   const [genderFilter, setGenderFilter] = useState("Male");
   const [search, setSearch] = useState("");
   const [myApplications, setMyApplications] = useState([]);
+  const [myEmails, setMyEmails] = useState([]);
+  const [selectedEmailModal, setSelectedEmailModal] = useState(null);
 
   // Auth guard — redirect to login if not authenticated or missing JWT
   useEffect(() => {
@@ -244,27 +246,42 @@ export default function StudentDashboard() {
       new URLSearchParams(window.location.search).get("roll") ||
       localStorage.getItem("lpu_student_roll") ||
       "12304567";
-    fetch(`${STUDENT_API}/applications?roll=${currentRoll}`, { headers: getStudentHeaders() })
-      .then((r) => {
-        if (r.status === 401) {
-          localStorage.removeItem("lpu_student_authenticated");
-          localStorage.removeItem("lpu_student_token");
-          window.location.href = "/student/login";
-        }
-        return r.json();
-      })
-      .then((d) => {
-        if (!c && d.success) {
-          // Only show THIS student's applications
-          const mine = (d.data || []).filter(
-            (a) => String(a.studentRollNumber) === String(currentRoll)
-          );
-          setMyApplications(mine);
-        }
-      })
-      .catch(() => {});
+    const loadStudentPortalData = () => {
+      fetch(`${STUDENT_API}/applications?roll=${currentRoll}`, { headers: getStudentHeaders() })
+        .then((r) => {
+          if (r.status === 401) {
+            localStorage.removeItem("lpu_student_authenticated");
+            localStorage.removeItem("lpu_student_token");
+            window.location.href = "/student/login";
+          }
+          return r.json();
+        })
+        .then((d) => {
+          if (!c && d.success) {
+            // Only show THIS student's applications
+            const mine = (d.data || []).filter(
+              (a) => String(a.studentRollNumber) === String(currentRoll)
+            );
+            setMyApplications(mine);
+          }
+        })
+        .catch(() => {});
+
+      fetch(`${STUDENT_API}/emails/my`, { headers: getStudentHeaders() })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!c && d?.success && Array.isArray(d.data)) {
+            setMyEmails(d.data);
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadStudentPortalData();
+    const poll = setInterval(loadStudentPortalData, 10000);
     return () => {
       c = true;
+      clearInterval(poll);
     };
   }, []);
 
@@ -359,6 +376,11 @@ export default function StudentDashboard() {
     }
 
     setSubmitting(true);
+    try {
+      if (bookingForm.studentEmail?.trim()) {
+        localStorage.setItem("lpu_student_email", bookingForm.studentEmail.trim());
+      }
+    } catch (_) {}
     const payload = {
       studentName: bookingForm.studentName,
       studentRollNumber: cleanRoll,
@@ -1674,6 +1696,105 @@ export default function StudentDashboard() {
                 ))}
               </div>
             )}
+            {myEmails.length > 0 && (
+              <div className="mt-8 bg-white border border-orange-200/80 rounded-2xl p-6 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 className="text-base font-black text-stone-900">
+                      Official LPU Approval Email Inbox ({myEmails.length})
+                    </h3>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Automated room allotment notifications dispatched by LPU Hostel Administration to your registered email.
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-orange-50 text-orange-800 border border-orange-200">
+                    Sent to: {myEmails[0]?.recipientEmail}
+                  </span>
+                </div>
+                <div className="space-y-3">
+                  {myEmails.map((em) => (
+                    <div
+                      key={em._id}
+                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            {em.mode === "smtp" ? "Sent via Gmail SMTP" : em.mode === "ethereal" ? "Dispatched (Webmail)" : "Dispatched"}
+                          </span>
+                          <span className="text-xs font-black text-stone-900 truncate">{em.subject}</span>
+                        </div>
+                        <p className="text-xs text-stone-600">
+                          To: <strong>{em.recipientEmail}</strong> · <strong>{em.hostelCode}</strong> Room{" "}
+                          <strong>{em.roomNumber}</strong> ({em.acType} {em.roomType}) ·{" "}
+                          <strong>{em.vacantSeats}</strong> vacant seat(s) ·{" "}
+                          {(em.existingRoommates || []).length} existing roommate(s)
+                        </p>
+                        <p className="text-[11px] text-stone-400 mt-1">
+                          Sent: {new Date(em.sentAt || em.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedEmailModal(em)}
+                          className="text-xs font-bold px-3.5 py-2 rounded-xl bg-white border border-orange-200 text-orange-800 hover:bg-orange-50 transition-colors"
+                        >
+                          View Full Email
+                        </button>
+                        {em.previewUrl && (
+                          <a
+                            href={em.previewUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-bold px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white hover:opacity-90 transition-opacity"
+                          >
+                            Open Webmail ↗
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {selectedEmailModal && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                onClick={() => setSelectedEmailModal(null)}
+              >
+                <div
+                  className="bg-white rounded-2xl border border-orange-200 max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between bg-orange-50/70">
+                    <div className="min-w-0 pr-4">
+                      <div className="text-xs font-black text-stone-900 truncate">{selectedEmailModal.subject}</div>
+                      <div className="text-[11px] text-stone-500 truncate">
+                        From: {selectedEmailModal.from} → To: {selectedEmailModal.recipientEmail}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEmailModal(null)}
+                      className="text-xs font-bold px-3 py-1.5 rounded-lg bg-white border border-stone-200 text-stone-700 hover:bg-stone-100"
+                    >
+                      Close ✕
+                    </button>
+                  </div>
+                  <div className="p-4 overflow-y-auto bg-stone-50 flex-1">
+                    {selectedEmailModal.html ? (
+                      <div dangerouslySetInnerHTML={{ __html: selectedEmailModal.html }} />
+                    ) : (
+                      <pre className="text-xs whitespace-pre-wrap text-stone-800 font-sans">
+                        {selectedEmailModal.text}
+                      </pre>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
           </div>
@@ -2292,6 +2413,11 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
     }
 
     setSubmitting(true);
+    try {
+      if (bookingForm.studentEmail?.trim()) {
+        localStorage.setItem("lpu_student_email", bookingForm.studentEmail.trim());
+      }
+    } catch (_) {}
     const payload = {
       requestedByName: studentName,
       requestedByRoll: studentRoll,
