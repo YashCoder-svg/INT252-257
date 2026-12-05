@@ -1,14 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const RoomSwap = require("../models/RoomSwap");
-const Student = require("../models/Student");
-const Hostel = require("../models/Hostel");
-const Room = require("../models/Room");
-const Bed = require("../models/Bed");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
-const { dispatchRoomAllotmentEmail } = require("../services/mailer");
 
 // @route   GET /api/room-swaps
 // @desc    Get room swap requests (Admin sees all; Student sees only own)
@@ -228,59 +223,10 @@ router.put("/:id/status", adminMiddleware, async (req, res) => {
     
     const updatedSwap = await swap.save();
 
-    let emailNotification = null;
-    let targetEmailNotification = null;
-    if (status === "APPROVED" || status === "COMPLETED") {
-      try {
-        const hostelDoc = await Hostel.findOne({
-          $or: [{ code: swap.targetHostel }, { code: swap.currentHostel }],
-        }).lean();
-        const roomDoc = hostelDoc
-          ? await Room.findOne({ hostelId: hostelDoc._id, roomNumber: swap.currentRoom || "101" }).lean()
-          : null;
-
-        emailNotification = await dispatchRoomAllotmentEmail({
-          studentName: swap.requestedByName,
-          studentRollNumber: swap.requestedByRoll,
-          applicationId: `SWAP-${String(swap._id).slice(-6).toUpperCase()}`,
-          hostel: hostelDoc || { code: swap.targetHostel || swap.currentHostel, name: swap.targetHostel || swap.currentHostel },
-          room: roomDoc || { roomNumber: swap.currentRoom || "TBD", floor: 1, roomType: swap.targetRoomType || "Double", acType: "AC", totalBeds: 2 },
-          bedNumber: swap.currentBedNumber || "B1",
-          pref: { roomType: swap.targetRoomType || "Double", acPreference: "AC" },
-          type: "ROOM_SWAP_APPROVAL",
-          bookingLabel: "Room Swap",
-        });
-
-        // Also notify the target student if specified on the room swap request
-        const peerRoll = (swap.matchedWithRoll || swap.targetStudentRoll || "").trim().toUpperCase();
-        if (peerRoll) {
-          const peerStudent = await Student.findOne({ rollNumber: peerRoll }).lean();
-          if (peerStudent?.email) {
-            targetEmailNotification = await dispatchRoomAllotmentEmail({
-              studentName: swap.matchedWithName || swap.targetStudentName || peerStudent.name,
-              studentRollNumber: peerRoll,
-              studentEmail: peerStudent.email,
-              applicationId: `SWAP-${String(swap._id).slice(-6).toUpperCase()}`,
-              hostel: hostelDoc || { code: swap.currentHostel, name: swap.currentHostel },
-              room: roomDoc || { roomNumber: swap.currentRoom || "TBD", floor: 1, roomType: swap.targetRoomType || "Double", acType: "AC", totalBeds: 2 },
-              bedNumber: swap.currentBedNumber || "Assigned",
-              pref: { roomType: swap.targetRoomType || "Double", acPreference: "AC" },
-              type: "ROOM_SWAP_APPROVAL",
-              bookingLabel: "Mutual Room Swap",
-            });
-          }
-        }
-      } catch (mailErr) {
-        console.error("[RoomSwaps] Approval email error:", mailErr.message);
-      }
-    }
-
     res.json({
       success: true,
       message: `Room swap request ${status.toLowerCase()}`,
       data: updatedSwap,
-      emailNotification,
-      targetEmailNotification,
     });
   } catch (error) {
     console.error("Error updating room swap status:", error);

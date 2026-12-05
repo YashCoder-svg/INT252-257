@@ -123,14 +123,6 @@ export default function AdminDashboard() {
   const [healthMetrics, setHealthMetrics] = useState(null);
   const [registeredStudents, setRegisteredStudents] = useState([]);
   const [selectedNotification, setSelectedNotification] = useState(null);
-  const [showEmailModal, setShowEmailModal] = useState(false);
-  const [emailModalTab, setEmailModalTab] = useState("logs"); // "logs" | "smtp"
-  const [emailSettings, setEmailSettings] = useState({ configured: false, host: "smtp.gmail.com", port: 465, user: "", mode: "ethereal-fallback" });
-  const [smtpForm, setSmtpForm] = useState({ user: "", pass: "", host: "smtp.gmail.com", port: "465", testRecipient: "" });
-  const [smtpSaving, setSmtpSaving] = useState(false);
-  const [bulkSending, setBulkSending] = useState(false);
-  const [emailLogs, setEmailLogs] = useState([]);
-  const [previewEmailLog, setPreviewEmailLog] = useState(null);
 
   const formatTimeAgo = (iso) => {
     if (!iso) return "Recently";
@@ -242,9 +234,7 @@ export default function AdminDashboard() {
         fetch(`${API}/room-swaps`, { headers }).then((r) => r.json()).catch(() => null),
         fetch(`${API}/health/metrics`).then((r) => r.json()).catch(() => null),
         fetch(`${API}/students`, { headers }).then((r) => r.json()).catch(() => null),
-        fetch(`${API}/emails/settings`, { headers }).then((r) => r.json()).catch(() => null),
-        fetch(`${API}/emails/logs`, { headers }).then((r) => r.json()).catch(() => null),
-      ]).then(([hRes, aRes, hmRes, swRes, mRes, stRes, esRes, elRes]) => {
+      ]).then(([hRes, aRes, hmRes, swRes, mRes, stRes]) => {
         if (cancelled) return;
         if (hRes?.success && hRes.data?.length > 0) setHostels(hRes.data);
         if (aRes?.success) {
@@ -267,16 +257,6 @@ export default function AdminDashboard() {
         }
         if (mRes?.success) setHealthMetrics(mRes.data);
         if (stRes?.success && Array.isArray(stRes.data)) setRegisteredStudents(stRes.data);
-        if (esRes?.success && esRes.data) {
-          setEmailSettings(esRes.data);
-          setSmtpForm((prev) => ({
-            ...prev,
-            user: prev.user || esRes.data.user || "",
-            host: esRes.data.host || "smtp.gmail.com",
-            port: String(esRes.data.port || 465),
-          }));
-        }
-        if (elRes?.success && Array.isArray(elRes.data)) setEmailLogs(elRes.data);
       });
     };
 
@@ -436,76 +416,6 @@ export default function AdminDashboard() {
     setDeleteConfirmation(null);
   };
 
-  // ── Refresh email logs helper ──
-  const refreshEmailState = async () => {
-    try {
-      const headers = getAdminHeaders();
-      const [esRes, elRes] = await Promise.all([
-        fetch(`${API}/emails/settings`, { headers }).then((r) => r.json()).catch(() => null),
-        fetch(`${API}/emails/logs`, { headers }).then((r) => r.json()).catch(() => null),
-      ]);
-      if (esRes?.success && esRes.data) setEmailSettings(esRes.data);
-      if (elRes?.success && Array.isArray(elRes.data)) setEmailLogs(elRes.data);
-    } catch (_) {}
-  };
-
-  // ── Bulk email all registered/allocated students ──
-  const handleSendBulkEmails = async (scope = "all") => {
-    setBulkSending(true);
-    try {
-      const res = await fetch(`${API}/emails/send-bulk`, {
-        method: "POST",
-        headers: getAdminHeaders(true),
-        body: JSON.stringify({ scope }),
-      });
-      const json = await res.json();
-      if (json.success) {
-        showToast(json.message || `Sent emails to ${json.count} student(s)!`);
-        await refreshEmailState();
-      } else {
-        showToast(json.message || "Failed to send bulk emails.", "error");
-      }
-    } catch (_) {
-      showToast("Could not connect to bulk email endpoint.", "error");
-    }
-    setBulkSending(false);
-  };
-
-  // ── Save & Verify Gmail / SMTP settings ──
-  const handleSaveSmtp = async (e) => {
-    e.preventDefault();
-    setSmtpSaving(true);
-    try {
-      const res = await fetch(`${API}/emails/settings`, {
-        method: "POST",
-        headers: getAdminHeaders(true),
-        body: JSON.stringify({
-          host: smtpForm.host,
-          port: Number(smtpForm.port) || 465,
-          secure: Number(smtpForm.port) === 465,
-          user: smtpForm.user,
-          pass: smtpForm.pass,
-          testRecipient: smtpForm.testRecipient,
-        }),
-      });
-      const json = await res.json();
-      if (!json.success) {
-        showToast(json.message || "SMTP verification failed.", "error");
-      } else {
-        showToast(
-          json.testResult?.sent
-            ? `Gmail SMTP verified & test email sent to ${json.testResult.to}!`
-            : `Gmail SMTP verified and active for all student approvals!`
-        );
-        setSmtpForm((prev) => ({ ...prev, pass: "" }));
-        await refreshEmailState();
-      }
-    } catch (_) {
-      showToast("Could not connect to email configuration endpoint.", "error");
-    }
-    setSmtpSaving(false);
-  };
-
   // ── Application actions ──
   const updateAppStatus = async (app, status) => {
     try {
@@ -517,15 +427,10 @@ export default function AdminDashboard() {
       const json = await res.json();
       if (json.success && json.data) {
         setApplications((prev) => prev.map((a) => (a._id === app._id ? { ...a, ...json.data } : a)));
-        if (status === "ALLOCATED" && json.emailNotification?.sent) {
-          const totalSent = 1 + (json.groupEmailNotifications?.filter((g) => g?.sent)?.length || 0);
-          const modeLabel = json.emailNotification.mode === "smtp" ? "via Gmail SMTP" : json.emailNotification.mode === "ethereal" ? "via Webmail" : "";
+        if (status === "ALLOCATED") {
           showToast(
-            totalSent > 1
-              ? `Approved! LPU emails sent ${modeLabel} to ${totalSent} group students (${json.emailNotification.to} + friends).`
-              : `Approved! LPU email sent ${modeLabel} to ${json.emailNotification.to} (${json.emailNotification.summary || `Room ${json.data.assignedRoomNumber || ""}`})`
+            `Approved! ${app.studentName} allotted ${json.data.assignedHostelName || "Hostel"}${json.data.assignedRoomNumber ? ` · Room ${json.data.assignedRoomNumber}` : ""}.`
           );
-          refreshEmailState();
           return;
         }
       } else {
@@ -562,12 +467,10 @@ export default function AdminDashboard() {
       const data = await res.json();
       
       if (data.success) {
-        const emailedCount = (data.data?.allocated || []).filter((x) => x.emailNotification?.sent).length;
         showToast(
-          `Allocation complete! ${data.data.allocated.length} allocated (${emailedCount} approval email(s) sent), ${data.data.notAllocated.length} pending`,
+          `Allocation complete! ${data.data.allocated.length} student(s) allocated, ${data.data.notAllocated.length} pending`,
           "success"
         );
-        refreshEmailState();
         
         // Reload applications to see updated statuses
         try {
@@ -633,22 +536,6 @@ export default function AdminDashboard() {
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse inline-block" />
             Hostel Administrator
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setEmailModalTab(emailSettings.configured ? "logs" : "smtp");
-              setShowEmailModal(true);
-              refreshEmailState();
-            }}
-            className={`text-xs font-bold px-3 py-2 rounded-lg border flex items-center gap-1.5 transition-colors ${
-              emailSettings.configured
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-            }`}
-          >
-            <span className={`w-2 h-2 rounded-full ${emailSettings.configured ? "bg-emerald-500" : "bg-amber-500"}`} />
-            <span>{emailSettings.configured ? `Gmail Active (${emailLogs.length})` : `Email Setup & Logs (${emailLogs.length})`}</span>
-          </button>
           <Link href="/" className="btn-ghost text-xs px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50">← Home</Link>
           <button
             type="button"
@@ -1106,14 +993,6 @@ export default function AdminDashboard() {
               <div className="flex items-center gap-3 flex-wrap">
                 <button
                   type="button"
-                  onClick={() => handleSendBulkEmails("all")}
-                  disabled={bulkSending}
-                  className="btn-primary text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 disabled:opacity-60"
-                >
-                  {bulkSending ? "Sending…" : "Email All Registered Students"}
-                </button>
-                <button
-                  type="button"
                   onClick={handleExportCsv}
                   className="btn-secondary text-xs font-bold px-3.5 py-2 rounded-xl border border-stone-300 flex items-center gap-1.5"
                 >
@@ -1157,19 +1036,11 @@ export default function AdminDashboard() {
                             Group Booking{app.friendRollNumbers?.length ? ` · Friends: ${app.friendRollNumbers.join(", ")}` : ""}
                           </span>
                         )}
-                        {app.approvalEmail?.sent && (
-                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Email Sent → {app.approvalEmail.to}
-                          </span>
-                        )}
                       </div>
                       <p className="text-sm text-stone-600">
                         Applicant: <strong className="text-stone-900">{app.studentName}</strong>{" "}
                         (Roll: {app.studentRollNumber}) · {app.department} · Year {app.year} · CGPA:{" "}
                         <strong className="text-[var(--success)]">{app.cgpa}</strong>
-                        {app.studentEmail ? (
-                          <span className="text-xs text-stone-500"> · Mail: <strong>{app.studentEmail}</strong></span>
-                        ) : null}
                       </p>
                       {app.preferences && app.preferences.length > 0 && (
                         <div className="flex flex-wrap gap-2 mt-3">
@@ -1392,21 +1263,11 @@ export default function AdminDashboard() {
                           <button
                             onClick={async () => {
                               try {
-                                const res = await fetch(`${API}/room-swaps/${sw._id}/status`, {
+                                await fetch(`${API}/room-swaps/${sw._id}/status`, {
                                   method: "PUT",
                                   headers: getAdminHeaders(true),
                                   body: JSON.stringify({ status: "APPROVED", adminNotes: "Approved by Chief Warden" }),
                                 });
-                                const json = await res.json();
-                                setRoomSwaps((prev) => prev.map((x) => (x._id === sw._id ? { ...x, status: "APPROVED" } : x)));
-                                refreshEmailState();
-                                const emails = [json?.emailNotification?.to, json?.targetEmailNotification?.to].filter(Boolean);
-                                showToast(
-                                  emails.length > 0
-                                    ? `Swap APPROVED! Email sent to ${emails.join(" & ")}`
-                                    : `Swap request for ${sw.requestedByRoll} APPROVED`
-                                );
-                                return;
                               } catch (_) {}
                               setRoomSwaps((prev) => prev.map((x) => (x._id === sw._id ? { ...x, status: "APPROVED" } : x)));
                               showToast(`Swap request for ${sw.requestedByRoll} APPROVED`);
@@ -1565,196 +1426,6 @@ export default function AdminDashboard() {
                 {submitting ? "Adding Room…" : "Add Room to Inventory"}
               </button>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* ══ MODAL: LPU GMAIL SMTP SETUP & SENT EMAIL LOGS ══ */}
-      {showEmailModal && (
-        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowEmailModal(false)}>
-          <div className="modal-card w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-orange-50/70">
-              <div>
-                <h3 className="text-base font-black text-stone-900">LPU Hostel Approval Mailer &amp; Gmail SMTP</h3>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  {emailSettings.configured
-                    ? `Active Gmail/SMTP Sender: ${emailSettings.user} (${emailSettings.host}) — delivers directly to every approved student's inbox.`
-                    : "Currently in Ethereal Webmail Preview Mode. Add your Gmail + 16-char Google App Password below to deliver to real student Gmail inboxes."}
-                </p>
-              </div>
-              <button onClick={() => setShowEmailModal(false)} className="text-stone-400 hover:text-stone-700 text-xl leading-none">✕</button>
-            </div>
-
-            <div className="flex gap-2 px-6 pt-3 border-b border-stone-200 bg-white">
-              <button
-                type="button"
-                onClick={() => setEmailModalTab("smtp")}
-                className={`px-4 py-2 text-xs font-bold border-b-2 transition-colors ${
-                  emailModalTab === "smtp" ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-stone-500 hover:text-stone-800"
-                }`}
-              >
-                Gmail / SMTP Configuration {emailSettings.configured ? "✓" : "!"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmailModalTab("logs");
-                  refreshEmailState();
-                }}
-                className={`px-4 py-2 text-xs font-bold border-b-2 transition-colors ${
-                  emailModalTab === "logs" ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-stone-500 hover:text-stone-800"
-                }`}
-              >
-                Sent Approval Emails ({emailLogs.length})
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto flex-1">
-              {emailModalTab === "smtp" ? (
-                <form onSubmit={handleSaveSmtp} className="space-y-4">
-                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 leading-relaxed">
-                    <strong>How Gmail Delivery Works for All Students:</strong> Enter <strong>one sender Gmail</strong> (acting as LPU Hostel Office) + its 16-character{" "}
-                    <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="underline font-bold text-orange-700">
-                      Google App Password
-                    </a>
-                    . Every approved student (Individual Booking, Group Booking + Friends, Smart Allocation, Room Swap) will then automatically receive the allotment email in <strong>their own registered Gmail/email inbox</strong>.
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-stone-700 mb-1">Sender Gmail / SMTP Email *</label>
-                      <input
-                        type="email"
-                        required
-                        placeholder="e.g. yourgmail@gmail.com"
-                        value={smtpForm.user}
-                        onChange={(e) => setSmtpForm({ ...smtpForm, user: e.target.value })}
-                        className="input-light"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-stone-700 mb-1">Google App Password (16 chars) *</label>
-                      <input
-                        type="password"
-                        placeholder={emailSettings.hasPassword ? "•••• •••• •••• •••• (leave blank to keep)" : "abcd efgh ijkl mnop"}
-                        value={smtpForm.pass}
-                        onChange={(e) => setSmtpForm({ ...smtpForm, pass: e.target.value })}
-                        className="input-light"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-stone-700 mb-1">SMTP Host</label>
-                      <input
-                        type="text"
-                        value={smtpForm.host}
-                        onChange={(e) => setSmtpForm({ ...smtpForm, host: e.target.value })}
-                        className="input-light"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-stone-700 mb-1">Send Test Mail To (Optional)</label>
-                      <input
-                        type="email"
-                        placeholder="student@gmail.com"
-                        value={smtpForm.testRecipient}
-                        onChange={(e) => setSmtpForm({ ...smtpForm, testRecipient: e.target.value })}
-                        className="input-light"
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={smtpSaving}
-                    className="btn-primary w-full py-3 rounded-xl text-sm font-bold disabled:opacity-60"
-                  >
-                    {smtpSaving ? "Verifying SMTP Credentials…" : "Save & Verify Gmail SMTP"}
-                  </button>
-                </form>
-              ) : emailLogs.length === 0 ? (
-                <div className="text-center py-12 text-stone-500 text-sm">
-                  No approval emails have been dispatched yet. Approve a student booking or run Smart Allocation to dispatch emails.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-200">
-                    <span className="text-xs text-stone-600">
-                      Emails send automatically to every student&apos;s own registered email upon approval, or click to notify everyone now:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleSendBulkEmails("all")}
-                      disabled={bulkSending}
-                      className="btn-primary text-xs px-3 py-1.5 rounded-lg disabled:opacity-60"
-                    >
-                      {bulkSending ? "Sending to All…" : "Send to All Registered Students"}
-                    </button>
-                  </div>
-                  {emailLogs.map((log) => (
-                    <div key={log._id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${
-                            log.mode === "smtp"
-                              ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                              : "bg-blue-100 text-blue-800 border-blue-200"
-                          }`}>
-                            {log.mode === "smtp" ? "Gmail SMTP" : log.mode === "ethereal" ? "Ethereal Webmail" : "In-App"}
-                          </span>
-                          <span className="text-xs font-black text-stone-900 truncate">{log.recipientName} ({log.recipientRoll})</span>
-                          <span className="text-xs font-semibold text-orange-700 truncate">→ {log.recipientEmail}</span>
-                        </div>
-                        <p className="text-xs text-stone-600 truncate">
-                          {log.hostelCode} Room {log.roomNumber} ({log.acType} {log.roomType}) · {log.vacantSeats} vacant seat(s) · {(log.existingRoommates || []).length} roommate(s)
-                        </p>
-                        <p className="text-[11px] text-stone-400 mt-0.5">
-                          {new Date(log.sentAt || log.createdAt).toLocaleString()}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewEmailLog(log)}
-                          className="text-xs font-bold px-3 py-1.5 rounded-lg bg-white border border-stone-200 text-stone-700 hover:bg-stone-100"
-                        >
-                          Preview
-                        </button>
-                        {log.previewUrl && (
-                          <a
-                            href={log.previewUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-xs font-bold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white hover:opacity-90"
-                          >
-                            Open Webmail ↗
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ══ MODAL: PREVIEW DISPATCHED EMAIL HTML ══ */}
-      {previewEmailLog && (
-        <div className="modal-overlay" onClick={() => setPreviewEmailLog(null)}>
-          <div className="modal-card w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between bg-orange-50/70">
-              <div className="min-w-0 pr-4">
-                <div className="text-xs font-black text-stone-900 truncate">{previewEmailLog.subject}</div>
-                <div className="text-[11px] text-stone-500 truncate">To: {previewEmailLog.recipientEmail}</div>
-              </div>
-              <button onClick={() => setPreviewEmailLog(null)} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-white border border-stone-200 text-stone-700">Close ✕</button>
-            </div>
-            <div className="p-4 overflow-y-auto bg-stone-50 flex-1">
-              {previewEmailLog.html ? (
-                <div dangerouslySetInnerHTML={{ __html: previewEmailLog.html }} />
-              ) : (
-                <pre className="text-xs whitespace-pre-wrap">{previewEmailLog.text}</pre>
-              )}
-            </div>
           </div>
         </div>
       )}

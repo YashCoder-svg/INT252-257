@@ -10,7 +10,6 @@ const Bed = require("../models/Bed");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
-const { dispatchRoomAllotmentEmail } = require("../services/mailer");
 
 // GET /api/applications
 // Admin sees all applications; Student sees only their own (or 403 if ?roll= differs)
@@ -247,9 +246,6 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
       return res.status(404).json({ success: false, message: "Application not found." });
     }
 
-    let emailNotification = null;
-    const groupEmailNotifications = [];
-
     if (status === "ALLOCATED" && appDoc.status !== "ALLOCATED") {
       const pref = (appDoc.preferences && appDoc.preferences[0]) || {};
       let hostel = null;
@@ -306,14 +302,13 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
             appDoc.assignedBedNumber = bed.bedNumber;
             appDoc.allocatedAt = new Date();
 
-            // Allocate and/or notify all friends linked in a Group Booking
+            // Allocate any pending friends linked in a Group Booking
             if (appDoc.bookingMode === "group" && Array.isArray(appDoc.friendRollNumbers) && appDoc.friendRollNumbers.length > 0) {
               for (const friendRoll of appDoc.friendRollNumbers) {
                 const friendApp = await Application.findOne({
                   studentRollNumber: friendRoll,
                   status: { $in: ["SUBMITTED", "UNDER_REVIEW"] },
                 });
-                const friendStudent = await Student.findOne({ rollNumber: friendRoll }).lean();
                 let friendRoom = room;
                 let friendBed = await Bed.findOne({ roomId: friendRoom._id, isOccupied: false }).sort({ bedNumber: 1 });
                 if (!friendBed && friendApp) {
@@ -339,18 +334,6 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
                   await Room.findByIdAndUpdate(friendRoom._id, { $inc: { availableBeds: -1 } });
                   await Hostel.findByIdAndUpdate(hostel._id, { $inc: { availableCapacity: -1 } });
 
-                  const friendMail = await dispatchRoomAllotmentEmail({
-                    studentName: friendApp.studentName,
-                    studentRollNumber: friendApp.studentRollNumber,
-                    studentEmail: friendApp.studentEmail || friendStudent?.email,
-                    applicationId: friendApp.applicationId,
-                    hostel,
-                    room: friendRoom,
-                    bedNumber: friendBed.bedNumber,
-                    pref,
-                    type: "GROUP_BOOKING_APPROVAL",
-                    bookingLabel: "Group Booking",
-                  });
                   friendApp.status = "ALLOCATED";
                   friendApp.assignedHostelId = hostel._id;
                   friendApp.assignedHostelName = hostel.name;
@@ -358,56 +341,9 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
                   friendApp.assignedRoomNumber = friendRoom.roomNumber;
                   friendApp.assignedBedNumber = friendBed.bedNumber;
                   friendApp.allocatedAt = new Date();
-                  friendApp.approvalEmail = {
-                    sent: Boolean(friendMail?.sent),
-                    mode: friendMail?.mode || "",
-                    to: friendMail?.to || "",
-                    subject: friendMail?.subject || "",
-                    previewUrl: friendMail?.previewUrl || "",
-                    sentAt: friendMail?.sentAt || new Date(),
-                  };
                   await friendApp.save();
-                  if (friendMail) groupEmailNotifications.push(friendMail);
-                } else if (friendStudent?.email) {
-                  const friendMail = await dispatchRoomAllotmentEmail({
-                    studentName: friendStudent.name,
-                    studentRollNumber: friendStudent.rollNumber,
-                    studentEmail: friendStudent.email,
-                    applicationId: `${appDoc.applicationId}-GRP`,
-                    hostel,
-                    room,
-                    bedNumber: friendBed?.bedNumber || "Group Linked",
-                    pref,
-                    type: "GROUP_BOOKING_APPROVAL",
-                    bookingLabel: "Group Booking",
-                  });
-                  if (friendMail) groupEmailNotifications.push(friendMail);
                 }
               }
-            }
-
-            emailNotification = await dispatchRoomAllotmentEmail({
-              studentName: appDoc.studentName,
-              studentRollNumber: appDoc.studentRollNumber,
-              studentEmail: appDoc.studentEmail,
-              applicationId: appDoc.applicationId,
-              hostel,
-              room,
-              bedNumber: bed.bedNumber,
-              pref,
-              type: appDoc.bookingMode === "group" ? "GROUP_BOOKING_APPROVAL" : "BOOKING_APPROVAL",
-              bookingLabel: appDoc.bookingMode === "group" ? "Group Booking" : "Booking",
-            });
-
-            if (emailNotification) {
-              appDoc.approvalEmail = {
-                sent: Boolean(emailNotification.sent),
-                mode: emailNotification.mode || "",
-                to: emailNotification.to || "",
-                subject: emailNotification.subject || "",
-                previewUrl: emailNotification.previewUrl || "",
-                sentAt: emailNotification.sentAt || new Date(),
-              };
             }
           }
         }
@@ -421,8 +357,6 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
       success: true,
       message: `Status updated to ${status}`,
       data: appDoc,
-      emailNotification,
-      groupEmailNotifications,
     });
   } catch (err) {
     console.error("[API:Applications] Status update error:", err);

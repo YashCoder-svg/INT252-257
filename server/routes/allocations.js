@@ -11,7 +11,6 @@ const Student = require("../models/Student");
 const { calculateCompatibility } = require("../utils/roommateMatching");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
-const { dispatchRoomAllotmentEmail } = require("../services/mailer");
 
 // Prevent overlapping allocation runs in the same server process.
 let allocationRunInProgress = false;
@@ -322,38 +321,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
               throw error;
             }
 
-            // Send official LPU approval email with room number, AC/Non-AC, vacant seats & existing roommates
-            const emailNotification = await dispatchRoomAllotmentEmail({
-              studentName: application.studentName,
-              studentRollNumber: application.studentRollNumber,
-              studentEmail: application.studentEmail,
-              applicationId: application.applicationId,
-              hostel,
-              room,
-              bedNumber: String(bed.bedNumber),
-              pref: preference,
-              type: application.bookingMode === "group" ? "GROUP_BOOKING_APPROVAL" : "BOOKING_APPROVAL",
-              bookingLabel: application.bookingMode === "group" ? "Group Booking" : "Booking",
-            });
-
-            if (emailNotification) {
-              await Application.updateOne(
-                { _id: application._id },
-                {
-                  $set: {
-                    approvalEmail: {
-                      sent: Boolean(emailNotification.sent),
-                      mode: emailNotification.mode || "",
-                      to: emailNotification.to || "",
-                      subject: emailNotification.subject || "",
-                      previewUrl: emailNotification.previewUrl || "",
-                      sentAt: emailNotification.sentAt || new Date(),
-                    },
-                  },
-                }
-              );
-            }
-
             assigned = {
               applicationId: application.applicationId,
               studentRollNumber: application.studentRollNumber,
@@ -361,8 +328,7 @@ router.post("/run", adminMiddleware, async (req, res) => {
               hostel: hostel.name,
               roomNumber: room.roomNumber,
               bedNumber: String(bed.bedNumber),
-              preferencePriority: preference.priority,
-              emailNotification
+              preferencePriority: preference.priority
             };
 
             break;

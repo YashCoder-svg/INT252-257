@@ -82,8 +82,6 @@ export default function StudentDashboard() {
   const [genderFilter, setGenderFilter] = useState("Male");
   const [search, setSearch] = useState("");
   const [myApplications, setMyApplications] = useState([]);
-  const [myEmails, setMyEmails] = useState([]);
-  const [selectedEmailModal, setSelectedEmailModal] = useState(null);
 
   // Auth guard — redirect to login if not authenticated or missing JWT
   useEffect(() => {
@@ -263,15 +261,6 @@ export default function StudentDashboard() {
               (a) => String(a.studentRollNumber) === String(currentRoll)
             );
             setMyApplications(mine);
-          }
-        })
-        .catch(() => {});
-
-      fetch(`${STUDENT_API}/emails/my`, { headers: getStudentHeaders() })
-        .then((r) => r.json())
-        .then((d) => {
-          if (!c && d?.success && Array.isArray(d.data)) {
-            setMyEmails(d.data);
           }
         })
         .catch(() => {});
@@ -1114,7 +1103,7 @@ export default function StudentDashboard() {
                         : "Step 3 — Confirm Your Details & Submit"}
                     </h3>
                     <p className="text-xs text-stone-500 mt-0.5">
-                      Verify your booking summary and registered UMS details. Official allotment details will be emailed upon Warden approval.
+                      Verify your booking summary and UMS details before submitting your application to the Warden approval queue.
                     </p>
                   </div>
                 </div>
@@ -1207,7 +1196,7 @@ export default function StudentDashboard() {
                 {/* Section 1: Student Identity */}
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:p-5">
                   <div className="text-[11px] font-black uppercase tracking-wider text-stone-700 mb-3.5">
-                    Student Identity &amp; Notification Email
+                    Student Identity &amp; Contact Information
                   </div>
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
@@ -1234,7 +1223,7 @@ export default function StudentDashboard() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-stone-800 mb-1.5">Registered Email Address *</label>
+                      <label className="block text-xs font-bold text-stone-800 mb-1.5">Email Address *</label>
                       <input
                         type="email"
                         required
@@ -1242,9 +1231,6 @@ export default function StudentDashboard() {
                         onChange={(e) => setBookingForm({ ...bookingForm, studentEmail: e.target.value })}
                         className="w-full px-3.5 py-2.5 text-sm font-medium text-stone-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
                       />
-                      <p className="text-[11px] text-stone-500 mt-1">
-                        Official LPU room allotment &amp; roommate details will be emailed here upon approval.
-                      </p>
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
@@ -1367,7 +1353,7 @@ export default function StudentDashboard() {
                       className="mt-0.5 w-4 h-4 rounded border-stone-300 accent-[#EA580C]"
                     />
                     <span className="text-xs font-medium text-stone-700 leading-relaxed">
-                      I understand that: (1) My booking preference will enter the Warden approval queue for Session 2026-27. (2) Once approved by the Hostel Warden, my room number, AC/Non-AC type, seat availability, and roommate details will be emailed to my registered email ID.
+                      I understand that: (1) My booking preference will enter the Warden approval queue for Session 2026-27. (2) Once approved by the Hostel Warden, my room allotment details will appear in My Applications and my official QR Allotment Letter.
                     </span>
                   </label>
                 </div>
@@ -1699,105 +1685,6 @@ export default function StudentDashboard() {
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
-            {myEmails.length > 0 && (
-              <div className="mt-8 bg-white border border-orange-200/80 rounded-2xl p-6 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                  <div>
-                    <h3 className="text-base font-black text-stone-900">
-                      Official LPU Approval Email Inbox ({myEmails.length})
-                    </h3>
-                    <p className="text-xs text-stone-500 mt-0.5">
-                      Automated room allotment notifications dispatched by LPU Hostel Administration to your registered email.
-                    </p>
-                  </div>
-                  <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-orange-50 text-orange-800 border border-orange-200">
-                    Sent to: {myEmails[0]?.recipientEmail}
-                  </span>
-                </div>
-                <div className="space-y-3">
-                  {myEmails.map((em) => (
-                    <div
-                      key={em._id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            {em.mode === "smtp" ? "Sent via Gmail SMTP" : em.mode === "ethereal" ? "Dispatched (Webmail)" : "Dispatched"}
-                          </span>
-                          <span className="text-xs font-black text-stone-900 truncate">{em.subject}</span>
-                        </div>
-                        <p className="text-xs text-stone-600">
-                          To: <strong>{em.recipientEmail}</strong> · <strong>{em.hostelCode}</strong> Room{" "}
-                          <strong>{em.roomNumber}</strong> ({em.acType} {em.roomType}) ·{" "}
-                          <strong>{em.vacantSeats}</strong> vacant seat(s) ·{" "}
-                          {(em.existingRoommates || []).length} existing roommate(s)
-                        </p>
-                        <p className="text-[11px] text-stone-400 mt-1">
-                          Sent: {new Date(em.sentAt || em.createdAt).toLocaleString()}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedEmailModal(em)}
-                          className="text-xs font-bold px-3.5 py-2 rounded-xl bg-white border border-orange-200 text-orange-800 hover:bg-orange-50 transition-colors"
-                        >
-                          View Full Email
-                        </button>
-                        {em.previewUrl && (
-                          <a
-                            href={em.previewUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-xs font-bold px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white hover:opacity-90 transition-opacity"
-                          >
-                            Open Webmail ↗
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {selectedEmailModal && (
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-                onClick={() => setSelectedEmailModal(null)}
-              >
-                <div
-                  className="bg-white rounded-2xl border border-orange-200 max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between bg-orange-50/70">
-                    <div className="min-w-0 pr-4">
-                      <div className="text-xs font-black text-stone-900 truncate">{selectedEmailModal.subject}</div>
-                      <div className="text-[11px] text-stone-500 truncate">
-                        From: {selectedEmailModal.from} → To: {selectedEmailModal.recipientEmail}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedEmailModal(null)}
-                      className="text-xs font-bold px-3 py-1.5 rounded-lg bg-white border border-stone-200 text-stone-700 hover:bg-stone-100"
-                    >
-                      Close ✕
-                    </button>
-                  </div>
-                  <div className="p-4 overflow-y-auto bg-stone-50 flex-1">
-                    {selectedEmailModal.html ? (
-                      <div dangerouslySetInnerHTML={{ __html: selectedEmailModal.html }} />
-                    ) : (
-                      <pre className="text-xs whitespace-pre-wrap text-stone-800 font-sans">
-                        {selectedEmailModal.text}
-                      </pre>
-                    )}
-                  </div>
-                </div>
               </div>
             )}
           </div>

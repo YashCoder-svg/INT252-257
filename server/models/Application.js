@@ -106,14 +106,6 @@ const ApplicationSchema = new mongoose.Schema(
       type: [String],
       default: []
     },
-    approvalEmail: {
-      sent: { type: Boolean, default: false },
-      mode: { type: String, default: "" },
-      to: { type: String, default: "" },
-      subject: { type: String, default: "" },
-      previewUrl: { type: String, default: "" },
-      sentAt: { type: Date, default: null }
-    },
     assignedHostelId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Hostel",

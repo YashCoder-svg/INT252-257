@@ -519,7 +519,7 @@ export default function StudentLogin() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
-                      Notification Email (Gmail / LPU) <span className="text-[var(--primary)]">*</span>
+                      Email Address (Gmail / LPU) <span className="text-[var(--primary)]">*</span>
                     </label>
                     <input
                       type="email"
