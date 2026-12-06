@@ -970,8 +970,8 @@ export default function StudentDashboard() {
           return (
           <div className={isGroup ? "space-y-6" : ""}>
             {isGroup ? (
-              /* Warm Dark-Cream Group Booking Header & 4-Step Stepper */
-              <div className="rounded-2xl bg-gradient-to-r from-[#EDE0CC] via-[#F7EFE1] to-[#E6D5B8] text-slate-900 p-6 shadow-sm border border-[#D8C3A5]">
+              /* Light Cream Group Booking Header & 4-Step Stepper */
+              <div className="rounded-2xl bg-gradient-to-r from-[#FFF9F0] via-[#FFFDF9] to-[#F8F0E4] text-slate-900 p-6 shadow-sm border border-[#EADBC5]">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
                   <div>
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-orange-500/15 text-[#C2410C] border border-orange-400/35 mb-2">
