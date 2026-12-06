@@ -5,6 +5,7 @@ const Room = require("../models/Room");
 const Bed = require("../models/Bed");
 const Application = require("../models/Application");
 const Student = require("../models/Student");
+const jwt = require("jsonwebtoken");
 const adminMiddleware = require("../middleware/adminMiddleware");
 
 const ROOM_CATEGORIES = ["Single", "Double", "Triple", "Quad"];
@@ -86,11 +87,22 @@ function decorateRooms(rooms, bedsByRoom, appByRoll, studentByRoll = {}) {
 // GET /api/stats — public dashboard summary, 100% computed from live records.
 router.get("/", async (req, res) => {
   try {
+    let scopeGender = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026");
+        if (decoded.email === "warden_bh") scopeGender = "Male";
+        if (decoded.email === "warden_gh") scopeGender = "Female";
+      } catch (_) {}
+    }
+    const scopedHostels = await Hostel.find(scopeGender ? { genderAllowed: scopeGender } : {}).lean();
+    const hostelIds = scopedHostels.map((h) => h._id);
     const [hostels, rooms, beds, apps] = await Promise.all([
-      Hostel.find().lean(),
-      Room.find().lean(),
-      Bed.find().lean(),
-      Application.find().lean(),
+      Promise.resolve(scopedHostels),
+      Room.find({ hostelId: { $in: hostelIds } }).lean(),
+      Bed.find({ hostelId: { $in: hostelIds } }).lean(),
+      Application.find(scopeGender ? { gender: scopeGender } : {}).lean(),
     ]);
 
     const totalRooms = rooms.length;
@@ -443,17 +455,28 @@ router.get("/rooms", adminMiddleware, async (req, res) => {
 });
 
 // GET /api/stats/heatmap — Floor-wise live occupancy (no synthetic percentages).
-router.get("/heatmap", adminMiddleware, async (req, res) => {
+// Also supports ?includeRooms=true (used by GET /api/admin/heatmap) to include rooms[] & beds[] per floor.
+async function handleHeatmap(req, res, includeRoomsDefault = false) {
   try {
+    const includeRooms = includeRoomsDefault || req.query.includeRooms === "true";
     const hostelQuery = req.admin.scopeGender ? { genderAllowed: req.admin.scopeGender } : {};
     const scopedHostels = await Hostel.find(hostelQuery).sort({ code: 1 }).lean();
     const hostelIds = scopedHostels.map((h) => h._id);
-    const [hostels, rooms, beds] = await Promise.all([
+    const [hostels, rooms, beds, apps] = await Promise.all([
       Promise.resolve(scopedHostels),
       Room.find({ hostelId: { $in: hostelIds } }).lean(),
       Bed.find({ hostelId: { $in: hostelIds } }).lean(),
+      includeRooms ? Application.find({ status: "ALLOCATED" }).lean() : Promise.resolve([]),
     ]);
     const bedsByRoom = buildBedsByRoom(beds);
+    let appByRoll = {};
+    let studentByRoll = {};
+    if (includeRooms) {
+      appByRoll = buildAppByRoll(apps);
+      const rolls = [...new Set(beds.map((b) => String(b.occupiedBy?.rollNumber || "").toUpperCase()).filter(Boolean))];
+      const students = await Student.find({ rollNumber: { $in: rolls } }).lean();
+      studentByRoll = Object.fromEntries(students.map((s) => [String(s.rollNumber).toUpperCase(), s]));
+    }
 
     const heatmap = hostels.map((h) => {
       const hRooms = rooms.filter((r) => String(r.hostelId) === String(h._id));
@@ -468,7 +491,7 @@ router.get("/heatmap", adminMiddleware, async (req, res) => {
         const fBeds = hBeds.filter((b) => fRoomIds.has(String(b.roomId)));
         const fTotalBeds = fBeds.length || fRooms.reduce((s, r) => s + (r.totalBeds || 0), 0);
         const fOccupied = fBeds.filter((b) => b.isOccupied).length;
-        return {
+        const floorSummary = {
           floor: floorNum,
           configured: fRooms.length > 0,
           rooms: fRooms.length,
@@ -477,6 +500,10 @@ router.get("/heatmap", adminMiddleware, async (req, res) => {
           vacantBeds: Math.max(0, fTotalBeds - fOccupied),
           occupancyPct: pct(fOccupied, fTotalBeds),
         };
+        if (includeRooms) {
+          floorSummary.roomDetails = decorateRooms(fRooms, bedsByRoom, appByRoll, studentByRoll);
+        }
+        return floorSummary;
       });
 
       return {
@@ -498,7 +525,10 @@ router.get("/heatmap", adminMiddleware, async (req, res) => {
     console.error("[API:Stats:Heatmap] Error:", err);
     res.status(500).json({ success: false, message: "Error generating floor occupancy heatmap." });
   }
-});
+}
+
+router.get("/heatmap", adminMiddleware, (req, res) => handleHeatmap(req, res, false));
+router.get("/admin-heatmap", adminMiddleware, (req, res) => handleHeatmap(req, res, true));
 
 // GET /api/stats/heatmap/floor-rooms?hostelId=...&floor=...&roomType=... — Live room & bed drilldown
 router.get("/heatmap/floor-rooms", adminMiddleware, async (req, res) => {

@@ -70,8 +70,35 @@ const PaymentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["PENDING", "PAID", "VERIFIED", "FAILED"],
+      enum: ["PENDING", "PAID", "VERIFIED", "FAILED", "REFUND_REQUESTED", "REFUNDED"],
       default: "PAID",
+    },
+    invoiceNumber: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    dueDate: {
+      type: Date,
+      default: null,
+    },
+    latePenalty: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    refundReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    refundRequestedAt: {
+      type: Date,
+      default: null,
+    },
+    reminderSentAt: {
+      type: Date,
+      default: null,
     },
     remarks: {
       type: String,

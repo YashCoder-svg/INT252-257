@@ -85,6 +85,15 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    if (identifier === "admin_lpu" || identifier === "admin@lpu.co.in") {
+      return res.status(403).json({
+        success: false,
+        code: "CHIEF_ADMIN_REMOVED",
+        error: "403 Forbidden — Chief Admin Access Disabled",
+        message: "Chief Admin access has been removed. Please sign in as Boys Warden (warden_bh) or Girls Warden (warden_gh).",
+      });
+    }
+
     const admin = await Admin.findOne({
       email: identifier,
     });

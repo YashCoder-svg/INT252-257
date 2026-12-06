@@ -26,6 +26,13 @@ const adminMiddleware = (req, res, next) => {
     }
 
     const email = String(decoded.email || "").toLowerCase();
+    if (email === "admin_lpu" || email === "admin@lpu.co.in") {
+      return res.status(403).json({
+        success: false,
+        code: "CHIEF_ADMIN_REMOVED",
+        message: "403 Forbidden: Chief Admin access has been removed. Use warden_bh or warden_gh.",
+      });
+    }
     req.admin = {
       ...decoded,
       scopeGender: email === "warden_bh" ? "Male" : email === "warden_gh" ? "Female" : null,

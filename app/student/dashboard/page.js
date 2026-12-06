@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import LpuLogo from "../../components/LpuLogo";
 import HostelAiBot from "../../components/HostelAiBot";
+import StudentServicesTab from "../../components/StudentServicesTab";
 import { API_PREFIX as STUDENT_API } from "../../lib/api";
 
 const STATIC_HOSTELS = [
@@ -141,6 +142,7 @@ export default function StudentDashboard() {
   const [detailHostel, setDetailHostel] = useState(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [draftStatus, setDraftStatus] = useState("");
+  const [uploadedDocs, setUploadedDocs] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [showNotifMenu, setShowNotifMenu] = useState(false);
@@ -546,6 +548,7 @@ export default function StudentDashboard() {
       bookingMode,
       friendRollNumbers: bookingMode === "group" ? bookingForm.friendRollNumbers.filter(Boolean) : [],
       preferences: rankedPrefs,
+      documents: uploadedDocs,
     };
     let app = null;
     try {
@@ -733,6 +736,7 @@ export default function StudentDashboard() {
                 { id: "my-applications", label: "My Applications",              count: myApplications.length,  icon: "M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z" },
                 { id: "payments",        label: "Fee & Payments",               count: null,                   icon: "M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z" },
                 { id: "mess",            label: "Mess Selection",               count: null,                   icon: "M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z" },
+                { id: "services",        label: "Hostel Services & Desk",       count: null,                   icon: "M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" },
                 { id: "tour",            label: "Hostel Tour",                  count: null,                   icon: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" },
               ].map((t) => {
                 const active = activeTab === t.id;
@@ -941,6 +945,7 @@ export default function StudentDashboard() {
             { id: "my-applications", label: `My Applications (${myApplications.length})` },
             { id: "payments", label: "Fee & Payments" },
             { id: "mess", label: "Mess Selection" },
+            { id: "services", label: "Hostel Services" },
             { id: "tour", label: "Hostel Tour" },
           ].map((t) => (
             <button
@@ -1892,6 +1897,40 @@ export default function StudentDashboard() {
                   </div>
                 </div>
 
+                {/* Section 4: Verification Document Upload */}
+                <div className="rounded-xl border border-[#E5DFD3] bg-[#FFFDF9] p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-slate-700">
+                      Document Upload for Online Verification (ID / Admission Proof)
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-500">Avoids physical submission</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setUploadedDocs((prev) => [
+                          ...prev,
+                          { docType: "University ID / Admission Proof", fileName: file.name, status: "PENDING" },
+                        ]);
+                      }}
+                      className="text-xs text-slate-700"
+                    />
+                    {uploadedDocs.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {uploadedDocs.map((d, i) => (
+                          <span key={i} className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+                            ✓ {d.fileName}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 {/* Consent & Action Bar */}
                 <div className="rounded-xl p-4 border bg-orange-50/60 border-orange-200/70">
                   <label className="flex items-start gap-2.5 cursor-pointer">
@@ -1923,7 +1962,7 @@ export default function StudentDashboard() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       localStorage.setItem(
                         "lpu_booking_draft",
                         JSON.stringify({
@@ -1937,7 +1976,30 @@ export default function StudentDashboard() {
                           savedAt: new Date().toISOString(),
                         })
                       );
-                      setDraftStatus(`Draft saved at ${new Date().toLocaleTimeString()}`);
+                      try {
+                        await fetch(`${STUDENT_API}/applications/draft`, {
+                          method: "POST",
+                          headers: getStudentHeaders(true),
+                          body: JSON.stringify({
+                            studentName: bookingForm.studentName,
+                            studentEmail: bookingForm.studentEmail,
+                            department: bookingForm.department,
+                            year: Number(bookingForm.year),
+                            cgpa: Number(bookingForm.cgpa),
+                            specialAccommodations: bookingForm.specialAccommodations,
+                            documents: uploadedDocs,
+                            preferences: selectedHostel ? [{
+                              hostelId: selectedHostel._id,
+                              hostelCode: selectedHostel.code,
+                              hostelName: selectedHostel.name,
+                              roomType: selectedCategory?.roomType || "Double",
+                              acPreference: selectedCategory?.acType || "AC",
+                              priority: 1,
+                            }] : undefined,
+                          }),
+                        });
+                      } catch (_) {}
+                      setDraftStatus(`Draft saved to account & browser at ${new Date().toLocaleTimeString()}`);
                       setTimeout(() => setDraftStatus(""), 3000);
                     }}
                     className="py-3 rounded-xl text-xs font-bold border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
@@ -2145,6 +2207,21 @@ export default function StudentDashboard() {
             TAB: MESS SELECTION
         ══════════════════════════════════════════ */}
         {activeTab === "mess" && <MessTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} studentGender={studentGender} />}
+
+        {activeTab === "services" && (
+          <StudentServicesTab
+            studentRoll={bookingForm.studentRollNumber}
+            studentName={bookingForm.studentName}
+            studentGender={studentGender}
+            myApplications={myApplications}
+            onRefreshApps={() => {
+              fetch(`${STUDENT_API}/applications/my`, { headers: getStudentHeaders() })
+                .then((r) => r.json())
+                .then((d) => { if (d.success && Array.isArray(d.data)) setMyApplications(d.data); })
+                .catch(() => {});
+            }}
+          />
+        )}
 
         {/* ══════════════════════════════════════════
             TAB: HOSTEL TOUR
@@ -2407,6 +2484,74 @@ export default function StudentDashboard() {
                               className="text-xs font-bold px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors"
                             >
                               Cancel Application
+                            </button>
+                          )}
+
+                          {!isCancelled && !isRejected && app.status !== "WITHDRAWN" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const note = window.prompt("Describe the edit or correction needed for this application:");
+                                  if (!note) return;
+                                  const res = await fetch(`${STUDENT_API}/applications/${app.applicationId || app._id}/edit-request`, {
+                                    method: "POST",
+                                    headers: getStudentHeaders(true),
+                                    body: JSON.stringify({ note }),
+                                  });
+                                  const d = await res.json().catch(() => ({}));
+                                  alert(d.message || "Edit request sent.");
+                                }}
+                                className="text-xs font-bold px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors"
+                              >
+                                Request Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const reason = window.prompt("Reason for withdrawing application (if allocated, your bed will be released):");
+                                  if (reason === null) return;
+                                  const res = await fetch(`${STUDENT_API}/applications/${app.applicationId || app._id}/withdraw`, {
+                                    method: "POST",
+                                    headers: getStudentHeaders(true),
+                                    body: JSON.stringify({ reason }),
+                                  });
+                                  const d = await res.json().catch(() => ({}));
+                                  if (res.ok && d.success) {
+                                    setMyApplications((prev) =>
+                                      prev.map((item) =>
+                                        item.applicationId === app.applicationId ? { ...item, status: "WITHDRAWN" } : item
+                                      )
+                                    );
+                                  }
+                                }}
+                                className="text-xs font-bold px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-100 text-stone-700 hover:bg-stone-200 transition-colors"
+                              >
+                                Withdraw
+                              </button>
+                            </>
+                          )}
+
+                          {isAllocated && !app.checkedIn && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch(`${STUDENT_API}/applications/${app.applicationId || app._id}/check-in`, {
+                                  method: "POST",
+                                  headers: getStudentHeaders(true),
+                                });
+                                const d = await res.json().catch(() => ({}));
+                                if (res.ok && d.success) {
+                                  setMyApplications((prev) =>
+                                    prev.map((item) =>
+                                      item.applicationId === app.applicationId ? { ...item, checkedIn: true, checkedInAt: new Date().toISOString() } : item
+                                    )
+                                  );
+                                }
+                              }}
+                              className="text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+                            >
+                              Digital Check-In
                             </button>
                           )}
                         </div>
@@ -3779,6 +3924,48 @@ function MessTab({ studentRoll, studentName, studentGender }) {
           })}
         </div>
       )}
+
+      {/* Weekly Mess Menu & Student Feedback */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9] p-5 space-y-2.5">
+          <h3 className="text-sm font-extrabold text-slate-900">Weekly Mess Menu Highlights</h3>
+          <div className="space-y-1.5 text-xs text-slate-700">
+            <div className="rounded-lg bg-stone-50 border border-stone-200 px-3 py-2"><strong>Breakfast (7:30–9:30 AM):</strong> Aloo Paratha / Poha, Sprouts, Bread-Butter, Tea &amp; Milk</div>
+            <div className="rounded-lg bg-stone-50 border border-stone-200 px-3 py-2"><strong>Lunch (12:30–2:30 PM):</strong> Rajma/Dal Tadka, Seasonal Sabzi, Jeera Rice, Roti, Curd &amp; Salad</div>
+            <div className="rounded-lg bg-stone-50 border border-stone-200 px-3 py-2"><strong>Evening Tea (5:00–6:00 PM):</strong> Masala Chai / Coffee &amp; Samosa / Sandwich</div>
+            <div className="rounded-lg bg-stone-50 border border-stone-200 px-3 py-2"><strong>Dinner (7:30–9:30 PM):</strong> Paneer / Mix Veg, Dal Fry, Chapati, Pulao &amp; Sweet Dish</div>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9] p-5 space-y-2.5">
+          <h3 className="text-sm font-extrabold text-slate-900">Submit Mess Food &amp; Hygiene Feedback</h3>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const note = String(fd.get("messFeedback") || "").trim();
+              if (!note) return;
+              const r = await fetch(`${STUDENT_API}/complaints`, {
+                method: "POST",
+                headers: getStudentHeaders(true),
+                body: JSON.stringify({
+                  hostelCode: selectedHostelCode || mySub?.hostelCode || (studentGender === "Female" ? "GH-1" : "BH-1"),
+                  category: "Other",
+                  priority: "Low",
+                  title: `Mess Feedback (${selectedHostelCode || mySub?.hostelCode || "Block Mess"})`,
+                  description: note,
+                }),
+              });
+              const d = await r.json().catch(() => ({}));
+              setBanner(d.success ? "Mess feedback submitted to Block Warden & Mess Committee." : d.message || "Could not submit feedback.");
+              e.currentTarget.reset();
+            }}
+            className="space-y-2.5"
+          >
+            <textarea name="messFeedback" required rows={3} placeholder="Share feedback on food quality, hygiene, or menu suggestions for your hostel mess..." className="w-full rounded-xl border border-[#E5DFD3] bg-white px-3 py-2 text-xs" />
+            <button type="submit" className="btn-primary px-4 py-2 rounded-xl text-xs font-bold">Submit Mess Feedback</button>
+          </form>
+        </div>
+      </div>
     </div>
   );
 }
@@ -4119,13 +4306,39 @@ function PaymentsTab({ studentRoll, studentName }) {
                     {p.applicationId || "General"} · {p.hostelName || "LPU Hostel"} · Paid ₹{Number(p.totalAmount).toLocaleString("en-IN")}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => printReceipt(p)}
-                  className="text-xs font-bold px-3.5 py-2 rounded-xl bg-orange-50 text-[var(--primary)] border border-orange-200 hover:bg-orange-100"
-                >
-                  View / Print Receipt
-                </button>
+                <div className="flex items-center gap-2">
+                  {(p.status === "PAID" || p.status === "VERIFIED") && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const reason = window.prompt("Reason for refund request:");
+                        if (!reason) return;
+                        const res = await fetch(`${STUDENT_API}/payments/${p.paymentId}/refund`, {
+                          method: "POST",
+                          headers: getStudentHeaders(true),
+                          body: JSON.stringify({ reason }),
+                        });
+                        const d = await res.json().catch(() => ({}));
+                        if (d.success) {
+                          setBanner({ type: "success", message: d.message || "Refund requested." });
+                          loadPayments();
+                        } else {
+                          setBanner({ type: "error", message: d.message || "Could not request refund." });
+                        }
+                      }}
+                      className="text-xs font-bold px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                    >
+                      Request Refund
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => printReceipt(p)}
+                    className="text-xs font-bold px-3.5 py-2 rounded-xl bg-orange-50 text-[var(--primary)] border border-orange-200 hover:bg-orange-100"
+                  >
+                    View / Print Receipt
+                  </button>
+                </div>
               </div>
             ))}
           </div>

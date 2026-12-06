@@ -89,6 +89,63 @@ async function rollbackAllocation({
 }
 
 
+// GET /api/allocations/simulate
+// Preview smart allocation capacity, eligible count, and waitlist projection without mutating DB.
+router.get("/simulate", adminMiddleware, async (req, res) => {
+  try {
+    const appFilter = { status: { $in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"] } };
+    if (req.admin?.scopeGender) appFilter.gender = req.admin.scopeGender;
+
+    const hostelFilter = {};
+    if (req.admin?.scopeGender) hostelFilter.genderAllowed = req.admin.scopeGender;
+
+    const [pendingApps, hostels] = await Promise.all([
+      Application.find(appFilter).lean(),
+      Hostel.find(hostelFilter).lean(),
+    ]);
+
+    const hostelIds = hostels.map((h) => h._id);
+    const availableRooms = await Room.find({
+      hostelId: { $in: hostelIds },
+      availableBeds: { $gt: 0 },
+      isUnderMaintenance: { $ne: true },
+      isBlocked: { $ne: true },
+    }).lean();
+
+    const totalAvailableBeds = availableRooms.reduce((sum, r) => sum + (r.availableBeds || 0), 0);
+    const totalApplications = pendingApps.length;
+    const eligibleForAllocation = Math.min(totalApplications, totalAvailableBeds);
+    const waitlisted = Math.max(0, totalApplications - totalAvailableBeds);
+
+    const byHostel = hostels.map((h) => {
+      const hRooms = availableRooms.filter((r) => String(r.hostelId) === String(h._id));
+      const freeBeds = hRooms.reduce((s, r) => s + (r.availableBeds || 0), 0);
+      const demand = pendingApps.filter((a) => (a.preferences?.[0]?.hostelCode || "").toUpperCase().replace(/-/g, "") === h.code.toUpperCase().replace(/-/g, "")).length;
+      return {
+        code: h.code,
+        name: h.name,
+        genderAllowed: h.genderAllowed,
+        freeBeds,
+        demand,
+        overflow: Math.max(0, demand - freeBeds),
+      };
+    });
+
+    res.json({
+      success: true,
+      data: {
+        totalApplications,
+        availableBeds: totalAvailableBeds,
+        eligibleForAllocation,
+        waitlisted,
+        byHostel,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "Simulation failed." });
+  }
+});
+
 // POST /api/allocations/run
 // Allocate rooms according to student preferences.
 router.post("/run", adminMiddleware, async (req, res) => {
@@ -104,12 +161,13 @@ router.post("/run", adminMiddleware, async (req, res) => {
 
   const results = {
     allocated: [],
+    waitlisted: [],
     notAllocated: []
   };
 
   try {
     const filter = {
-      status: { $in: ["SUBMITTED", "UNDER_REVIEW"] }
+      status: { $in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"] }
     };
     if (req.admin.scopeGender) filter.gender = req.admin.scopeGender;
 
@@ -147,6 +205,9 @@ router.post("/run", adminMiddleware, async (req, res) => {
       ].join("|");
     };
     applications.sort((a, b) => {
+      const pa = Number(a.priorityScore || 0);
+      const pb = Number(b.priorityScore || 0);
+      if (pb !== pa) return pb - pa;
       const ga = prefGroupKey(a);
       const gb = prefGroupKey(b);
       if (ga !== gb) return ga.localeCompare(gb);
@@ -259,6 +320,8 @@ router.post("/run", adminMiddleware, async (req, res) => {
           const rq = {
             hostelId: candHostel._id,
             availableBeds: { $gte: cohortApps.length },
+            isUnderMaintenance: { $ne: true },
+            isBlocked: { $ne: true },
             $or: [{ occupancyGender: null }, { occupancyGender: application.gender }],
           };
           if (primaryPref.roomType) rq.roomType = primaryPref.roomType;
@@ -364,12 +427,18 @@ router.post("/run", adminMiddleware, async (req, res) => {
         }
       }
 
-      // Build candidate preferences + fallback same-wing category search
+      // Build candidate preferences + fallback same-wing category search + any-room fallback
       const prefSteps = [...preferences];
       const primaryP = preferences[0] || {};
       const eligibleWingHostels = allActiveHostels.filter(
         (h) => !h.genderAllowed || /^co-ed$/i.test(h.genderAllowed) || h.genderAllowed === application.gender
       );
+      const primaryHostelObj = resolveHostelFromPref(primaryP);
+      const orderedFallbackHostels = primaryHostelObj
+        ? [primaryHostelObj, ...eligibleWingHostels.filter((h) => String(h._id) !== String(primaryHostelObj._id))]
+        : eligibleWingHostels;
+
+      // Tier 2: Same roomType & AC in alternate same-gender hostels
       for (const fallbackHostel of eligibleWingHostels) {
         prefSteps.push({
           hostelId: fallbackHostel._id,
@@ -377,6 +446,30 @@ router.post("/run", adminMiddleware, async (req, res) => {
           hostelName: fallbackHostel.name,
           roomType: primaryP.roomType || "",
           acPreference: primaryP.acPreference || "Either",
+          priority: 97,
+          isFallback: true,
+        });
+      }
+      // Tier 3: Same roomType (any AC) across preferred + alternate hostels
+      for (const fallbackHostel of orderedFallbackHostels) {
+        prefSteps.push({
+          hostelId: fallbackHostel._id,
+          hostelCode: fallbackHostel.code,
+          hostelName: fallbackHostel.name,
+          roomType: primaryP.roomType || "",
+          acPreference: "Either",
+          priority: 98,
+          isFallback: true,
+        });
+      }
+      // Tier 4: Any available room across preferred + alternate hostels
+      for (const fallbackHostel of orderedFallbackHostels) {
+        prefSteps.push({
+          hostelId: fallbackHostel._id,
+          hostelCode: fallbackHostel.code,
+          hostelName: fallbackHostel.name,
+          roomType: "",
+          acPreference: "Either",
           priority: 99,
           isFallback: true,
         });
@@ -399,7 +492,9 @@ router.post("/run", adminMiddleware, async (req, res) => {
 
         const roomQuery = {
           hostelId: hostel._id,
-          availableBeds: { $gt: 0 }
+          availableBeds: { $gt: 0 },
+          isUnderMaintenance: { $ne: true },
+          isBlocked: { $ne: true },
         };
 
         if (preference.roomType) {
@@ -549,7 +644,7 @@ router.post("/run", adminMiddleware, async (req, res) => {
                 {
                   _id: application._id,
                   status: {
-                    $in: ["SUBMITTED", "UNDER_REVIEW"]
+                    $in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"]
                   }
                 },
                 {
@@ -563,8 +658,18 @@ router.post("/run", adminMiddleware, async (req, res) => {
                     assignedFloor: room.floor,
                     assignedRoomType: room.roomType,
                     assignedAcType: room.acType,
-                    allotmentSource: "Smart Auto-Allocation",
+                    allotmentSource: preference.isFallback
+                      ? "Smart Auto-Allocation (Alternate Hostel Fallback)"
+                      : "Smart Auto-Allocation",
                     allocatedAt: new Date()
+                  },
+                  $push: {
+                    auditLogs: {
+                      action: "ALLOCATED",
+                      actor: req.admin?.email || "Smart Engine",
+                      note: `Allotted ${hostel.code} Room ${room.roomNumber} Bed ${bed.bedNumber}${preference.isFallback ? " (fallback hostel)" : ""}`,
+                      timestamp: new Date(),
+                    }
                   }
                 },
                 {
@@ -646,13 +751,28 @@ router.post("/run", adminMiddleware, async (req, res) => {
           reason: "Application status changed during allocation."
         });
       } else {
-        results.notAllocated.push({
+        await Application.updateOne(
+          { _id: application._id, status: { $in: ["SUBMITTED", "UNDER_REVIEW"] } },
+          {
+            $set: { status: "WAITLISTED" },
+            $push: {
+              auditLogs: {
+                action: "WAITLISTED",
+                actor: req.admin?.email || "Smart Engine",
+                note: "All matching and fallback beds currently occupied; placed on waitlist.",
+                timestamp: new Date(),
+              }
+            }
+          }
+        ).catch(() => {});
+        const wlItem = {
           applicationId: application.applicationId,
           studentRollNumber: application.studentRollNumber,
           studentName: application.studentName,
-          reason:
-            "No available bed matched the student's hostel, room, AC, gender, and accessibility preferences."
-        });
+          reason: "All eligible beds occupied — moved to Waitlist."
+        };
+        results.waitlisted.push(wlItem);
+        results.notAllocated.push(wlItem);
       }
     }
 

@@ -122,6 +122,10 @@ app.use("/api/admin-auth", authLimiter);
 app.use("/api/hostels", require("./routes/hostels"));
 app.use("/api/applications", require("./routes/applications"));
 app.use("/api/stats", require("./routes/stats"));
+app.get("/api/admin/heatmap", (req, res, next) => {
+  req.url = "/admin-heatmap";
+  return require("./routes/stats")(req, res, next);
+});
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/admin-auth", require("./routes/adminAuth"));
 app.use("/api/rooms", require("./routes/rooms"));
@@ -133,6 +137,8 @@ app.use("/api/room-swaps", require("./routes/roomSwaps"));
 app.use("/api/payments", require("./routes/payments"));
 app.use("/api/notifications", require("./routes/notifications"));
 app.use("/api/mess", require("./routes/mess"));
+app.use("/api/operations", require("./routes/operations"));
+app.use("/api/complaints", require("./routes/complaints"));
 
 app.get("/api/health", (req, res) => {
   const samples = serverMetrics.latencySamples;

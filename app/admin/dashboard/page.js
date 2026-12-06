@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import LpuLogo from "../../components/LpuLogo";
+import { AdminOperationsTab, AdminComplaintsTab } from "../../components/AdminOpsComplaintsTab";
 
 import { API_PREFIX as API } from "../../lib/api";
 
@@ -98,7 +99,11 @@ export default function AdminDashboard() {
     const loginId = String(localStorage.getItem("lpu_admin_id") || "").toLowerCase();
     const scope = loginId === "warden_bh" ? "Male" : loginId === "warden_gh" ? "Female" : null;
     setWardenScope(scope);
-    if (scope) setHeatmapWingFilter(scope);
+    if (scope) {
+      setHeatmapWingFilter(scope);
+      setAppWingFilter(scope);
+      setSmartScopeWing(scope);
+    }
     if (!auth || !token) {
       localStorage.removeItem("lpu_admin_authenticated");
       localStorage.removeItem("lpu_admin_token");
@@ -135,11 +140,18 @@ export default function AdminDashboard() {
   const [matchingRequests, setMatchingRequests] = useState([]);
   const [messSubs, setMessSubs] = useState([]);
   const [messSummary, setMessSummary] = useState([]);
+  const [messByBlock, setMessByBlock] = useState([]);
   const [messBlockFilter, setMessBlockFilter] = useState("ALL");
+  const [swapStatusFilter, setSwapStatusFilter] = useState("ALL");
   const [adminNotifs, setAdminNotifs] = useState([]);
   const [adminUnreadNotifs, setAdminUnreadNotifs] = useState(0);
   const [showAdminNotifs, setShowAdminNotifs] = useState(false);
   const [smartReport, setSmartReport] = useState(null);
+  const [simReport, setSimReport] = useState(null);
+  const [auditApp, setAuditApp] = useState(null);
+  const [showFeeConfig, setShowFeeConfig] = useState(false);
+  const [feeConfigs, setFeeConfigs] = useState([]);
+  const [quickShowFallback, setQuickShowFallback] = useState(false);
   const [manualAllotApp, setManualAllotApp] = useState(null);
   const [manualRooms, setManualRooms] = useState([]);
   const [manualRoomsLoading, setManualRoomsLoading] = useState(false);
@@ -286,7 +298,7 @@ export default function AdminDashboard() {
         fetch(`${API}/friend-requests/admin`, { headers }).then((r) => r.json()).catch(() => null),
         fetch(`${API}/mess/admin`, { headers }).then((r) => r.json()).catch(() => null),
         fetch(`${API}/notifications/admin`, { headers }).then((r) => r.json()).catch(() => null),
-        fetch(`${API}/stats`).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/stats`, { headers }).then((r) => r.json()).catch(() => null),
         fetch(`${API}/stats/allocation-board`, { headers }).then((r) => r.json()).catch(() => null),
         fetch(`${API}/stats/rooms`, { headers }).then((r) => r.json()).catch(() => null),
       ]).then(([hRes, aRes, hmRes, swRes, mRes, stRes, payRes, matchRes, messRes, notifRes, statsRes, boardRes, roomsRes]) => {
@@ -302,6 +314,7 @@ export default function AdminDashboard() {
         if (messRes?.success) {
           setMessSubs(messRes.data || []);
           setMessSummary(messRes.summary || []);
+          setMessByBlock(messRes.byBlock || []);
         }
         if (notifRes?.success) {
           setAdminNotifs(notifRes.data || []);
@@ -676,6 +689,7 @@ export default function AdminDashboard() {
 
   const openQuickAllot = (room, bed) => {
     setQuickApplicantId("");
+    setQuickShowFallback(false);
     setQuickAllot({ room, bed });
   };
 
@@ -800,6 +814,69 @@ export default function AdminDashboard() {
         )}
       </div>
       <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+        <button
+          type="button"
+          onClick={async () => {
+            const res = await fetch(`${API}/applications/${app._id}/verify-document`, {
+              method: "PATCH",
+              headers: getAdminHeaders(true),
+              body: JSON.stringify({ status: "VERIFIED", remarks: "Verified by Warden" }),
+            });
+            const d = await res.json().catch(() => ({}));
+            if (d.success && d.data) {
+              setApplications((prev) => prev.map((x) => (x._id === app._id ? d.data : x)));
+            }
+            showToast(d.message || "Documents verified", d.success ? "success" : "error");
+          }}
+          className="text-xs font-semibold px-3 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
+        >
+          {app.documents?.some((d) => d.status === "VERIFIED") ? "Docs Verified" : "Verify Docs"}
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            const note = window.prompt("Enter correction note for student (or priority score 1-100):", app.correctionNote || "");
+            if (!note) return;
+            const res = await fetch(`${API}/applications/${app._id}/priority`, {
+              method: "PATCH",
+              headers: getAdminHeaders(true),
+              body: JSON.stringify({ correctionNote: note, requestCorrection: true }),
+            });
+            const d = await res.json().catch(() => ({}));
+            if (d.success && d.data) {
+              setApplications((prev) => prev.map((x) => (x._id === app._id ? d.data : x)));
+            }
+            showToast(d.message || "Correction requested", d.success ? "success" : "error");
+          }}
+          className="text-xs font-semibold px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors"
+        >
+          Request Fix
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            const p = window.prompt("Set application priority score (0-100):", String(app.priorityScore || 0));
+            if (p === null) return;
+            const res = await fetch(`${API}/applications/${app._id}/priority`, {
+              method: "PATCH",
+              headers: getAdminHeaders(true),
+              body: JSON.stringify({ priorityScore: Number(p) || 0 }),
+            });
+            const d = await res.json().catch(() => ({}));
+            if (d.success && d.data) setApplications((prev) => prev.map((x) => (x._id === app._id ? d.data : x)));
+            showToast(d.message || "Priority updated", d.success ? "success" : "error");
+          }}
+          className="text-xs font-semibold px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors"
+        >
+          Priority ({app.priorityScore || 0})
+        </button>
+        <button
+          type="button"
+          onClick={() => setAuditApp(app)}
+          className="text-xs font-semibold px-3 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 transition-colors"
+        >
+          Details / Log
+        </button>
         {app.status !== "UNDER_REVIEW" && app.status !== "ALLOCATED" && app.status !== "REJECTED" && (
           <button onClick={() => updateAppStatus(app, "UNDER_REVIEW")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors">
             Review
@@ -942,10 +1019,11 @@ export default function AdminDashboard() {
                 { id: "smart-allocation", label: "Smart Allocation",        count: null,                icon: "M13 10V3L4 14h7v7l9-11h-7z" },
                 { id: "matching",         label: "Roommate Matching",       count: matchingRequests.length, icon: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" },
                 { id: "floor-heatmap",    label: "Floor Occupancy Heatmap", count: null,                icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" },
-                { id: "tour",             label: "Hostel Tour",             count: null,                icon: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6a2.5 2.5 0 010 5.5z" },
                 { id: "room-swaps",       label: "Room Swaps",              count: roomSwaps.length,    icon: "M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" },
                 { id: "payments",         label: "Fee Payments",            count: payments.length,     icon: "M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" },
                 { id: "mess",             label: "Mess Management",         count: messSubs.length,     icon: "M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z" },
+                { id: "operations",       label: "Operations & Staff",      count: null,                icon: "M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" },
+                { id: "complaints",       label: "Complaint Center",        count: null,                icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" },
               ].map((t) => {
                 const active = tab === t.id;
                 return (
@@ -1178,9 +1256,10 @@ export default function AdminDashboard() {
             { id: "applications",     label: `Applications (${applications.length})` },
             { id: "smart-allocation", label: "Smart Allocation" },
             { id: "floor-heatmap",    label: "Floor Occupancy Heatmap" },
-            { id: "tour",             label: "Hostel Tour" },
             { id: "room-swaps",       label: `Room Swaps (${roomSwaps.length})` },
             { id: "payments",         label: `Fee Payments (${payments.length})` },
+            { id: "operations",       label: "Operations & Staff" },
+            { id: "complaints",       label: "Complaint Center" },
           ].map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)} className={`admin-tab ${tab === t.id ? "active" : ""}`}>
               {t.label}
@@ -1256,12 +1335,38 @@ export default function AdminDashboard() {
                           </div>
                         </div>
 
-                        <button
-                          onClick={() => { selectHostel(h); setTab("rooms"); }}
-                          className="btn-secondary w-full text-sm py-2.5 rounded-[10px]"
-                        >
-                          Manage Rooms ({h.totalRooms || 0}) →
-                        </button>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const newName = window.prompt("Edit hostel name:", h.name);
+                              if (!newName) return;
+                              const amenitiesStr = window.prompt("Facilities (comma-separated):", (h.amenities || []).join(", "));
+                              const res = await fetch(`${API}/hostels/${h._id}`, {
+                                method: "PATCH",
+                                headers: getAdminHeaders(true),
+                                body: JSON.stringify({
+                                  name: newName,
+                                  amenities: amenitiesStr !== null ? amenitiesStr.split(",").map((s) => s.trim()).filter(Boolean) : h.amenities,
+                                }),
+                              });
+                              const d = await res.json().catch(() => ({}));
+                              if (d.success && d.data) {
+                                setHostels((prev) => prev.map((x) => (x._id === h._id ? { ...x, ...d.data } : x)));
+                                showToast(d.message || "Hostel updated", "success");
+                              }
+                            }}
+                            className="px-3 py-2.5 rounded-[10px] border border-stone-200 bg-stone-50 text-stone-700 text-xs font-bold hover:bg-stone-100"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => { selectHostel(h); setTab("rooms"); }}
+                            className="btn-secondary flex-1 text-sm py-2.5 rounded-[10px]"
+                          >
+                            Manage Rooms ({h.totalRooms || 0}) →
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1297,14 +1402,36 @@ export default function AdminDashboard() {
             <div className="lg:col-span-3">
               {selectedHostel ? (
                 <div>
-                  <div className="flex items-center justify-between mb-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                     <div>
                       <h2 className="text-lg font-bold text-stone-900">{selectedHostel.code} — Rooms Inventory</h2>
                       <p className="text-xs text-stone-500 mt-0.5">{selectedHostel.name} · {hostelRooms.length} rooms configured</p>
                     </div>
-                    <button onClick={() => { setAddRoomForm({ roomNumber: "", floor: "1", roomType: "Double", acType: "AC", totalBeds: "2", isPwDAccessible: false }); setShowAddRoom(true); }} className="btn-primary text-sm px-4 py-2.5 rounded-[10px]">
-                      + Add Room to {selectedHostel.code}
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const floor = window.prompt("Generate 5 rooms on which floor (1-6)?", "1");
+                          if (!floor) return;
+                          const rType = window.prompt("Room type (Single, Double, Triple, Quad)?", "Double") || "Double";
+                          const ac = window.prompt("AC type (AC or Non-AC)?", "AC") || "AC";
+                          const res = await fetch(`${API}/rooms/bulk-generate`, {
+                            method: "POST",
+                            headers: getAdminHeaders(true),
+                            body: JSON.stringify({ hostelId: selectedHostel._id, floor: Number(floor), count: 5, roomType: rType, acType: ac }),
+                          });
+                          const d = await res.json().catch(() => ({}));
+                          showToast(d.message || "Rooms generated", d.success ? "success" : "error");
+                          if (d.success) selectHostel(selectedHostel);
+                        }}
+                        className="px-3.5 py-2.5 rounded-[10px] border border-orange-300 bg-orange-50 text-orange-800 text-xs font-bold hover:bg-orange-100"
+                      >
+                        Auto-Generate Floor Rooms
+                      </button>
+                      <button onClick={() => { setAddRoomForm({ roomNumber: "", floor: "1", roomType: "Double", acType: "AC", totalBeds: "2", isPwDAccessible: false }); setShowAddRoom(true); }} className="btn-primary text-sm px-4 py-2.5 rounded-[10px]">
+                        + Add Room to {selectedHostel.code}
+                      </button>
+                    </div>
                   </div>
 
                   {roomsLoading ? (
@@ -1330,7 +1457,7 @@ export default function AdminDashboard() {
                               <div>
                                 <span className="font-black text-base text-stone-900">Room {room.roomNumber}</span>
                                 <p className="text-[11px] text-stone-400">Floor {room.floor}</p>
-                              </div>
+                            </div>
                               <button
                                 onClick={() => setDeleteConfirmation({ type: "room", item: room })}
                                 className="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 text-xs flex items-center justify-center transition-colors"
@@ -1344,6 +1471,74 @@ export default function AdminDashboard() {
                               {room.isPwDAccessible && (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-100">Accessible</span>
                               )}
+                              {room.isUnderMaintenance && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200">Maintenance</span>
+                              )}
+                              {room.isBlocked && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-red-100 text-red-800 border border-red-200">Blocked</span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 mb-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch(`${API}/rooms/${room._id}`, {
+                                    method: "PATCH",
+                                    headers: getAdminHeaders(true),
+                                    body: JSON.stringify({ isUnderMaintenance: !room.isUnderMaintenance }),
+                                  });
+                                  const d = await res.json().catch(() => ({}));
+                                  if (d.success) {
+                                    setHostelRooms((prev) => prev.map((r) => (r._id === room._id ? { ...r, isUnderMaintenance: !room.isUnderMaintenance } : r)));
+                                    showToast(d.message, "success");
+                                  }
+                                }}
+                                className="text-[10px] font-bold px-2 py-1 rounded border border-stone-200 bg-stone-50 text-stone-700 hover:bg-amber-50"
+                              >
+                                {room.isUnderMaintenance ? "Clear Maint." : "Maintenance"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch(`${API}/rooms/${room._id}`, {
+                                    method: "PATCH",
+                                    headers: getAdminHeaders(true),
+                                    body: JSON.stringify({ isBlocked: !room.isBlocked }),
+                                  });
+                                  const d = await res.json().catch(() => ({}));
+                                  if (d.success) {
+                                    setHostelRooms((prev) => prev.map((r) => (r._id === room._id ? { ...r, isBlocked: !room.isBlocked } : r)));
+                                    showToast(d.message, "success");
+                                  }
+                                }}
+                                className="text-[10px] font-bold px-2 py-1 rounded border border-stone-200 bg-stone-50 text-stone-700 hover:bg-red-50"
+                              >
+                                {room.isBlocked ? "Unblock" : "Block Room"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const rent = window.prompt("Semester rent (INR):", String(room.rentPerSemester || 95000));
+                                  if (rent === null) return;
+                                  const assetsStr = window.prompt("Furniture & room assets (comma-separated):", (room.assets || ["Bed", "Study Table", "Chair", "Wardrobe"]).join(", "));
+                                  const res = await fetch(`${API}/rooms/${room._id}`, {
+                                    method: "PATCH",
+                                    headers: getAdminHeaders(true),
+                                    body: JSON.stringify({
+                                      rentPerSemester: Number(rent) || room.rentPerSemester,
+                                      assets: assetsStr ? assetsStr.split(",").map((s) => s.trim()).filter(Boolean) : room.assets,
+                                    }),
+                                  });
+                                  const d = await res.json().catch(() => ({}));
+                                  if (d.success) {
+                                    setHostelRooms((prev) => prev.map((r) => (r._id === room._id ? { ...r, ...d.data } : r)));
+                                    showToast(d.message, "success");
+                                  }
+                                }}
+                                className="text-[10px] font-bold px-2 py-1 rounded border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
+                              >
+                                Price / Assets
+                              </button>
                             </div>
                           </div>
                           <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs">
@@ -1374,7 +1569,73 @@ export default function AdminDashboard() {
                 <h2 className="text-lg font-bold text-stone-900">Student Room Applications Queue</h2>
                 <p className="text-xs text-stone-500 mt-0.5">Review student profiles, verify CGPA, allocate rooms, or export official CSV report.</p>
               </div>
-              <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ids = applications.filter((a) => ["SUBMITTED", "CORRECTION_REQUIRED"].includes(a.status)).map((a) => a._id);
+                    if (ids.length === 0) return showToast("No pending applications to approve.", "info");
+                    const res = await fetch(`${API}/applications/bulk-action`, {
+                      method: "POST",
+                      headers: getAdminHeaders(true),
+                      body: JSON.stringify({ action: "APPROVE_REVIEW", applicationIds: ids }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    if (d.success) {
+                      setApplications((prev) => prev.map((a) => (ids.includes(a._id) ? { ...a, status: "UNDER_REVIEW" } : a)));
+                    }
+                    showToast(d.message || "Bulk review approval complete", d.success ? "success" : "error");
+                  }}
+                  className="text-xs font-bold px-3 py-2 rounded-xl border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"
+                >
+                  Bulk Approve Review
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ids = applications.filter((a) => ["SUBMITTED", "UNDER_REVIEW"].includes(a.status)).map((a) => a._id);
+                    if (ids.length === 0) return showToast("No pending applications to verify.", "info");
+                    const res = await fetch(`${API}/applications/bulk-action`, {
+                      method: "POST",
+                      headers: getAdminHeaders(true),
+                      body: JSON.stringify({ action: "VERIFY_DOCS", applicationIds: ids }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    showToast(d.message || "Bulk document verification complete", d.success ? "success" : "error");
+                  }}
+                  className="text-xs font-bold px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                >
+                  Bulk Verify Docs
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch(`${API}/applications/duplicates`, { headers: getAdminHeaders() });
+                    const d = await res.json().catch(() => ({}));
+                    showToast(d.count > 0 ? `Found ${d.count} duplicate roll number(s)!` : "No duplicate applications detected.", d.count > 0 ? "error" : "success");
+                  }}
+                  className="text-xs font-bold px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                >
+                  Check Duplicates
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const msg = window.prompt("Send broadcast notice to all filtered students:");
+                    if (!msg) return;
+                    const ids = applications.map((a) => a._id);
+                    const res = await fetch(`${API}/applications/bulk-action`, {
+                      method: "POST",
+                      headers: getAdminHeaders(true),
+                      body: JSON.stringify({ action: "NOTIFY", applicationIds: ids, message: msg }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    showToast(d.message || "Notifications sent", "success");
+                  }}
+                  className="text-xs font-bold px-3 py-2 rounded-xl border border-stone-300 bg-white text-stone-800 hover:bg-stone-50"
+                >
+                  Notify Students
+                </button>
                 <button
                   type="button"
                   onClick={handleExportCsv}
@@ -1383,7 +1644,7 @@ export default function AdminDashboard() {
                   Export CSV Report
                 </button>
                 <div className="filter-bar overflow-x-auto">
-                  {["ALL", "SUBMITTED", "UNDER_REVIEW", "ALLOCATED", "REJECTED"].map((s) => (
+                  {["ALL", "SUBMITTED", "UNDER_REVIEW", "WAITLISTED", "CORRECTION_REQUIRED", "ALLOCATED", "REJECTED"].map((s) => (
                     <button key={s} onClick={() => setAppStatusFilter(s)} className={`filter-tab whitespace-nowrap ${appStatusFilter === s ? "active" : ""}`}>
                       {s}
                     </button>
@@ -1404,9 +1665,9 @@ export default function AdminDashboard() {
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
-                  { id: "ALL", label: "All Wings" },
-                  { id: "Male", label: "Boys Hostels (BH)" },
-                  { id: "Female", label: "Girls Hostels (GH)" },
+                  ...(!wardenScope ? [{ id: "ALL", label: "All Wings" }] : []),
+                  ...(!wardenScope || wardenScope === "Male" ? [{ id: "Male", label: "Boys Hostels (BH)" }] : []),
+                  ...(!wardenScope || wardenScope === "Female" ? [{ id: "Female", label: "Girls Hostels (GH)" }] : []),
                 ].map((w) => (
                   <button
                     key={w.id}
@@ -1550,10 +1811,50 @@ export default function AdminDashboard() {
         {/* ══ TAB 4: SMART ALLOCATION ══ */}
         {tab === "smart-allocation" && (
           <div>
-            <div className="mb-6">
-              <h2 className="text-lg font-bold text-stone-900">Smart Allocation System</h2>
-              <p className="text-xs text-stone-500 mt-0.5">Automated preference-based room allocation with gender verification (BH for Boys, GH for Girls), friend grouping, and CGPA priority.</p>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-stone-900">Smart Allocation System</h2>
+                <p className="text-xs text-stone-500 mt-0.5">Automated preference-based room allocation with gender verification, alternate hostel fallback, friend grouping, waitlist handling, and CGPA priority.</p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await fetch(`${API}/allocations/simulate`, { headers: getAdminHeaders() });
+                  const d = await res.json().catch(() => ({}));
+                  if (d.success && d.data) {
+                    setSimReport(d.data);
+                    showToast(`Simulation: ${d.data.totalApplications} applications · ${d.data.availableBeds} available beds · ${d.data.eligibleForAllocation} eligible · ${d.data.waitlisted} waitlisted`, "success");
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl border border-orange-300 bg-orange-50 text-orange-900 text-xs font-bold hover:bg-orange-100"
+              >
+                Run Capacity Simulation
+              </button>
             </div>
+
+            {simReport && (
+              <div className="mb-6 rounded-2xl border border-orange-200 bg-orange-50/60 p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-extrabold text-stone-900">Smart Allocation Simulation (Dry Run)</h3>
+                  <button type="button" onClick={() => setSimReport(null)} className="text-xs font-bold text-stone-500">Dismiss</button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="rounded-xl bg-white border border-stone-200 p-3"><div className="text-stone-500">Applications</div><div className="text-xl font-black text-stone-900">{simReport.totalApplications}</div></div>
+                  <div className="rounded-xl bg-white border border-stone-200 p-3"><div className="text-stone-500">Available Beds</div><div className="text-xl font-black text-blue-700">{simReport.availableBeds}</div></div>
+                  <div className="rounded-xl bg-white border border-emerald-200 p-3"><div className="text-emerald-700">Eligible for Allocation</div><div className="text-xl font-black text-emerald-700">{simReport.eligibleForAllocation}</div></div>
+                  <div className="rounded-xl bg-white border border-amber-200 p-3"><div className="text-amber-700">Waitlisted</div><div className="text-xl font-black text-amber-700">{simReport.waitlisted}</div></div>
+                </div>
+                {simReport.byHostel?.length > 0 && (
+                  <div className="flex flex-wrap gap-2 text-[11px]">
+                    {simReport.byHostel.map((h) => (
+                      <span key={h.code} className="px-2.5 py-1 rounded-lg bg-white border border-stone-200 font-semibold text-stone-700">
+                        {h.code}: {h.demand} demand / {h.freeBeds} free {h.overflow > 0 ? `(overflow ${h.overflow} → fallback)` : ""}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid md:grid-cols-3 gap-5 mb-8">
               {[
@@ -1628,11 +1929,12 @@ export default function AdminDashboard() {
                 <select
                   value={smartScopeWing}
                   onChange={(e) => setSmartScopeWing(e.target.value)}
-                  className="text-xs font-semibold px-3 py-2.5 rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] text-slate-700"
+                  disabled={Boolean(wardenScope)}
+                  className="text-xs font-semibold px-3 py-2.5 rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] text-slate-700 disabled:opacity-80"
                 >
-                  <option value="ALL">All Wings (Boys BH + Girls GH)</option>
-                  <option value="Male">Boys Wing Only (BH)</option>
-                  <option value="Female">Girls Wing Only (GH)</option>
+                  {!wardenScope && <option value="ALL">All Wings (Boys BH + Girls GH)</option>}
+                  {(!wardenScope || wardenScope === "Male") && <option value="Male">Boys Wing Only (BH)</option>}
+                  {(!wardenScope || wardenScope === "Female") && <option value="Female">Girls Wing Only (GH)</option>}
                 </select>
                 <select
                   value={smartScopeHostel}
@@ -1708,14 +2010,6 @@ export default function AdminDashboard() {
         )}
 
         {/* ══ TAB 5: FLOOR-WISE OCCUPANCY HEATMAP (WEEK 13) ══ */}
-        {tab === "tour" && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">LPU Campus Virtual Tour</h2><p className="text-xs text-slate-500">Open the same interactive campus tour available in the student portal.</p></div><a href="https://iviewd.com/lpu2/" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-bold text-orange-800">Open tour in new tab</a></div>
-            <div className="overflow-hidden rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9]"><iframe src="https://iviewd.com/lpu2/" title="LPU campus virtual tour" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="h-[72vh] min-h-[520px] w-full" /></div>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{hostels.map((h) => <article key={h._id || h.code} className="overflow-hidden rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9]"><img src={h.imageUrl || (h.genderAllowed === "Female" ? "/images/lpu/girls-hostel.webp" : "/images/lpu/boys-hostel.webp")} alt={h.name} className="h-36 w-full object-cover" /><div className="p-4"><div className="flex items-center justify-between gap-2"><h3 className="font-extrabold text-slate-900">{h.code} · {h.name}</h3><span className="rounded-full bg-orange-50 px-2 py-1 text-[10px] font-bold text-orange-800">{h.genderAllowed === "Female" ? "Girls · GH" : "Boys · BH"}</span></div><p className="mt-1 text-xs text-slate-500">{h.campusLocation || "LPU Residential Campus"}</p></div></article>)}</div>
-          </div>
-        )}
-
         {tab === "floor-heatmap" && (
           <div>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
@@ -1742,8 +2036,8 @@ export default function AdminDashboard() {
             <div className="flex flex-wrap items-center gap-2 mb-4">
               {[
                 ...(!wardenScope ? [{ id: "ALL", label: "All Hostels (BH + GH)" }] : []),
-                { id: "Male", label: "Boys Hostels (BH)" },
-                { id: "Female", label: "Girls Hostels (GH)" },
+                ...(!wardenScope || wardenScope === "Male" ? [{ id: "Male", label: "Boys Hostels (BH)" }] : []),
+                ...(!wardenScope || wardenScope === "Female" ? [{ id: "Female", label: "Girls Hostels (GH)" }] : []),
               ].map((w) => (
                 <button
                   key={w.id}
@@ -1937,12 +2231,12 @@ export default function AdminDashboard() {
                                       <div className="font-extrabold text-sm text-slate-900">Room {rm.roomNumber}</div>
                                       <div className="text-[10px] font-bold text-slate-500">
                                         {rm.acType} · {rm.seaterLabel || `${rm.roomType} Seater`} · {rm.occupiedBeds}/{rm.totalBeds} allotted
-                                      </div>
-                                    </div>
+                            </div>
+                            </div>
                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                                       {(rm.occupiedBeds || 0) === 0 ? "Vacant" : (rm.occupiedBeds || 0) >= (rm.totalBeds || rm.capacity || 0) ? "Full" : "Partial"}
                                     </span>
-                                  </div>
+                            </div>
                                   <div className="space-y-1.5">
                                     <div className="flex flex-wrap gap-1">{[...new Set((rm.beds || []).filter((bed) => bed.isOccupied).map((bed) => bed.student?.category || "General"))].map((category) => <span key={category} className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[9px] font-bold text-sky-800">{category}</span>)}</div>
                                     {(rm.beds || []).map((b, bedIndex) => (
@@ -1959,11 +2253,11 @@ export default function AdminDashboard() {
                                             {b.isOccupied && b.student?.year ? ` · Year ${b.student.year}` : ""}
                                           </span>
                                           {b.isOccupied && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800">{b.student?.category || "General"}</span>}
-                                        </div>
-                                        {b.isOccupied ? <div className="flex shrink-0 gap-1"><button type="button" onClick={() => { setTab("applications"); setAppStatusFilter("ALL"); setAppSearch(b.student?.rollNo || b.occupiedBy?.rollNumber || ""); document.getElementById("admin-tabs-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="text-[10px] font-bold px-2 py-1 rounded-md bg-sky-50 text-sky-800 border border-sky-200">Application</button><button
+                            </div>
+                                        {b.isOccupied ? <div className="flex shrink-0 gap-1"><button type="button" onClick={() => { setTab("applications"); setAppStatusFilter("ALL"); setAppSearch(b.student?.rollNo || b.occupiedBy?.rollNumber || ""); document.getElementById("admin-tabs-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="text-[10px] font-bold px-2 py-1 rounded-md bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100">Profile / App</button><button type="button" onClick={() => { setTab("room-swaps"); document.getElementById("admin-tabs-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="text-[10px] font-bold px-2 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">Swap</button><button
                                           type="button"
                                           onClick={async () => {
-                                            if (!window.confirm(`Release Bed #${b.bedNumber} from ${b.occupiedBy?.rollNumber}?`)) return;
+                                            if (!window.confirm(`Release Bed ${b.bedCode || b.bedNumber} from ${b.occupiedBy?.rollNumber}?`)) return;
                                             const res = await fetch(`${API}/allocations/release`, {
                                               method: "POST",
                                               headers: getAdminHeaders(true),
@@ -1982,10 +2276,10 @@ export default function AdminDashboard() {
                                         >
                                           Vacate
                                         </button></div> : <button type="button" disabled={!b._id} onClick={() => openQuickAllot(rm, b)} className="text-[10px] font-bold px-2 py-1 rounded-md bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100 disabled:opacity-40">Quick Allot</button>}
-                                      </div>
+                            </div>
                                     ))}
-                                  </div>
-                                </div>
+                            </div>
+                            </div>
                               ))}
                           </div>
                         </div>
@@ -1996,142 +2290,90 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {heatmapFloorDetail && (
-              <div className="mt-6 bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-6 shadow-sm space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5DFD3]">
-                  <div>
-                    <h3 className="text-base font-extrabold text-slate-900">
-                      {heatmapFloorDetail.code} ({heatmapFloorDetail.name}) — Floor {heatmapFloorDetail.floor} Room &amp; Bed Inspector
-                    </h3>
-                  <p className="text-xs text-slate-500">Live occupied beds from MongoDB. Only rooms with student allotments are listed.</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setHeatmapFloorDetail(null)}
-                    className="text-xs font-bold px-3 py-1.5 rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] text-slate-700"
-                  >
-                    Close Inspector
-                  </button>
-                </div>
-
-                {heatmapFloorDetail.loading ? (
-                  <p className="text-xs text-slate-500 py-6 text-center">Loading live room &amp; bed records...</p>
-                ) : heatmapFloorDetail.rooms.filter((rm) => (rm.occupiedBeds || 0) > 0).length === 0 ? (
-                  <p className="text-xs text-slate-500 py-6 text-center">No students allotted on Floor {heatmapFloorDetail.floor}.</p>
-                ) : (
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {heatmapFloorDetail.rooms.filter((rm) => (rm.occupiedBeds || 0) > 0).map((rm) => (
-                      <div key={rm._id} className="rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] p-4 space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-extrabold text-sm text-slate-900">Room {rm.roomNumber}</span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-900">
-                            {rm.acType} · {rm.seaterLabel || `${rm.roomType} Seater`} · {rm.occupiedBeds} students
-                          </span>
-                        </div>
-                        <div className="space-y-1.5">
-                            {(rm.beds || []).filter((b) => b.isOccupied).map((b) => (
-                            <div
-                              key={b._id}
-                              className={`rounded-lg px-2.5 py-2 border text-xs flex items-center justify-between gap-2 ${
-                                b.isOccupied
-                                  ? "bg-emerald-50/80 border-emerald-200 text-emerald-950"
-                                  : "bg-[#FFFDF9] border-[#E5DFD3] text-slate-600"
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <span className="font-bold">Bed #{b.bedNumber}:</span>{" "}
-                                {b.isOccupied ? (
-                                  <span className="truncate font-semibold">
-                                    {b.occupiedBy?.name || "Student"} ({b.occupiedBy?.rollNumber})
-                                  </span>
-                                ) : null}
-                              </div>
-                              {b.isOccupied && (
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    if (!window.confirm(`Release Bed #${b.bedNumber} from ${b.occupiedBy?.rollNumber}?`)) return;
-                                    const res = await fetch(`${API}/allocations/release`, {
-                                      method: "POST",
-                                      headers: getAdminHeaders(true),
-                                      body: JSON.stringify({ bedId: b._id, reason: "Released by Warden from Heatmap" }),
-                                    });
-                                    const d = await res.json().catch(() => ({}));
-                                    if (res.ok && d.success) {
-                                      showToast(d.message || "Bed released.");
-                                      setHeatmapFloorDetail((prev) =>
-                                        prev
-                                          ? {
-                                              ...prev,
-                                              rooms: prev.rooms.map((r) =>
-                                                r._id === rm._id
-                                                  ? {
-                                                      ...r,
-                                                      availableBeds: (r.availableBeds || 0) + 1,
-                                                      beds: r.beds.map((bd) => (bd._id === b._id ? { ...bd, isOccupied: false, occupiedBy: null } : bd)),
-                                                    }
-                                                  : r
-                                              ),
-                                            }
-                                          : null
-                                      );
-                                    } else {
-                                      showToast(d.message || "Could not release bed.", "error");
-                                    }
-                                  }}
-                                  className="text-[10px] font-bold px-2 py-1 rounded-md bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 shrink-0"
-                                >
-                                  Release
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         )}
 
         {/* ══ TAB 6: ROOM SWAPS MANAGEMENT (WEEK 13) ══ */}
-        {tab === "room-swaps" && (
-          <div>
-            <div className="mb-6">
-              <h2 className="text-lg font-bold text-stone-900">Mutual Roommate &amp; Room Swap Approvals</h2>
-              <p className="text-xs text-stone-500 mt-0.5">
-                Review student room swap requests verified against gender policy and same-wing constraints.
-              </p>
+        {tab === "room-swaps" && (() => {
+          const pendingSwaps = roomSwaps.filter((s) => s.status === "PENDING").length;
+          const approvedSwaps = roomSwaps.filter((s) => ["APPROVED", "COMPLETED"].includes(s.status)).length;
+          const rejectedSwaps = roomSwaps.filter((s) => s.status === "REJECTED").length;
+          const visibleSwaps = roomSwaps.filter((s) => swapStatusFilter === "ALL" || s.status === swapStatusFilter);
+          return (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">Mutual Roommate &amp; Room Swap Approvals</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Review student room swap requests verified against gender policy and same-wing constraints. Approving swaps live beds in MongoDB.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {["ALL", "PENDING", "APPROVED", "COMPLETED", "REJECTED"].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setSwapStatusFilter(st)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                      swapStatusFilter === st ? "bg-[var(--primary)] text-white border-[var(--primary)]" : "bg-[#FFFDF9] text-slate-700 border-[#E5DFD3]"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
             </div>
-            {roomSwaps.length === 0 ? (
-              <div className="bg-white border border-[var(--border)] rounded-2xl p-12 text-center text-stone-500">
-                <div className="w-10 h-10 mx-auto mb-3 rounded-full bg-stone-100 flex items-center justify-center">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7h8M8 12h8M8 17h4" /></svg>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                { label: "Total Requests", value: roomSwaps.length, cls: "text-slate-900" },
+                { label: "Pending Review", value: pendingSwaps, cls: "text-amber-600" },
+                { label: "Approved / Executed", value: approvedSwaps, cls: "text-emerald-600" },
+                { label: "Rejected", value: rejectedSwaps, cls: "text-red-600" },
+              ].map((kpi) => (
+                <div key={kpi.label} className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-4 shadow-xs">
+                  <div className={`text-2xl font-black ${kpi.cls}`}>{kpi.value}</div>
+                  <div className="text-[11px] font-semibold text-slate-500 mt-1">{kpi.label}</div>
                 </div>
-                <p className="font-bold text-stone-800">No Active Room Swap Requests</p>
+              ))}
+            </div>
+
+            {visibleSwaps.length === 0 ? (
+              <div className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-12 text-center text-stone-500">
+                <p className="font-bold text-stone-800">No Room Swap Requests in {swapStatusFilter}</p>
                 <p className="text-xs mt-1">Student swap requests submitted from the Student Portal appear here for Warden approval.</p>
               </div>
             ) : (
               <div className="space-y-4">
-                {roomSwaps.map((sw) => (
-                  <div key={sw._id} className="bg-white border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2.5 mb-1">
-                        <span className="font-mono font-bold text-stone-900">{sw.requestedByName} ({sw.requestedByRoll})</span>
-                        <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
-                          sw.status === "APPROVED" ? "bg-green-100 text-green-800" :
+                {visibleSwaps.map((sw) => (
+                  <div key={sw._id} className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-extrabold text-sm text-slate-900">{sw.requestedByName}</span>
+                        <span className="font-mono text-xs text-slate-500">({sw.requestedByRoll})</span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${sw.requestedByGender === "Female" ? "bg-pink-100 text-pink-700" : "bg-blue-100 text-blue-700"}`}>
+                          {sw.requestedByGender === "Female" ? "Girls (GH)" : "Boys (BH)"}
+                        </span>
+                        <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold ${
+                          sw.status === "APPROVED" || sw.status === "COMPLETED" ? "bg-emerald-100 text-emerald-800" :
                           sw.status === "REJECTED" ? "bg-red-100 text-red-700" :
                           "bg-amber-100 text-amber-800"
                         }`}>{sw.status}</span>
                       </div>
-                      <p className="text-xs text-stone-600">
-                        Current: <strong>{sw.currentHostel} · Room {sw.currentRoom}</strong> &rarr; Target Student Roll: <strong>{sw.targetStudentRoll || "Any Compatible Peer"}</strong>
-                      </p>
-                      <p className="text-xs text-stone-500 mt-1">Reason: {sw.reason}</p>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                        <span className="rounded-lg bg-[#FBF8F3] border border-[#E5DFD3] px-2.5 py-1 font-semibold">
+                          From: {sw.currentHostel} · Room {sw.currentRoom}{sw.currentBedNumber ? ` · Bed ${sw.currentBedNumber}` : ""}
+                        </span>
+                        <span className="text-slate-400 font-bold">→</span>
+                        <span className="rounded-lg bg-orange-50/70 border border-orange-200 px-2.5 py-1 font-semibold text-orange-950">
+                          Target: {sw.targetStudentRoll ? `${sw.targetStudentName || "Peer"} (${sw.targetStudentRoll})` : sw.targetHostel || "Any Compatible Peer"}
+                          {sw.targetRoomType ? ` · ${sw.targetRoomType}` : ""}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">Reason: {sw.reason}</p>
+                      {sw.adminNotes && <p className="text-[11px] font-semibold text-emerald-700">Warden Note: {sw.adminNotes}</p>}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       {sw.status === "PENDING" && (
                         <>
                           <button
@@ -2140,17 +2382,18 @@ export default function AdminDashboard() {
                                 const res = await fetch(`${API}/room-swaps/${sw._id}/status`, {
                                   method: "PUT",
                                   headers: getAdminHeaders(true),
-                                  body: JSON.stringify({ status: "APPROVED", adminNotes: "Approved by Chief Warden" }),
+                                  body: JSON.stringify({ status: "APPROVED", adminNotes: "Approved by Warden" }),
                                 });
                                 const data = await res.json().catch(() => ({}));
                                 if (!res.ok || !data.success) return showToast(data.message || "Could not approve swap request.", "error");
+                                setRoomSwaps((prev) => prev.map((x) => (x._id === sw._id ? data.data : x)));
+                                showToast(data.message || `Swap request for ${sw.requestedByRoll} APPROVED`);
+                                if (hmBlockFilter !== "ALL") loadHeatmapRooms(hmBlockFilter, hmFloorFilter, hmCategoryFilter);
                               } catch (_) { return showToast("Network error while approving swap request.", "error"); }
-                              setRoomSwaps((prev) => prev.map((x) => (x._id === sw._id ? { ...x, status: "APPROVED" } : x)));
-                              showToast(`Swap request for ${sw.requestedByRoll} APPROVED`);
                             }}
                             className="btn-primary text-xs px-3.5 py-2 rounded-xl"
                           >
-                            Approve Swap
+                            Approve &amp; Execute Swap
                           </button>
                           <button
                             onClick={async () => {
@@ -2158,13 +2401,13 @@ export default function AdminDashboard() {
                                 const res = await fetch(`${API}/room-swaps/${sw._id}/status`, {
                                   method: "PUT",
                                   headers: getAdminHeaders(true),
-                                  body: JSON.stringify({ status: "REJECTED", adminNotes: "Rejected by Chief Warden" }),
+                                  body: JSON.stringify({ status: "REJECTED", adminNotes: "Rejected by Warden" }),
                                 });
                                 const data = await res.json().catch(() => ({}));
                                 if (!res.ok || !data.success) return showToast(data.message || "Could not reject swap request.", "error");
+                                setRoomSwaps((prev) => prev.map((x) => (x._id === sw._id ? data.data : x)));
+                                showToast(`Swap request REJECTED`, "error");
                               } catch (_) { return showToast("Network error while rejecting swap request.", "error"); }
-                              setRoomSwaps((prev) => prev.map((x) => (x._id === sw._id ? { ...x, status: "REJECTED" } : x)));
-                              showToast(`Swap request REJECTED`, "error");
                             }}
                             className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-red-600"
                           >
@@ -2178,17 +2421,90 @@ export default function AdminDashboard() {
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {/* ══ TAB 7: FEE PAYMENTS MANAGEMENT ══ */}
         {tab === "payments" && (
           <div>
-            <div className="mb-6">
-              <h2 className="text-lg font-bold text-stone-900">Hostel Fee Payments &amp; Verification</h2>
-              <p className="text-xs text-stone-500 mt-0.5">
-                Track student hostel &amp; mess fee transactions, verify payments, and review revenue totals.
-              </p>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-stone-900">Hostel Fee Payments &amp; Verification</h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Configure hostel fees, generate student invoices, send reminders, apply late penalties, process refunds, and verify payments.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = !showFeeConfig;
+                    setShowFeeConfig(next);
+                    if (next && feeConfigs.length === 0) {
+                      const r = await fetch(`${API}/payments/fee-config`, { headers: getAdminHeaders() });
+                      const d = await r.json().catch(() => ({}));
+                      if (d.success) setFeeConfigs(d.data || []);
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-xl border border-stone-300 bg-white text-stone-800 text-xs font-bold hover:bg-stone-50"
+                >
+                  {showFeeConfig ? "Hide Fee Config" : "Configure Hostel Fees"}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const roll = window.prompt("Enter Student Roll Number (8 digits) to generate fee invoice:");
+                    if (!roll) return;
+                    const res = await fetch(`${API}/payments/invoice`, {
+                      method: "POST",
+                      headers: getAdminHeaders(true),
+                      body: JSON.stringify({ studentRollNumber: roll }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    showToast(d.message || "Invoice generated", d.success ? "success" : "error");
+                    if (d.success && d.data) setPayments((prev) => [d.data, ...prev]);
+                  }}
+                  className="btn-primary text-xs px-3.5 py-2 rounded-xl font-bold"
+                >
+                  + Generate Student Invoice
+                </button>
+              </div>
             </div>
+
+            {showFeeConfig && (
+              <div className="mb-6 rounded-2xl border border-stone-200 bg-white p-5 space-y-3">
+                <h3 className="text-sm font-extrabold text-stone-900">Configured Hostel Fee Structure</h3>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  {feeConfigs.map((cfg) => (
+                    <div key={cfg.key} className="rounded-xl border border-stone-200 bg-stone-50 p-3 space-y-1.5">
+                      <div className="font-extrabold text-stone-900">{cfg.roomType} · {cfg.acType}</div>
+                      <div className="text-stone-600">Hostel: ₹{Number(cfg.hostelFee).toLocaleString("en-IN")}</div>
+                      <div className="text-stone-600">Mess: ₹{Number(cfg.messFee).toLocaleString("en-IN")} · Dep: ₹{Number(cfg.securityDeposit).toLocaleString("en-IN")}</div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const newHostelFee = window.prompt(`New annual hostel fee for ${cfg.key} (INR):`, String(cfg.hostelFee));
+                          if (!newHostelFee) return;
+                          const r = await fetch(`${API}/payments/fee-config`, {
+                            method: "POST",
+                            headers: getAdminHeaders(true),
+                            body: JSON.stringify({ ...cfg, hostelFee: Number(newHostelFee) }),
+                          });
+                          const d = await r.json().catch(() => ({}));
+                          if (d.success && d.data) {
+                            setFeeConfigs((prev) => prev.map((x) => (x.key === cfg.key ? d.data : x)));
+                            showToast(d.message, "success");
+                          }
+                        }}
+                        className="mt-1 px-2.5 py-1 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 font-bold"
+                      >
+                        Edit Fee
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
               {[
@@ -2261,7 +2577,17 @@ export default function AdminDashboard() {
                   });
                   const data = await res.json();
                   if (data.success) {
-                    setPayments((prev) => prev.map((x) => (x.paymentId === paymentId ? data.data : x)));
+                    setPayments((prev) => {
+                      const next = prev.map((x) => (x.paymentId === paymentId ? data.data : x));
+                      setPaymentSummary({
+                        totalCollected: next.filter((p) => p.status === "PAID" || p.status === "VERIFIED").reduce((s, p) => s + (p.totalAmount || 0), 0),
+                        verifiedCount: next.filter((p) => p.status === "VERIFIED").length,
+                        awaitingVerificationCount: next.filter((p) => p.status === "PAID").length,
+                        pendingCount: next.filter((p) => p.status === "PENDING").length,
+                        totalCount: next.length,
+                      });
+                      return next;
+                    });
                     showToast(`Payment ${paymentId} marked as ${status}`, "success");
                   } else {
                     showToast(data.message || "Failed to update payment", "error");
@@ -2292,7 +2618,7 @@ export default function AdminDashboard() {
                           Method: {p.paymentMethod} · Ref: {p.transactionRef || "—"}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {p.status !== "VERIFIED" && (
                           <button
                             type="button"
@@ -2303,12 +2629,63 @@ export default function AdminDashboard() {
                           </button>
                         )}
                         {p.status === "PENDING" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => updatePaymentStatus(p.paymentId, "PAID")}
+                              className="text-xs font-bold px-3 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700"
+                            >
+                              Mark Paid
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch(`${API}/payments/${p.paymentId}/remind`, { method: "POST", headers: getAdminHeaders(true) });
+                                const d = await res.json().catch(() => ({}));
+                                showToast(d.message || "Reminder sent", "success");
+                              }}
+                              className="text-xs font-bold px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800"
+                            >
+                              Remind
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch(`${API}/payments/${p.paymentId}/penalty`, {
+                                  method: "PATCH",
+                                  headers: getAdminHeaders(true),
+                                  body: JSON.stringify({ penalty: 500 }),
+                                });
+                                const d = await res.json().catch(() => ({}));
+                                if (d.success && d.data) {
+                                  setPayments((prev) => prev.map((x) => (x.paymentId === p.paymentId ? d.data : x)));
+                                  showToast(d.message, "success");
+                                }
+                              }}
+                              className="text-xs font-bold px-3 py-2 rounded-xl border border-stone-300 bg-stone-50 text-stone-700"
+                            >
+                              +₹500 Late Fee
+                            </button>
+                          </>
+                        )}
+                        {p.status === "REFUND_REQUESTED" && (
                           <button
                             type="button"
-                            onClick={() => updatePaymentStatus(p.paymentId, "PAID")}
-                            className="text-xs font-bold px-3.5 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700"
+                            onClick={async () => {
+                              const res = await fetch(`${API}/payments/${p.paymentId}/refund`, {
+                                method: "POST",
+                                headers: getAdminHeaders(true),
+                                body: JSON.stringify({ approve: true }),
+                              });
+                              const d = await res.json().catch(() => ({}));
+                              if (d.success && d.data) {
+                                setPayments((prev) => prev.map((x) => (x.paymentId === p.paymentId ? d.data : x)));
+                                showToast(d.message, "success");
+                              }
+                            }}
+                            className="text-xs font-bold px-3 py-2 rounded-xl bg-purple-600 text-white"
                           >
-                            Mark Paid
+                            Approve Refund
                           </button>
                         )}
                         {p.status !== "FAILED" && p.status !== "VERIFIED" && (
@@ -2445,7 +2822,7 @@ export default function AdminDashboard() {
                             {side.prof && (
                               <div className="text-[11px] text-slate-600">
                                 Sleep: {side.prof.sleepSchedule} · Study: {side.prof.studyHabits} · Clean: {side.prof.cleanliness}
-                              </div>
+                            </div>
                             )}
                             <div className="text-[11px] mt-1 font-semibold text-slate-700">
                               Application:{" "}
@@ -2467,7 +2844,7 @@ export default function AdminDashboard() {
                                   {liveSide.status === "ALLOCATED"
                                     ? `Allotted: ${liveSide.hostelName} · Floor ${liveSide.floor ?? "-"} · Room ${liveSide.roomNumber} · Bed #${liveSide.bedNumber} · ${liveSide.acType} ${liveSide.category}${liveSide.allotmentSource ? ` · ${liveSide.allotmentSource}` : ""}`
                                     : "Live status: waiting for room allotment"}
-                                </div>
+                            </div>
                               );
                             })()}
                           </div>
@@ -2485,11 +2862,41 @@ export default function AdminDashboard() {
         {tab === "mess" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900">Mess Plan Subscriptions &amp; Verification</h2>
-              <p className="text-xs text-slate-500">Review requests by hostel block, meal count, plan, and activate the selected dining subscription.</p>
+              <h2 className="text-lg font-extrabold text-slate-900">Block-Wise Mess Management &amp; Activation</h2>
+              <p className="text-xs text-slate-500">Each BH and GH block has its own mess. Filter by block, inspect meals per day, and activate to notify the student.</p>
             </div>
+            {messByBlock.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setMessBlockFilter("ALL")}
+                  className={`rounded-xl border p-3 text-left transition-all ${
+                    messBlockFilter === "ALL" ? "border-orange-500 bg-orange-50 ring-2 ring-orange-200" : "border-[#E5DFD3] bg-[#FFFDF9]"
+                  }`}
+                >
+                  <div className="text-xs font-extrabold text-slate-900">All Blocks</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{messSubs.length} requests</div>
+                </button>
+                {messByBlock.map((b) => (
+                  <button
+                    key={b.hostelCode}
+                    type="button"
+                    onClick={() => setMessBlockFilter(b.hostelCode)}
+                    className={`rounded-xl border p-3 text-left transition-all ${
+                      messBlockFilter === b.hostelCode ? "border-orange-500 bg-orange-50 ring-2 ring-orange-200" : "border-[#E5DFD3] bg-[#FFFDF9]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-extrabold text-slate-900">{b.hostelCode} Mess</span>
+                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${b.wing === "GH" ? "bg-pink-100 text-pink-700" : "bg-blue-100 text-blue-700"}`}>{b.wing}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 mt-1">{b.pendingCount} pending · <span className="text-emerald-700 font-bold">{b.activeCount} active</span></div>
+                  </button>
+                ))}
+              </div>
+            )}
             <label className="block max-w-sm text-xs font-bold text-slate-700">Filter requests by block
-              <select value={messBlockFilter} onChange={(e) => setMessBlockFilter(e.target.value)} className="mt-1 block w-full rounded-xl border border-[#E5DFD3] bg-white px-3 py-2"><option value="ALL">All blocks (BH and GH)</option>{[...new Set(messSubs.map((s) => s.hostelCode).filter(Boolean))].sort().map((code) => <option key={code} value={code}>{code}</option>)}</select>
+              <select value={messBlockFilter} onChange={(e) => setMessBlockFilter(e.target.value)} className="mt-1 block w-full rounded-xl border border-[#E5DFD3] bg-white px-3 py-2"><option value="ALL">All blocks ({wardenScope === "Male" ? "BH" : wardenScope === "Female" ? "GH" : "BH and GH"})</option>{[...new Set([...messByBlock.map((b) => b.hostelCode), ...messSubs.map((s) => s.hostelCode)].filter(Boolean))].sort().map((code) => <option key={code} value={code}>{code} Mess</option>)}</select>
             </label>
 
             {messSummary.length > 0 && (
@@ -2576,6 +2983,14 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {tab === "operations" && (
+          <AdminOperationsTab wardenScope={wardenScope} hostels={hostels} showToast={showToast} />
+        )}
+
+        {tab === "complaints" && (
+          <AdminComplaintsTab showToast={showToast} />
+        )}
+
       {/* ══ MODAL: QUICK ALLOT FROM HEATMAP VACANT BED ══ */}
       {quickAllot && (
         <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setQuickAllot(null)}>
@@ -2584,48 +2999,66 @@ export default function AdminDashboard() {
               <div>
                 <h3 className="text-base font-black text-slate-900">Quick Allot Vacant Bed</h3>
                 <p className="text-xs text-slate-500">
-                  {quickAllot.room.hostelCode} · Room {quickAllot.room.roomNumber} · Bed #{quickAllot.bed.bedNumber} · {quickAllot.room.acType} {quickAllot.room.seaterLabel || quickAllot.room.roomType}
+                  {quickAllot.room.hostelCode} · Room {quickAllot.room.roomNumber} · Bed {quickAllot.bed.bedCode || (/^\d+$/.test(String(quickAllot.bed.bedNumber)) ? String.fromCharCode(64 + Number(quickAllot.bed.bedNumber)) : quickAllot.bed.bedNumber)} · {quickAllot.room.acType} {quickAllot.room.seaterLabel || quickAllot.room.roomType}
                 </p>
               </div>
               <button onClick={() => setQuickAllot(null)} className="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
             </div>
             <div className="p-6 space-y-3 text-xs max-h-[70vh] overflow-y-auto">
+              <label className="flex items-center gap-2 font-semibold text-slate-700 bg-orange-50/70 border border-orange-200 rounded-xl px-3 py-2">
+                <input
+                  type="checkbox"
+                  checked={quickShowFallback}
+                  onChange={(e) => setQuickShowFallback(e.target.checked)}
+                />
+                <span>Include same-wing fallback applicants (when preferred block is full)</span>
+              </label>
               {(() => {
                 const wingGender = quickAllot.room.genderAllowed || (quickAllot.room.wing === "GH" ? "Female" : "Male");
-                const candidates = applications
-                  .filter((a) => ["SUBMITTED", "UNDER_REVIEW"].includes(a.status))
+                const pool = applications
+                  .filter((a) => ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"].includes(a.status))
                   .filter((a) => (a.gender || "") === wingGender || (!a.gender && wingGender))
-                  .filter((a) => {
-                    const p = a.preferences?.[0] || {};
-                    const sameBlock = !p.hostelCode || String(p.hostelCode).toUpperCase().replace(/-/g, "") === String(quickAllot.room.hostelCode).toUpperCase().replace(/-/g, "");
-                    const sameCat = !p.roomType || p.roomType === quickAllot.room.roomType;
-                    return sameBlock && sameCat;
-                  })
-                  .sort((a, b) => (b.cgpa || 0) - (a.cgpa || 0));
-                if (candidates.length === 0) {
-                  return <p className="text-slate-500 py-4 text-center">No pending application matches this block and category.</p>;
-                }
-                return candidates.slice(0, 25).map((a) => {
-                  const picked = quickApplicantId === a.applicationId;
-                  return (
-                    <button
-                      key={a._id}
-                      type="button"
-                      onClick={() => setQuickApplicantId(a.applicationId)}
-                      className={`w-full text-left rounded-xl border p-3 transition-all ${
-                        picked ? "border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-200" : "border-[#E5DFD3] bg-[#FBF8F3] hover:border-orange-300"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-slate-900">{a.studentName} ({a.studentRollNumber})</span>
-                        <span className="font-bold text-emerald-700">CGPA {a.cgpa}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-600 mt-1">
-                        #{a.applicationId} · {a.bookingMode === "group" ? "Group" : "Individual"} · {a.preferences?.[0]?.hostelCode} {a.preferences?.[0]?.roomType} {a.preferences?.[0]?.acPreference}
-                      </div>
-                    </button>
-                  );
+                  .sort((a, b) => (b.priorityScore || 0) - (a.priorityScore || 0) || (b.cgpa || 0) - (a.cgpa || 0));
+                const exact = pool.filter((a) => {
+                  const p = a.preferences?.[0] || {};
+                  const sameBlock = !p.hostelCode || String(p.hostelCode).toUpperCase().replace(/-/g, "") === String(quickAllot.room.hostelCode).toUpperCase().replace(/-/g, "");
+                  const sameCat = !p.roomType || p.roomType === quickAllot.room.roomType;
+                  return sameBlock && sameCat;
                 });
+                const candidates = quickShowFallback || exact.length === 0 ? pool : exact;
+                if (candidates.length === 0) {
+                  return <p className="text-slate-500 py-4 text-center">No pending or waitlisted application matches this wing.</p>;
+                }
+                return (
+                  <>
+                    {!quickShowFallback && exact.length === 0 && (
+                      <p className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                        No exact block/category match — showing same-wing alternate hostel fallback candidates.
+                      </p>
+                    )}
+                    {candidates.slice(0, 25).map((a) => {
+                      const picked = quickApplicantId === a.applicationId;
+                      return (
+                        <button
+                          key={a._id}
+                          type="button"
+                          onClick={() => setQuickApplicantId(a.applicationId)}
+                          className={`w-full text-left rounded-xl border p-3 transition-all ${
+                            picked ? "border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-200" : "border-[#E5DFD3] bg-[#FBF8F3] hover:border-orange-300"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold text-slate-900">{a.studentName} ({a.studentRollNumber})</span>
+                            <span className="font-bold text-emerald-700">CGPA {a.cgpa} · {a.status}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-600 mt-1">
+                            #{a.applicationId} · {a.bookingMode === "group" ? "Group" : "Individual"} · Pref: {a.preferences?.[0]?.hostelCode} {a.preferences?.[0]?.roomType} {a.preferences?.[0]?.acPreference}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </>
+                );
               })()}
               <div className="flex justify-end gap-2 pt-2 border-t border-[#E5DFD3]">
                 <button type="button" onClick={() => setQuickAllot(null)} className="px-4 py-2 rounded-xl border border-[#E5DFD3] font-bold text-slate-700">
@@ -2635,6 +3068,12 @@ export default function AdminDashboard() {
                   type="button"
                   disabled={!quickApplicantId}
                   onClick={async () => {
+                    const chosen = applications.find((a) => a.applicationId === quickApplicantId);
+                    const p = chosen?.preferences?.[0] || {};
+                    const differs =
+                      (p.hostelCode && String(p.hostelCode).toUpperCase().replace(/-/g, "") !== String(quickAllot.room.hostelCode).toUpperCase().replace(/-/g, "")) ||
+                      (p.roomType && p.roomType !== quickAllot.room.roomType) ||
+                      (p.acPreference && p.acPreference !== "Either" && p.acPreference !== quickAllot.room.acType);
                     const res = await fetch(`${API}/allocations/manual`, {
                       method: "POST",
                       headers: getAdminHeaders(true),
@@ -2642,6 +3081,7 @@ export default function AdminDashboard() {
                         applicationId: quickApplicantId,
                         roomId: quickAllot.room._id,
                         bedId: quickAllot.bed._id,
+                        ...(differs ? { overrideReason: "Alternate hostel/room fallback via Quick Allot" } : {}),
                       }),
                     });
                     const d = await res.json().catch(() => ({}));
@@ -2747,10 +3187,10 @@ export default function AdminDashboard() {
                               <div className="flex items-center justify-between font-bold text-slate-900">
                                 <span>{r.hostelCode} · Room {r.roomNumber} (Floor {r.floor}) · {r.acType} {r.roomType}</span>
                                 <span className="text-emerald-700">{vacantBeds.length} vacant</span>
-                              </div>
+                            </div>
                               <div className="text-[10px] text-slate-500 mt-0.5">
                                 {r.seaterLabel || `${r.totalBeds}-Seater`} · {r.occupiedBeds || 0}/{r.totalBeds} beds occupied
-                              </div>
+                            </div>
                               {isPicked && vacantBeds.length > 0 && (
                                 <div className="mt-2 flex flex-wrap gap-1.5">
                                   {vacantBeds.map((b) => (
@@ -2767,7 +3207,7 @@ export default function AdminDashboard() {
                                       Bed #{b.bedNumber}
                                     </button>
                                   ))}
-                                </div>
+                            </div>
                               )}
                             </div>
                           );
@@ -2953,6 +3393,67 @@ export default function AdminDashboard() {
                 {submitting ? "Adding Room…" : "Add Room to Inventory"}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ══ MODAL: APPLICATION DETAILS & AUDIT LOG ══ */}
+      {auditApp && (
+        <div className="modal-overlay" onClick={() => setAuditApp(null)}>
+          <div className="modal-card w-full max-w-xl bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5DFD3] bg-[#FBF8F3]">
+              <div>
+                <h3 className="text-base font-black text-slate-900">Application Details &amp; Audit History</h3>
+                <p className="text-xs text-slate-500">{auditApp.applicationId} · {auditApp.studentName} ({auditApp.studentRollNumber})</p>
+              </div>
+              <button onClick={() => setAuditApp(null)} className="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
+            </div>
+            <div className="p-6 space-y-4 text-xs max-h-[70vh] overflow-y-auto">
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-stone-50 border border-stone-200 p-3">
+                <div><span className="text-stone-500">Email:</span> <strong>{auditApp.studentEmail}</strong></div>
+                <div><span className="text-stone-500">Department:</span> <strong>{auditApp.department} (Yr {auditApp.year})</strong></div>
+                <div><span className="text-stone-500">CGPA:</span> <strong>{auditApp.cgpa}</strong></div>
+                <div><span className="text-stone-500">Category:</span> <strong>{auditApp.category || "General"}</strong></div>
+                <div><span className="text-stone-500">Priority Score:</span> <strong>{auditApp.priorityScore || 0}</strong></div>
+                <div><span className="text-stone-500">Status:</span> <strong>{auditApp.status}</strong></div>
+              </div>
+              {auditApp.correctionNote && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-900">
+                  <strong>Correction / Edit Note:</strong> {auditApp.correctionNote}
+                </div>
+              )}
+              <div>
+                <div className="font-extrabold text-stone-900 mb-1.5">Submitted Documents</div>
+                {(auditApp.documents || []).length === 0 ? (
+                  <p className="text-stone-500">No documents attached yet.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {auditApp.documents.map((doc, i) => (
+                      <div key={i} className="flex items-center justify-between rounded-lg border border-stone-200 bg-white px-3 py-2">
+                        <span>{doc.docType} — {doc.fileName}</span>
+                        <span className="font-bold text-emerald-700">{doc.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div>
+                <div className="font-extrabold text-stone-900 mb-1.5">Application Audit Trail</div>
+                {(auditApp.auditLogs || []).length === 0 ? (
+                  <p className="text-stone-500">Submitted on {new Date(auditApp.submittedAt || Date.now()).toLocaleString()}</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {auditApp.auditLogs.map((log, i) => (
+                      <div key={i} className="rounded-lg border border-stone-200 bg-white px-3 py-2">
+                        <div className="font-bold text-stone-900">{log.action} · <span className="text-stone-500 font-normal">{log.actor}</span></div>
+                        {log.note && <div className="text-stone-600">{log.note}</div>}
+                        <div className="text-[10px] text-stone-400">{log.timestamp ? new Date(log.timestamp).toLocaleString() : ""}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

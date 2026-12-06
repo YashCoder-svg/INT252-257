@@ -138,12 +138,22 @@ router.post("/subscribe", authMiddleware, async (req, res) => {
 // GET /api/mess/admin — Admin view all mess subscriptions
 router.get("/admin", adminMiddleware, async (req, res) => {
   try {
-    const requestedCode = String(req.query.hostelCode || "");
+    const requestedCode = String(req.query.hostelCode || "").trim();
     const filter = requestedCode && requestedCode !== "ALL" ? { hostelCode: requestedCode } : {};
+    const scopedHostels = await Hostel.find(
+      req.admin.scopeGender ? { genderAllowed: req.admin.scopeGender } : {}
+    )
+      .select("code name genderAllowed")
+      .sort({ code: 1 })
+      .lean();
     if (req.admin.scopeGender) {
-      const codes = (await Hostel.find({ genderAllowed: req.admin.scopeGender }).select("code").lean()).map((h) => h.code);
-      if (requestedCode && requestedCode !== "ALL" && !codes.includes(requestedCode)) return res.status(403).json({ success: false, message: "This warden can only view their hostel wing." });
-      filter.hostelCode = { $in: codes };
+      const codes = scopedHostels.map((h) => h.code);
+      if (requestedCode && requestedCode !== "ALL" && !codes.includes(requestedCode)) {
+        return res.status(403).json({ success: false, message: "This warden can only view their hostel wing." });
+      }
+      if (!requestedCode || requestedCode === "ALL") {
+        filter.hostelCode = { $in: codes };
+      }
     }
     const subs = await MessSubscription.find(filter).sort({ createdAt: -1 }).lean();
     const summary = MESS_PLANS.map((p) => ({
@@ -152,7 +162,18 @@ router.get("/admin", adminMiddleware, async (req, res) => {
       count: subs.filter((s) => s.planId === p.id && s.status !== "CANCELLED").length,
       activeCount: subs.filter((s) => s.planId === p.id && s.status === "ACTIVE").length,
     }));
-    res.json({ success: true, data: subs, summary });
+    const byBlock = scopedHostels.map((h) => {
+      const blockSubs = subs.filter((s) => s.hostelCode === h.code && s.status !== "CANCELLED");
+      return {
+        hostelCode: h.code,
+        hostelName: h.name,
+        wing: h.genderAllowed === "Female" ? "GH" : "BH",
+        totalCount: blockSubs.length,
+        pendingCount: blockSubs.filter((s) => s.status === "PENDING_VERIFICATION").length,
+        activeCount: blockSubs.filter((s) => s.status === "ACTIVE").length,
+      };
+    });
+    res.json({ success: true, data: subs, summary, byBlock });
   } catch (err) {
     res.status(500).json({ success: false, message: "Failed to load mess subscriptions." });
   }

@@ -209,6 +209,29 @@ router.post("/:id/rooms", adminMiddleware, async (req, res) => {
   }
 });
 
+// PATCH /api/hostels/:id — update hostel details, facilities, or wing
+router.patch("/:id", adminMiddleware, async (req, res) => {
+  try {
+    const hostel = await Hostel.findById(req.params.id);
+    if (!hostel) return res.status(404).json({ success: false, message: "Hostel not found." });
+    if (req.admin?.scopeGender && hostel.genderAllowed !== req.admin.scopeGender) {
+      return res.status(403).json({ success: false, message: "This warden can only edit hostels in their wing." });
+    }
+    const { name, campusLocation, amenities, description, genderAllowed } = req.body;
+    if (typeof name === "string" && name.trim()) hostel.name = name.trim();
+    if (typeof campusLocation === "string" && campusLocation.trim()) hostel.campusLocation = campusLocation.trim();
+    if (Array.isArray(amenities)) hostel.amenities = amenities;
+    if (typeof description === "string") hostel.description = description.trim();
+    if (genderAllowed && ["Male", "Female", "Co-ed"].includes(genderAllowed) && !req.admin?.scopeGender) {
+      hostel.genderAllowed = genderAllowed;
+    }
+    await hostel.save();
+    res.json({ success: true, message: `Hostel ${hostel.code} updated.`, data: hostel });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "Error updating hostel." });
+  }
+});
+
 // DELETE /api/hostels/:id  — delete hostel + all its rooms + beds
 router.delete("/:id", adminMiddleware, async (req, res) => {
   try {
