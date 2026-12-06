@@ -33,7 +33,6 @@ function buildAppByRoll(apps) {
   return map;
 }
 
-// Attach live occupant information (CGPA, category, source) to rooms/beds.
 function normalizeBedCode(value, index = 0) {
   const raw = String(value ?? "").trim().toUpperCase().replace(/^BED\s*#?/, "");
   if (/^[A-Z]$/.test(raw)) return raw;
@@ -84,7 +83,6 @@ function decorateRooms(rooms, bedsByRoom, appByRoll, studentByRoll = {}) {
   });
 }
 
-// GET /api/stats — public dashboard summary, 100% computed from live records.
 router.get("/", async (req, res) => {
   try {
     let scopeGender = null;
@@ -240,9 +238,6 @@ router.get("/", async (req, res) => {
   }
 });
 
-// GET /api/stats/allocation-board — Live grouped queue used by the Admin Applications view.
-// Groups pending applications by wing + block + seater category + AC so compatible peers and
-// vacant compatible rooms are shown side by side for same-room allotment.
 router.get("/allocation-board", adminMiddleware, async (req, res) => {
   try {
     const hostelsQuery = req.admin.scopeGender ? { genderAllowed: req.admin.scopeGender } : {};
@@ -400,7 +395,6 @@ router.get("/allocation-board", adminMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/stats/rooms — All rooms with live beds (admin manual/quick allotment).
 router.get("/rooms", adminMiddleware, async (req, res) => {
   try {
     const { wing, hostelId, hostelCode, roomType, acType, floor, onlyVacant } = req.query;
@@ -454,8 +448,6 @@ router.get("/rooms", adminMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/stats/heatmap — Floor-wise live occupancy (no synthetic percentages).
-// Also supports ?includeRooms=true (used by GET /api/admin/heatmap) to include rooms[] & beds[] per floor.
 async function handleHeatmap(req, res, includeRoomsDefault = false) {
   try {
     const includeRooms = includeRoomsDefault || req.query.includeRooms === "true";
@@ -530,7 +522,6 @@ async function handleHeatmap(req, res, includeRoomsDefault = false) {
 router.get("/heatmap", adminMiddleware, (req, res) => handleHeatmap(req, res, false));
 router.get("/admin-heatmap", adminMiddleware, (req, res) => handleHeatmap(req, res, true));
 
-// GET /api/stats/heatmap/floor-rooms?hostelId=...&floor=...&roomType=... — Live room & bed drilldown
 router.get("/heatmap/floor-rooms", adminMiddleware, async (req, res) => {
   try {
     const { hostelId, floor, roomType, acType } = req.query;
@@ -574,7 +565,6 @@ router.get("/heatmap/floor-rooms", adminMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/stats/export-csv — Exportable CSV Report for Chief Warden
 router.get("/export-csv", adminMiddleware, async (req, res) => {
   try {
     let applications = await Application.find().sort({ submittedAt: -1 }).lean();

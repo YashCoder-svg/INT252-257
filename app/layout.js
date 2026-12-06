@@ -16,7 +16,6 @@ export default function RootLayout({ children }) {
       <head>
         <meta charSet="UTF-8" />
       </head>
-      {/* Inter font loaded via CSS @import in globals.css */}
       <body className="antialiased bg-white text-stone-900">{children}</body>
     </html>
   )

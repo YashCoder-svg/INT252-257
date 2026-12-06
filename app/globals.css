@@ -1,16 +1,8 @@
-/* ═══════════════════════════════════════════════
-   LPU Hostel Portal — Global Styles
-   Theme: Clean Orange + White
-   No-slop: no glows, no gradients, no transforms on hover
-   ═══════════════════════════════════════════════ */
-
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* ── Design Tokens (Warm Cream + Light Grey + LPU Orange + Dark Slate) ── */
 :root {
   --primary:       #F97316;
   --primary-dark:  #EA580C;

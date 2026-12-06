@@ -576,7 +576,6 @@ export default function AdminDashboard() {
           "success"
         );
         
-        // Reload applications, hostels, heatmap, board, rooms, matching and live stats immediately
         try {
           const [appsRes, stRes, hmRes, boardRes, roomsRes, matchRes, hostelsRes] = await Promise.all([
             fetch(`${API}/applications`, { headers: getAdminHeaders() }).then((r) => r.json()),
@@ -610,7 +609,6 @@ export default function AdminDashboard() {
     setSubmitting(false);
   };
 
-  // Run smart allocation for one live same-block / same-category group.
   const handleRunSmartGroup = async (group) => {
     if (submitting || !group) return;
     setSubmitting(true);
@@ -693,7 +691,6 @@ export default function AdminDashboard() {
     setQuickShowFallback(false);
     setQuickAllot({ room, bed });
   };
-
 
   const filteredApps = applications.filter((app) => {
     if (appStatusFilter !== "ALL" && app.status !== appStatusFilter) return false;
@@ -1085,7 +1082,6 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {/* Analytics Row (100% Live DB Data) */}
         <div className="grid md:grid-cols-3 gap-6 mb-8">
           <div className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
@@ -2291,7 +2287,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ══ TAB 6: ROOM SWAPS MANAGEMENT (WEEK 13) ══ */}
         {tab === "room-swaps" && (() => {
           const pendingSwaps = roomSwaps.filter((s) => s.status === "PENDING").length;
           const approvedSwaps = roomSwaps.filter((s) => ["APPROVED", "COMPLETED"].includes(s.status)).length;
@@ -2422,7 +2417,6 @@ export default function AdminDashboard() {
           );
         })()}
 
-        {/* ══ TAB 7: FEE PAYMENTS MANAGEMENT ══ */}
         {tab === "payments" && (
           <div>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -2704,7 +2698,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ══ TAB: ROOMMATE MATCHING MANAGEMENT ══ */}
         {tab === "matching" && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2856,7 +2849,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ══ TAB: MESS MANAGEMENT ══ */}
         {tab === "mess" && (
           <div className="space-y-6">
             <div>
@@ -2989,7 +2981,6 @@ export default function AdminDashboard() {
           <AdminComplaintsTab showToast={showToast} />
         )}
 
-      {/* ══ MODAL: QUICK ALLOT FROM HEATMAP VACANT BED ══ */}
       {quickAllot && (
         <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setQuickAllot(null)}>
           <div className="modal-card w-full max-w-lg bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl overflow-hidden shadow-2xl">
@@ -3116,7 +3107,6 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* ══ MODAL: MANUAL ALLOCATION (SAME BLOCK, CATEGORY, SEATER & BED) ══ */}
       {manualAllotApp && (
         <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setManualAllotApp(null)}>
           <div className="modal-card w-full max-w-2xl bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl overflow-hidden shadow-2xl">
@@ -3409,7 +3399,6 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* ══ MODAL: APPLICATION DETAILS & AUDIT LOG ══ */}
       {auditApp && (
         <div className="modal-overlay" onClick={() => setAuditApp(null)}>
           <div className="modal-card w-full max-w-xl bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -3470,7 +3459,6 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* ══ MODAL: DELETE CONFIRM ══ */}
       {deleteConfirmation && (
         <div className="modal-overlay" onClick={() => setDeleteConfirmation(null)}>
           <div className="modal-card w-full max-w-sm p-7 text-center" onClick={(e) => e.stopPropagation()}>

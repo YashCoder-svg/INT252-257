@@ -48,7 +48,6 @@ function computeFeeBreakdown(application) {
   };
 }
 
-// GET /api/payments/my — Student's own payments and fee schedule
 router.get("/my", authMiddleware, async (req, res) => {
   try {
     const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -92,7 +91,6 @@ router.get("/my", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/payments/pay — Student submits a hostel fee payment
 router.post("/pay", authMiddleware, async (req, res) => {
   try {
     const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -175,7 +173,6 @@ router.post("/pay", authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/payments — Admin lists all student payments & summary stats
 router.get("/", adminMiddleware, async (req, res) => {
   try {
     const query = {};
@@ -222,7 +219,6 @@ router.get("/", adminMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/payments/:paymentId/status — Admin verifies or updates payment status
 router.patch("/:paymentId/status", adminMiddleware, async (req, res) => {
   try {
     const { status, remarks } = req.body || {};
@@ -287,7 +283,6 @@ router.patch("/:paymentId/status", adminMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/payments/fee-config — List configured hostel fee structures
 router.get("/fee-config", async (req, res) => {
   try {
     let configs = await FeeConfig.find().sort({ roomType: 1, acType: 1 }).lean();
@@ -310,7 +305,6 @@ router.get("/fee-config", async (req, res) => {
   }
 });
 
-// POST /api/payments/fee-config — Save/update a fee configuration
 router.post("/fee-config", adminMiddleware, async (req, res) => {
   try {
     const { roomType, acType, hostelFee, messFee, securityDeposit, latePenaltyPerDay, dueDateDays } = req.body;
@@ -337,7 +331,6 @@ router.post("/fee-config", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/payments/invoice — Admin generates a student fee invoice
 router.post("/invoice", adminMiddleware, async (req, res) => {
   try {
     const roll = String(req.body.studentRollNumber || "").trim().toUpperCase();
@@ -380,7 +373,6 @@ router.post("/invoice", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/payments/:paymentId/remind — Send payment reminder notification
 router.post("/:paymentId/remind", adminMiddleware, async (req, res) => {
   try {
     const p = await Payment.findOneAndUpdate(
@@ -402,7 +394,6 @@ router.post("/:paymentId/remind", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/payments/:paymentId/refund — Student requests refund or admin approves refund
 router.post("/:paymentId/refund", studentOrAdminMiddleware, async (req, res) => {
   try {
     const p = await Payment.findOne({ paymentId: req.params.paymentId });
@@ -426,7 +417,6 @@ router.post("/:paymentId/refund", studentOrAdminMiddleware, async (req, res) => 
   }
 });
 
-// PATCH /api/payments/:paymentId/penalty — Apply late payment penalty
 router.patch("/:paymentId/penalty", adminMiddleware, async (req, res) => {
   try {
     const penalty = Math.max(0, Number(req.body.penalty) || 500);

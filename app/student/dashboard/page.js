@@ -116,7 +116,6 @@ export default function StudentDashboard() {
   const [waitlistForm, setWaitlistForm] = useState({ hostelCode: "", roomType: "Double", reason: "" });
   const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
 
-  // UI/Theme & Engagement state
   const [showTour, setShowTour] = useState(false);
   const [tourStep, setTourStep] = useState(0);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -127,7 +126,6 @@ export default function StudentDashboard() {
   const [hostelQuery, setHostelQuery] = useState("");
   const [showHostelSuggest, setShowHostelSuggest] = useState(false);
 
-  // Live Inventory, Top-3 Ranked Preferences, 3-Step Tracker, Draft & Review Modal
   const [bookingStep, setBookingStep] = useState(2);
   const [rankedChoices, setRankedChoices] = useState(["", ""]);
   const [preferredRoommate, setPreferredRoommate] = useState("");
@@ -162,7 +160,6 @@ export default function StudentDashboard() {
     } catch (_) {}
   }, []);
 
-  // Auto-save booking draft
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -181,7 +178,6 @@ export default function StudentDashboard() {
     } catch (_) {}
   }, [selectedHostel, selectedCategory, rankedChoices, preferredFloor, preferredRoommate, quietStudy, bookingForm.specialAccommodations]);
 
-  // Fetch live room inventory for selected hostel + auto-refresh every 30s
   const fetchHostelInventory = async (hostel) => {
     if (!hostel?._id) return;
     setHostelInventory((prev) => ({ ...prev, loading: true }));
@@ -219,7 +215,6 @@ export default function StudentDashboard() {
     rec.start();
   };
 
-  // Apply gender from URL query param (?gender=Male|Female) or localStorage from Login page
   useEffect(() => {
     let detectedGender = "Male";
     let detectedRoll = "12304567";
@@ -466,7 +461,6 @@ export default function StudentDashboard() {
       }
     }
 
-    // Check live inventory availability when rooms are loaded
     if (hostelInventory.rooms.length > 0) {
       const targetAc = selectedCategory.ac ? "AC" : "Non-AC";
       const matchingAvailable = hostelInventory.rooms.filter(
@@ -596,7 +590,6 @@ export default function StudentDashboard() {
 
   return (
     <div className="min-h-screen bg-[#FBF8F3] text-slate-900">
-      {/* ── Navbar ── */}
       <nav className="sticky top-0 z-40 bg-[#FFFDF9]/95 backdrop-blur-md border-b border-[#E5DFD3] shadow-[0_1px_6px_rgba(15,23,42,0.05)] px-4 sm:px-6 h-16 py-2.5 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <LpuLogo size={36} showText={true} subtitle="Residential Booking · 2026-27" />
@@ -882,7 +875,6 @@ export default function StudentDashboard() {
                 })}
               </div>
 
-              {/* Actual Status Badges */}
               <div className="mt-4 pt-3.5 border-t border-orange-100 flex flex-wrap items-center gap-1.5">
                 {(() => {
                   const hasPendingApp = myApplications.some((a) => ["SUBMITTED", "UNDER_REVIEW"].includes(a.status));
@@ -952,7 +944,6 @@ export default function StudentDashboard() {
           return (
           <div className={isGroup ? "space-y-6" : ""}>
             {isGroup ? (
-              /* Light Cream Group Booking Header & 4-Step Stepper */
               <div className="rounded-2xl bg-gradient-to-r from-[#FFF9F0] via-[#FFFDF9] to-[#F8F0E4] text-slate-900 p-6 shadow-sm border border-[#EADBC5]">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
                   <div>
@@ -1246,7 +1237,6 @@ export default function StudentDashboard() {
                 })}
               </div>
 
-              {/* B. Live Room Availability Table for Selected Hostel */}
               {selectedHostel && (
                 <div className="mt-5 rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9] p-5 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1396,7 +1386,6 @@ export default function StudentDashboard() {
                 ? "bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-sm"
                 : "bg-white border border-orange-200/80 rounded-2xl overflow-hidden shadow-sm"
             }>
-              {/* Header Strip */}
               <div className="bg-gradient-to-r from-[#FFF7ED] via-[#FFFBF5] to-white px-6 py-4 border-b border-orange-200/70 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#EA580C] to-[#F97316] text-white font-black text-xs flex items-center justify-center shrink-0 shadow-sm shadow-orange-500/20">
@@ -1459,7 +1448,6 @@ export default function StudentDashboard() {
               )}
 
               <form onSubmit={handleSubmitBooking} className="space-y-5 smooth-fade-in">
-                {/* F. 3-Step Booking Progress Tracker */}
                 <div className="rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9] p-4 shadow-sm">
                   <div className="grid grid-cols-3 gap-3">
                     {[
@@ -1496,7 +1484,6 @@ export default function StudentDashboard() {
                   </div>
                 </div>
 
-                {/* Interactive Live Completeness, Smart Search & E. Dynamic Fee Calculator */}
                 {(() => {
                   const checks = [
                     !!selectedCategory,
@@ -1784,7 +1771,6 @@ export default function StudentDashboard() {
                   </div>
                 </div>
 
-                {/* Section 3: Separate Room Preference & Top-3 Ranked Hostel Choices */}
                 <div className="rounded-xl border border-[#E5DFD3] bg-[#FFFDF9] p-4 sm:p-5">
                   <div className="text-[11px] font-black uppercase tracking-wider text-slate-700 mb-3.5">
                     Room Preferences &amp; Top 3 Ranked Hostel Choices
@@ -1861,7 +1847,6 @@ export default function StudentDashboard() {
                   </div>
                 </div>
 
-                {/* Section 4: Verification Document Upload */}
                 <div className="rounded-xl border border-[#E5DFD3] bg-[#FFFDF9] p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="text-[11px] font-black uppercase tracking-wider text-slate-700">
@@ -1895,7 +1880,6 @@ export default function StudentDashboard() {
                   </div>
                 </div>
 
-                {/* Consent & Action Bar */}
                 <div className="rounded-xl p-4 border bg-orange-50/60 border-orange-200/70">
                   <label className="flex items-start gap-2.5 cursor-pointer">
                     <input
@@ -2139,9 +2123,6 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {/* ══════════════════════════════════════════
-            TAB: MATCHMAKER HUB
-        ══════════════════════════════════════════ */}
         {activeTab === "matchmaker" && (
           <MatchmakerHub
             studentRoll={bookingForm.studentRollNumber}
@@ -2155,14 +2136,8 @@ export default function StudentDashboard() {
 
         {activeTab === "room-swap" && <RoomSwapTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} studentGender={studentGender} />}
 
-        {/* ══════════════════════════════════════════
-            TAB: FEE & PAYMENTS
-        ══════════════════════════════════════════ */}
         {activeTab === "payments" && <PaymentsTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} />}
 
-        {/* ══════════════════════════════════════════
-            TAB: MESS SELECTION
-        ══════════════════════════════════════════ */}
         {activeTab === "mess" && <MessTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} studentGender={studentGender} />}
 
         {activeTab === "services" && (
@@ -2180,14 +2155,8 @@ export default function StudentDashboard() {
           />
         )}
 
-        {/* ══════════════════════════════════════════
-            TAB: HOSTEL TOUR
-        ══════════════════════════════════════════ */}
         {activeTab === "tour" && <HostelTourTab hostels={allHostels} studentGender={studentGender} onSelectHostel={(h) => { setSelectedHostel(h); setActiveTab("book"); }} />}
 
-        {/* ══════════════════════════════════════════
-            TAB: MY APPLICATIONS (TRACKER & ALLOTMENT LETTER)
-        ══════════════════════════════════════════ */}
         {activeTab === "my-applications" && (
           <div className="space-y-5 smooth-fade-in">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2264,7 +2233,6 @@ export default function StudentDashboard() {
                       key={app._id || app.applicationId}
                       className="glass-card rounded-2xl p-6 space-y-5"
                     >
-                      {/* Top Header */}
                       <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
                           <div className="flex items-center gap-2.5 flex-wrap">
@@ -2310,7 +2278,6 @@ export default function StudentDashboard() {
                         </div>
                       </div>
 
-                      {/* 4-Stage Visual Progress Tracker */}
                       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                         {stages.map((st) => (
                           <div
@@ -2337,7 +2304,6 @@ export default function StudentDashboard() {
                         ))}
                       </div>
 
-                      {/* Actual Allotment Banner (Only when ALLOCATED) */}
                       {isAllocated && (
                         <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex flex-wrap items-center justify-between gap-3">
                           <div className="text-xs text-emerald-900 space-y-1">
@@ -2362,14 +2328,12 @@ export default function StudentDashboard() {
                         </div>
                       )}
 
-                      {/* Rejection Reason if rejected */}
                       {isRejected && app.rejectionReason && (
                         <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-800">
                           <strong>Warden Remark:</strong> {app.rejectionReason}
                         </div>
                       )}
 
-                      {/* Submitted Preferences */}
                       {app.preferences?.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Preferences:</span>
@@ -2381,10 +2345,8 @@ export default function StudentDashboard() {
                         </div>
                       )}
 
-                      {/* Action Footer */}
                       <div className="pt-3 border-t border-[#E5DFD3] flex flex-wrap items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2">
-                          {/* Download Application Receipt */}
                           <button
                             type="button"
                             onClick={() => {
@@ -2417,7 +2379,6 @@ export default function StudentDashboard() {
                             Download Application Receipt
                           </button>
 
-                          {/* Cancel Application (if pending) */}
                           {isPending && (
                             <button
                               type="button"
@@ -2513,7 +2474,6 @@ export default function StudentDashboard() {
                           )}
                         </div>
 
-                        {/* Allotment Letter ONLY after Admin Allocation */}
                         {isAllocated ? (
                           <button
                             type="button"
@@ -2585,7 +2545,6 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      {/* Interactive Onboarding Walkthrough Modal */}
       {showTour && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="glass-card bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl smooth-fade-in">
@@ -2640,7 +2599,6 @@ export default function StudentDashboard() {
         </div>
       )}
 
-      {/* Feedback & Rating Modal */}
       {showFeedback && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="glass-card bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl smooth-fade-in">
@@ -2695,10 +2653,6 @@ export default function StudentDashboard() {
   );
 }
 
-
-// ═══════════════════════════════════════════════════════════════
-//  MATCHMAKER HUB COMPONENT
-// ═══════════════════════════════════════════════════════════════
 function MatchmakerHub({ studentRoll, studentGender, onSelectRoommate }) {
   const [profile, setProfile] = useState(null);
   const [matches, setMatches] = useState([]);
@@ -3706,9 +3660,6 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  MESS SELECTION COMPONENT
-// ═══════════════════════════════════════════════════════════════
 function MessTab({ studentRoll, studentName, studentGender }) {
   const [plans, setPlans] = useState([]);
   const [hostels, setHostels] = useState([]);
@@ -3862,7 +3813,6 @@ function MessTab({ studentRoll, studentName, studentGender }) {
         </div>
       )}
 
-      {/* Weekly Mess Menu & Student Feedback */}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9] p-5 space-y-2.5">
           <h3 className="text-sm font-extrabold text-slate-900">Weekly Mess Menu Highlights</h3>
@@ -3907,9 +3857,6 @@ function MessTab({ studentRoll, studentName, studentGender }) {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  HOSTEL TOUR COMPONENT
-// ═══════════════════════════════════════════════════════════════
 function HostelTourTab({ hostels, studentGender, onSelectHostel }) {
   const [filterWing, setFilterWing] = useState(studentGender === "Female" ? "Female" : "Male");
   const visible = (hostels || []).filter((h) => !filterWing || h.genderAllowed === filterWing);
@@ -4013,9 +3960,6 @@ function HostelTourTab({ hostels, studentGender, onSelectHostel }) {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  STUDENT FEE & PAYMENTS COMPONENT
-// ═══════════════════════════════════════════════════════════════
 function PaymentsTab({ studentRoll, studentName }) {
   const [payments, setPayments] = useState([]);
   const [pendingDues, setPendingDues] = useState([]);

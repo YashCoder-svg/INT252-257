@@ -80,9 +80,6 @@ async function rollbackAllocation({
   );
 }
 
-
-// GET /api/allocations/simulate
-// Preview smart allocation capacity, eligible count, and waitlist projection without mutating DB.
 router.get("/simulate", adminMiddleware, async (req, res) => {
   try {
     const appFilter = { status: { $in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"] } };
@@ -138,8 +135,6 @@ router.get("/simulate", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/allocations/run
-// Allocate rooms according to student preferences.
 router.post("/run", adminMiddleware, async (req, res) => {
 
   if (allocationRunInProgress) {
@@ -184,9 +179,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
     const applications = await Application.find(filter)
       .sort({ cgpa: -1, submittedAt: 1 });
 
-    // Preference-first ordering: students sharing the same wing, block, category and AC
-    // preference are processed together (highest CGPA first) so they fill the same room
-    // instead of being scattered into half-empty rooms.
     const prefGroupKey = (a) => {
       const p = a.preferences?.[0] || {};
       return [
@@ -241,7 +233,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
         continue;
       }
 
-      // Prevent duplicate active allocation for same student
       const alreadyAllocated = await Application.findOne({
         studentRollNumber: application.studentRollNumber,
         status: "ALLOCATED",
@@ -259,7 +250,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
       const preferences = [...(application.preferences || [])]
         .sort((a, b) => (a.priority || 1) - (b.priority || 1));
 
-      // Check for mutually accepted matchmaker partner or linked group members
       const acceptedPair = await FriendRequest.findOne({
         status: "accepted",
         $or: [
@@ -294,7 +284,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
 
       const cohortApps = [application, ...partnerApps];
 
-      // Try joint same-room allocation first if cohort > 1
       if (cohortApps.length > 1) {
         const primaryPref = preferences[0] || {};
         const primaryHostel = resolveHostelFromPref(primaryPref);
@@ -436,7 +425,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
         }
       }
 
-      // Build candidate preferences + fallback same-wing category search + any-room fallback
       const prefSteps = [...preferences];
       const primaryP = preferences[0] || {};
       const eligibleWingHostels = allActiveHostels.filter(
@@ -447,7 +435,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
         ? [primaryHostelObj, ...eligibleWingHostels.filter((h) => String(h._id) !== String(primaryHostelObj._id))]
         : eligibleWingHostels;
 
-      // Tier 2: Same roomType & AC in alternate same-gender hostels
       for (const fallbackHostel of eligibleWingHostels) {
         prefSteps.push({
           hostelId: fallbackHostel._id,
@@ -459,7 +446,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
           isFallback: true,
         });
       }
-      // Tier 3: Same roomType (any AC) across preferred + alternate hostels
       for (const fallbackHostel of orderedFallbackHostels) {
         prefSteps.push({
           hostelId: fallbackHostel._id,
@@ -471,7 +457,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
           isFallback: true,
         });
       }
-      // Tier 4: Any available room across preferred + alternate hostels
       for (const fallbackHostel of orderedFallbackHostels) {
         prefSteps.push({
           hostelId: fallbackHostel._id,
@@ -526,11 +511,8 @@ router.post("/run", adminMiddleware, async (req, res) => {
           roomQuery.isPwDAccessible = true;
         }
 
-        // Co-locate same-preference/same-block students by filling partially-occupied matching rooms first!
         const roomQueries = [roomQuery];
         if (roomQuery.isPwDAccessible) {
-          // Prefer accessible rooms, but fall back to any compatible room when none exist
-          // so an accessibility request never blocks the student permanently.
           const fallback = { ...roomQuery };
           delete fallback.isPwDAccessible;
           roomQueries.push(fallback);
@@ -884,8 +866,6 @@ router.get(
   }
 );
 
-// POST /api/allocations/allocate-pair
-// Atomically allocate two mutually-matched students into the same eligible room.
 router.post("/allocate-pair", adminMiddleware, async (req, res) => {
   try {
     const { friendRequestId, rollA, rollB, allowFallback = false } = req.body;
@@ -1070,8 +1050,6 @@ router.post("/allocate-pair", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/allocations/manual
-// Admin manual allocation of a specific application to a specific room/bed with strict integrity checks.
 router.post("/manual", adminMiddleware, async (req, res) => {
   try {
     const { applicationId, roomId, bedId, overrideReason } = req.body;
@@ -1091,7 +1069,6 @@ router.post("/manual", adminMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, message: `Cannot allot an application with status ${appDoc.status}.` });
     }
 
-    // One Student = At Most One Active Bed check across all applications
     const existingActive = await Application.findOne({
       studentRollNumber: appDoc.studentRollNumber,
       status: "ALLOCATED",
@@ -1114,7 +1091,6 @@ router.post("/manual", adminMiddleware, async (req, res) => {
     }
     if (req.admin.scopeGender && hostel.genderAllowed !== req.admin.scopeGender) return res.status(403).json({ success: false, message: "This warden can only allocate rooms in their hostel wing." });
 
-    // Enforce gender wing strictly
     if (hostel.genderAllowed && hostel.genderAllowed !== "Co-Ed" && hostel.genderAllowed !== appDoc.gender) {
       return res.status(400).json({
         success: false,
@@ -1128,7 +1104,6 @@ router.post("/manual", adminMiddleware, async (req, res) => {
       });
     }
 
-    // Enforce same seater & AC category unless overrideReason provided; allow alternate same-wing hostel with same category automatically
     const pref = appDoc.preferences?.[0] || {};
     const categoryMismatch = pref.roomType && room.roomType !== pref.roomType;
     const acMismatch = pref.acPreference && pref.acPreference !== "Either" && room.acType !== pref.acPreference;
@@ -1140,7 +1115,6 @@ router.post("/manual", adminMiddleware, async (req, res) => {
       });
     }
 
-    // Atomically lock Room & Bed
     const lockedRoom = await Room.findOneAndUpdate(
       { _id: room._id, availableBeds: { $gte: 1 }, $or: [{ occupancyGender: null }, { occupancyGender: appDoc.gender }] },
       { $inc: { availableBeds: -1 }, $set: { occupancyGender: appDoc.gender } },
@@ -1216,8 +1190,6 @@ router.post("/manual", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/allocations/release
-// Safely release / un-allot a bed and return the student's application to UNDER_REVIEW.
 router.post("/release", adminMiddleware, async (req, res) => {
   try {
     const { bedId, reason } = req.body;

@@ -4,7 +4,6 @@ const Notification = require("../models/Notification");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 
-// GET /api/notifications/my — Student notifications
 router.get("/my", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -22,7 +21,6 @@ router.get("/my", authMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/notifications/my/read-all — Mark all student notifications read
 router.patch("/my/read-all", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -36,7 +34,6 @@ router.patch("/my/read-all", authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/notifications/admin — Admin notifications
 router.get("/admin", adminMiddleware, async (req, res) => {
   try {
     let list = await Notification.find({ recipientRole: "admin" })
@@ -56,7 +53,6 @@ router.get("/admin", adminMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/notifications/admin/read-all — Mark all admin notifications read
 router.patch("/admin/read-all", adminMiddleware, async (req, res) => {
   try {
     await Notification.updateMany(

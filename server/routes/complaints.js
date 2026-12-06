@@ -6,7 +6,6 @@ const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
 
-// GET /api/complaints — List complaints + SLA & hotspot analytics
 router.get("/", studentOrAdminMiddleware, async (req, res) => {
   try {
     const filter = {};
@@ -26,7 +25,6 @@ router.get("/", studentOrAdminMiddleware, async (req, res) => {
       return { ...c, slaViolated: Boolean(c.slaViolated || overdue) };
     });
 
-    // Analytics: average resolution time & recurring facility hotspots
     const resolved = enriched.filter((c) => c.status === "RESOLVED" && typeof c.resolutionMinutes === "number");
     const avgResolutionHours = resolved.length > 0
       ? Number((resolved.reduce((s, c) => s + c.resolutionMinutes, 0) / resolved.length / 60).toFixed(1))
@@ -63,7 +61,6 @@ router.get("/", studentOrAdminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/complaints — Student submits a maintenance complaint
 router.post("/", authMiddleware, async (req, res) => {
   try {
     const { hostelCode, hostelName, roomNumber, category, title, description, priority } = req.body;
@@ -102,7 +99,6 @@ router.post("/", authMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/complaints/:id — Admin assigns staff, sets priority/deadline, escalates, or resolves
 router.patch("/:id", adminMiddleware, async (req, res) => {
   try {
     const doc = await Complaint.findById(req.params.id);
@@ -159,7 +155,6 @@ router.patch("/:id", adminMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/complaints/export — Export monthly complaint report CSV
 router.get("/export", adminMiddleware, async (req, res) => {
   try {
     const filter = {};

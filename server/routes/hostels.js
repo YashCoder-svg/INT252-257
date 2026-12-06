@@ -201,7 +201,6 @@ router.post("/:id/rooms", adminMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/hostels/:id — update hostel details, facilities, or wing
 router.patch("/:id", adminMiddleware, async (req, res) => {
   try {
     const hostel = await Hostel.findById(req.params.id);
@@ -224,7 +223,6 @@ router.patch("/:id", adminMiddleware, async (req, res) => {
   }
 });
 
-// DELETE /api/hostels/:id  — delete hostel + all its rooms + beds
 router.delete("/:id", adminMiddleware, async (req, res) => {
   try {
     const hostel = await Hostel.findById(req.params.id);

@@ -254,7 +254,6 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
     }
     if (req.admin?.scopeGender && appDoc.gender !== req.admin.scopeGender) return res.status(403).json({ success: false, message: "This warden can only manage applications in their hostel wing." });
 
-    // If an already ALLOCATED application is rejected or reopened, release its bed & capacity cleanly
     if (appDoc.status === "ALLOCATED" && status !== "ALLOCATED" && appDoc.assignedRoomId) {
       await Bed.updateMany(
         { roomId: appDoc.assignedRoomId, "occupiedBy.rollNumber": appDoc.studentRollNumber },
@@ -303,7 +302,6 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
       let room = null;
       let usedFallbackHostel = false;
 
-      // Pass 1: Preferred hostel + exact category; then fallback hostels with same category
       for (let i = 0; i < orderedHostels.length; i++) {
         const cand = orderedHostels[i];
         const q = { hostelId: cand._id, availableBeds: { $gt: 0 }, ...activeRoomFilter, ...genderFilter };
@@ -319,7 +317,6 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
         }
       }
 
-      // Pass 2: Any available room across preferred then fallback hostels
       if (!room) {
         for (let i = 0; i < orderedHostels.length; i++) {
           const cand = orderedHostels[i];
@@ -571,7 +568,6 @@ router.get("/:id/allotment-pass", studentOrAdminMiddleware, async (req, res) => 
   }
 });
 
-// PATCH /api/applications/:id/cancel — Student cancels their pending application
 router.patch("/:id/cancel", authMiddleware, async (req, res) => {
   try {
     const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -607,7 +603,6 @@ router.patch("/:id/cancel", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/applications/draft — Save or update a draft application
 router.post("/draft", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -654,7 +649,6 @@ router.post("/draft", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/applications/:id/withdraw — Student withdraws application (releases bed if allocated)
 router.post("/:id/withdraw", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -703,7 +697,6 @@ router.post("/:id/withdraw", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/applications/:id/edit-request — Student requests edit/correction
 router.post("/:id/edit-request", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -736,7 +729,6 @@ router.post("/:id/edit-request", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/applications/:id/check-in — Digital Check-In after hostel allocation
 router.post("/:id/check-in", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -762,7 +754,6 @@ router.post("/:id/check-in", authMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/applications/:id/verify-document — Admin verifies or rejects a student's document
 router.patch("/:id/verify-document", adminMiddleware, async (req, res) => {
   try {
     const appDoc = await Application.findById(req.params.id);
@@ -802,7 +793,6 @@ router.patch("/:id/verify-document", adminMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/applications/:id/priority — Admin sets priority score or requests correction
 router.patch("/:id/priority", adminMiddleware, async (req, res) => {
   try {
     const appDoc = await Application.findById(req.params.id);
@@ -841,7 +831,6 @@ router.patch("/:id/priority", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/applications/bulk-action — Bulk approve, verify docs, or send notifications
 router.post("/bulk-action", adminMiddleware, async (req, res) => {
   try {
     const { action, applicationIds, message, title } = req.body;
@@ -893,7 +882,6 @@ router.post("/bulk-action", adminMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/applications/duplicates — Detect duplicate applications by rollNumber or email
 router.get("/duplicates", adminMiddleware, async (req, res) => {
   try {
     const filter = {};

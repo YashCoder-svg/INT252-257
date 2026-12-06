@@ -71,7 +71,6 @@ export default function AdminLogin() {
       localStorage.setItem("lpu_admin_authenticated", "true");
       window.location.href = "/admin/dashboard";
     } catch (_) {
-      // Fallback verification for Vercel frontend-only deployment when Express API is not running
       const SEEDED_ADMINS = ["warden_bh", "warden_gh"];
       if (!SEEDED_ADMINS.includes(cleanId)) {
         setLoading(false);

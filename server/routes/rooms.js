@@ -40,7 +40,6 @@ router.get("/", async (req, res) => {
   }
 });
 
-// PATCH /api/rooms/:id — Update maintenance, blocking, pricing, capacity, or assets
 router.patch("/:id", adminMiddleware, async (req, res) => {
   try {
     const room = await Room.findById(req.params.id);
@@ -68,7 +67,6 @@ router.patch("/:id", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/rooms/bulk-generate — Auto-generate room numbers & beds for a floor
 router.post("/bulk-generate", adminMiddleware, async (req, res) => {
   try {
     const { hostelId, floor, startNumber, count, roomType, acType, rentPerSemester } = req.body;
@@ -124,7 +122,6 @@ router.post("/bulk-generate", adminMiddleware, async (req, res) => {
   }
 });
 
-// DELETE /api/rooms/:id
 router.delete("/:id", adminMiddleware, async (req, res) => {
   try {
     const room = await Room.findById(req.params.id);

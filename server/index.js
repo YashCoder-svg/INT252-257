@@ -286,7 +286,6 @@ async function ensureCategoryRoomsAndApplications() {
       }
     }
 
-    // Ensure any room missing Bed documents gets its Beds created
     const roomsWithoutBedsCheck = await Room.find({ hostelId: h._id }).lean();
     for (const rDoc of roomsWithoutBedsCheck) {
       const bCount = await Bed.countDocuments({ roomId: rDoc._id });
@@ -305,7 +304,6 @@ async function ensureCategoryRoomsAndApplications() {
       }
     }
 
-    // Sync hostel totalCapacity & availableCapacity from live rooms
     const hRooms = await Room.find({ hostelId: h._id }).lean();
     const totalCap = hRooms.reduce((s, r) => s + (r.totalBeds || 0), 0);
     const availCap = hRooms.reduce((s, r) => s + (r.availableBeds || 0), 0);
@@ -317,7 +315,6 @@ async function ensureCategoryRoomsAndApplications() {
     }
   }
 
-  // Repair any application with missing hostelCode or stale hostelId
   const hostelByName = {};
   const hostelByCode = {};
   for (const h of hostels) {
@@ -341,7 +338,6 @@ async function ensureCategoryRoomsAndApplications() {
     if (changed) await appDoc.save();
   }
 
-  // Ensure a realistic pending queue across Boys (BH1) and Girls (GH1) so Smart Allocation & Queue Grouping work immediately
   const pendingCount = await Application.countDocuments({ status: { $in: ["SUBMITTED", "UNDER_REVIEW"] } });
   if (pendingCount < 2 && hostelByCode["BH1"] && hostelByCode["GH1"]) {
     const samplePending = [

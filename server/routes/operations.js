@@ -6,7 +6,6 @@ const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
 
-// GET /api/operations/directory — Hostel rules, notices & emergency contacts
 router.get("/directory", async (req, res) => {
   try {
     const notices = await HostelOperation.find({ type: "ANNOUNCEMENT", status: "ACTIVE" })
@@ -39,7 +38,6 @@ router.get("/directory", async (req, res) => {
   }
 });
 
-// GET /api/operations — List operations (student sees own + active announcements; admin sees wing-scoped)
 router.get("/", studentOrAdminMiddleware, async (req, res) => {
   try {
     const filter = {};
@@ -62,7 +60,6 @@ router.get("/", studentOrAdminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/operations/student — Student submits gate pass, leave, late-entry, transfer, checkout, or lost-and-found
 router.post("/student", authMiddleware, async (req, res) => {
   try {
     const allowed = ["GATE_PASS", "LEAVE", "LATE_ENTRY", "TRANSFER", "CHECKOUT", "LOST_FOUND"];
@@ -102,7 +99,6 @@ router.post("/student", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/operations/admin — Admin logs visitor, incident, staff duty, announcement, or inspection checklist
 router.post("/admin", adminMiddleware, async (req, res) => {
   try {
     const allowed = ["VISITOR", "INCIDENT", "STAFF_DUTY", "ANNOUNCEMENT", "INSPECTION", "LOST_FOUND"];
@@ -143,7 +139,6 @@ router.post("/admin", adminMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/operations/:id/status — Admin approves/rejects/resolves an operation
 router.patch("/:id/status", adminMiddleware, async (req, res) => {
   try {
     const op = await HostelOperation.findById(req.params.id);

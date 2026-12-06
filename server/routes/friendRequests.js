@@ -11,7 +11,6 @@ const adminMiddleware = require("../middleware/adminMiddleware");
 
 let groupBookings = [];
 
-// GET /api/friend-requests/admin — Admin Roommate Matching Management
 router.get("/admin", adminMiddleware, async (req, res) => {
   try {
     let requests = await FriendRequest.find({}).sort({ createdAt: -1 }).lean();
@@ -113,7 +112,6 @@ router.get("/admin", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/friend-requests/send (Student)
 router.post("/send", authMiddleware, async (req, res) => {
   try {
     const { fromStudent, toStudent, receiverRollNumber, message, compatibilityScore } = req.body;
@@ -203,7 +201,6 @@ router.post("/send", authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/friend-requests/received/:rollNumber
 router.get("/received/:rollNumber", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.params.rollNumber || "").trim().toUpperCase();
@@ -219,7 +216,6 @@ router.get("/received/:rollNumber", authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/friend-requests/sent/:rollNumber
 router.get("/sent/:rollNumber", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.params.rollNumber || "").trim().toUpperCase();
@@ -230,7 +226,6 @@ router.get("/sent/:rollNumber", authMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/friend-requests/:id/:action (Student accepts or rejects)
 router.patch("/:id/:action", authMiddleware, async (req, res) => {
   try {
     const { id, action } = req.params;
@@ -292,7 +287,6 @@ router.patch("/:id/:action", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/friend-requests/group
 router.post("/group", authMiddleware, async (req, res) => {
   try {
     const { students, preferences } = req.body;
@@ -310,7 +304,6 @@ router.post("/group", authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/friend-requests/groups/:rollNumber
 router.get("/groups/:rollNumber", authMiddleware, async (req, res) => {
   try {
     const { rollNumber } = req.params;

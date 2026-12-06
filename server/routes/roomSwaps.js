@@ -185,9 +185,6 @@ router.post("/", authMiddleware, async (req, res) => {
   }
 });
 
-// @route   PUT /api/room-swaps/:id/status
-// @desc    Update room swap status & execute bed swap/move when approved
-// @access  Admin
 router.put("/:id/status", adminMiddleware, async (req, res) => {
   try {
     const { status, adminNotes, matchedWithRoll, matchedWithName } = req.body;

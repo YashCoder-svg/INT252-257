@@ -48,7 +48,6 @@ const MESS_PLANS = [
   },
 ];
 
-// GET /api/mess/plans — Public/authenticated mess plan catalog
 router.get("/plans", async (req, res) => {
   try {
     const gender = req.query.gender === "Female" ? "Female" : req.query.gender === "Male" ? "Male" : null;
@@ -59,7 +58,6 @@ router.get("/plans", async (req, res) => {
   }
 });
 
-// GET /api/mess/my — Student's current mess subscription
 router.get("/my", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -75,7 +73,6 @@ router.get("/my", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/mess/subscribe — Student selects/updates mess plan
 router.post("/subscribe", authMiddleware, async (req, res) => {
   try {
     const roll = String(req.user.rollNumber || "").trim().toUpperCase();
@@ -135,7 +132,6 @@ router.post("/subscribe", authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/mess/admin — Admin view all mess subscriptions
 router.get("/admin", adminMiddleware, async (req, res) => {
   try {
     const requestedCode = String(req.query.hostelCode || "").trim();
@@ -179,7 +175,6 @@ router.get("/admin", adminMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/mess/admin/:id/status — Admin activates or cancels a mess subscription
 router.patch("/admin/:id/status", adminMiddleware, async (req, res) => {
   try {
     const { status, remarks } = req.body;
