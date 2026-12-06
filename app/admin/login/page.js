@@ -71,7 +71,8 @@ export default function AdminLogin() {
       localStorage.setItem("lpu_admin_authenticated", "true");
       window.location.href = "/admin/dashboard";
     } catch (_) {
-      const SEEDED_ADMINS = ["admin_lpu", "admin@lpu.co.in", "warden_bh", "warden_gh"];
+      // Fallback verification for Vercel frontend-only deployment when Express API is not running
+      const SEEDED_ADMINS = ["warden_bh", "warden_gh"];
       if (!SEEDED_ADMINS.includes(cleanId)) {
         setLoading(false);
         setAuthError({
@@ -124,7 +125,7 @@ export default function AdminLogin() {
               <span className="text-orange-400">&amp; Roommate Matching</span>
             </h1>
             <p className="text-stone-300 text-xs leading-relaxed mb-6">
-              Administrative control center for Chief Warden and Block Wardens. Manage 12 hostel blocks, verify applications, run the 8-tier allocation engine, inspect floor heatmaps, and monitor system health.
+              Administrative control center for Boys Hostel and Girls Hostel Wardens. Manage 12+ hostel blocks, verify applications, run the 8-tier allocation engine, inspect floor heatmaps, and monitor operations.
             </p>
 
             <div className="space-y-2.5">
@@ -197,6 +198,35 @@ export default function AdminLogin() {
                 </p>
               </div>
             )}
+
+            <div className="mb-4 rounded-xl border border-stone-200 bg-stone-50 p-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-2">
+                Select Warden Role
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: "warden_bh", label: "Boys Warden", sub: "BH Only" },
+                  { id: "warden_gh", label: "Girls Warden", sub: "GH Only" },
+                ].map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      setFormData({ adminId: r.id, password: "adminpassword" });
+                      setAuthError(null);
+                    }}
+                    className={`rounded-lg border px-2.5 py-2 text-left transition-all ${
+                      formData.adminId === r.id
+                        ? "border-orange-500 bg-orange-50 text-orange-950"
+                        : "border-stone-200 bg-white text-stone-700 hover:border-orange-300"
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold">{r.label}</div>
+                    <div className="text-[10px] text-stone-500">{r.id} · {r.sub}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>

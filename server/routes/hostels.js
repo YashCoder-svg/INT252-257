@@ -9,7 +9,24 @@ router.get("/", async (req, res) => {
   try {
     const { gender, search } = req.query;
     const query = {};
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const jwt = require("jsonwebtoken");
+        const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026");
+        if (decoded.email === "warden_bh") query.genderAllowed = "Male";
+        if (decoded.email === "warden_gh") query.genderAllowed = "Female";
+      } catch (_) {}
+    }
     if (gender && gender !== "All") query.genderAllowed = gender;
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const jwt = require("jsonwebtoken");
+        const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026");
+        if (decoded.email === "warden_bh") query.genderAllowed = "Male";
+        if (decoded.email === "warden_gh") query.genderAllowed = "Female";
+      } catch (_) {}
+    }
     if (search) {
       query.$or = [
         { name: { $regex: search, $options: "i" } },
@@ -184,6 +201,30 @@ router.post("/:id/rooms", adminMiddleware, async (req, res) => {
   }
 });
 
+// PATCH /api/hostels/:id — update hostel details, facilities, or wing
+router.patch("/:id", adminMiddleware, async (req, res) => {
+  try {
+    const hostel = await Hostel.findById(req.params.id);
+    if (!hostel) return res.status(404).json({ success: false, message: "Hostel not found." });
+    if (req.admin?.scopeGender && hostel.genderAllowed !== req.admin.scopeGender) {
+      return res.status(403).json({ success: false, message: "This warden can only edit hostels in their wing." });
+    }
+    const { name, campusLocation, amenities, description, genderAllowed } = req.body;
+    if (typeof name === "string" && name.trim()) hostel.name = name.trim();
+    if (typeof campusLocation === "string" && campusLocation.trim()) hostel.campusLocation = campusLocation.trim();
+    if (Array.isArray(amenities)) hostel.amenities = amenities;
+    if (typeof description === "string") hostel.description = description.trim();
+    if (genderAllowed && ["Male", "Female", "Co-ed"].includes(genderAllowed) && !req.admin?.scopeGender) {
+      hostel.genderAllowed = genderAllowed;
+    }
+    await hostel.save();
+    res.json({ success: true, message: `Hostel ${hostel.code} updated.`, data: hostel });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "Error updating hostel." });
+  }
+});
+
+// DELETE /api/hostels/:id  — delete hostel + all its rooms + beds
 router.delete("/:id", adminMiddleware, async (req, res) => {
   try {
     const hostel = await Hostel.findById(req.params.id);

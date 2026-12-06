@@ -81,6 +81,11 @@ const ApplicationSchema = new mongoose.Schema(
       min: 0,
       max: 10
     },
+    category: {
+      type: String,
+      trim: true,
+      default: "General",
+    },
     preferences: {
       type: [PreferenceSchema],
       required: true,
@@ -131,14 +136,75 @@ const ApplicationSchema = new mongoose.Schema(
       default: "",
       trim: true
     },
+    assignedFloor: {
+      type: Number,
+      default: null
+    },
+    assignedRoomType: {
+      type: String,
+      default: "",
+      trim: true
+    },
+    assignedAcType: {
+      type: String,
+      default: "",
+      trim: true
+    },
+    allotmentSource: {
+      type: String,
+      default: "",
+      trim: true
+    },
     allocatedAt: {
       type: Date,
       default: null
     },
     status: {
       type: String,
-      enum: ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "ALLOCATED", "REJECTED"],
+      enum: ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "CORRECTION_REQUIRED", "WAITLISTED", "ALLOCATED", "REJECTED", "CANCELLED", "WITHDRAWN"],
       default: "SUBMITTED"
+    },
+    priorityScore: {
+      type: Number,
+      default: 0
+    },
+    correctionNote: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+    documents: {
+      type: [
+        {
+          docType: { type: String, trim: true, default: "ID Proof" },
+          fileName: { type: String, trim: true, default: "" },
+          fileData: { type: String, default: "" },
+          status: { type: String, enum: ["PENDING", "VERIFIED", "REJECTED"], default: "PENDING" },
+          verifiedBy: { type: String, default: "" },
+          verifiedAt: { type: Date, default: null },
+          remarks: { type: String, default: "" },
+        }
+      ],
+      default: []
+    },
+    checkedIn: {
+      type: Boolean,
+      default: false
+    },
+    checkedInAt: {
+      type: Date,
+      default: null
+    },
+    auditLogs: {
+      type: [
+        {
+          action: { type: String, required: true },
+          actor: { type: String, default: "System" },
+          note: { type: String, default: "" },
+          timestamp: { type: Date, default: Date.now },
+        }
+      ],
+      default: []
     },
     submittedAt: {
       type: Date,

@@ -8,6 +8,10 @@ const Hostel = require("./models/Hostel");
 const Student = require("./models/Student");
 const Auth = require("./models/Auth");
 const Admin = require("./models/Admin");
+const Block = require("./models/Block");
+const Room = require("./models/Room");
+const Bed = require("./models/Bed");
+const Application = require("./models/Application");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -113,6 +117,10 @@ app.use("/api/admin-auth", authLimiter);
 app.use("/api/hostels", require("./routes/hostels"));
 app.use("/api/applications", require("./routes/applications"));
 app.use("/api/stats", require("./routes/stats"));
+app.get("/api/admin/heatmap", (req, res, next) => {
+  req.url = "/admin-heatmap";
+  return require("./routes/stats")(req, res, next);
+});
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/admin-auth", require("./routes/adminAuth"));
 app.use("/api/rooms", require("./routes/rooms"));
@@ -121,6 +129,11 @@ app.use("/api/students", require("./routes/students"));
 app.use("/api/friend-requests", require("./routes/friendRequests"));
 app.use("/api/matchmaker", require("./routes/matchmaker"));
 app.use("/api/room-swaps", require("./routes/roomSwaps"));
+app.use("/api/payments", require("./routes/payments"));
+app.use("/api/notifications", require("./routes/notifications"));
+app.use("/api/mess", require("./routes/mess"));
+app.use("/api/operations", require("./routes/operations"));
+app.use("/api/complaints", require("./routes/complaints"));
 
 app.get("/api/health", (req, res) => {
   const samples = serverMetrics.latencySamples;
@@ -221,6 +234,232 @@ async function ensureAuthCredentials() {
   console.log("[Server] Verified default Student & Warden/Admin auth accounts.");
 }
 
+async function ensureCategoryRoomsAndApplications() {
+  const hostels = await Hostel.find().sort({ code: 1 });
+  const categorySpecs = [
+    { roomType: "Single", totalBeds: 1, floor: 1, nums: ["111", "112"] },
+    { roomType: "Double", totalBeds: 2, floor: 2, nums: ["211", "212", "213", "214"] },
+    { roomType: "Triple", totalBeds: 3, floor: 3, nums: ["311", "312"] },
+  ];
+
+  let addedRoomsCount = 0;
+  for (const h of hostels) {
+    if (h.code === "BH-10") continue;
+    for (const spec of categorySpecs) {
+      const existingCount = await Room.countDocuments({ hostelId: h._id, roomType: spec.roomType });
+      if (existingCount === 0) {
+        let block = await Block.findOne({ hostelId: h._id, code: `${h.code}-F${spec.floor}` });
+        if (!block) {
+          block = await Block.create({
+            hostelId: h._id,
+            name: `Floor ${spec.floor}`,
+            code: `${h.code}-F${spec.floor}`,
+            floorsCount: 1,
+          });
+        }
+        for (let idx = 0; idx < spec.nums.length; idx++) {
+          const acType = idx % 2 === 0 ? "AC" : "Non-AC";
+          const roomDoc = await Room.create({
+            blockId: block._id,
+            hostelId: h._id,
+            roomNumber: spec.nums[idx],
+            floor: spec.floor,
+            roomType: spec.roomType,
+            acType,
+            totalBeds: spec.totalBeds,
+            availableBeds: spec.totalBeds,
+            rentPerSemester: acType === "AC" ? 28000 : 20000,
+            isPwDAccessible: spec.floor === 1,
+          });
+          const bedDocs = [];
+          for (let b = 1; b <= spec.totalBeds; b++) {
+            bedDocs.push({
+              hostelId: h._id,
+              roomId: roomDoc._id,
+              bedNumber: String(b),
+              isOccupied: false,
+            });
+          }
+          await Bed.insertMany(bedDocs);
+          addedRoomsCount += 1;
+        }
+      }
+    }
+
+    // Ensure any room missing Bed documents gets its Beds created
+    const roomsWithoutBedsCheck = await Room.find({ hostelId: h._id }).lean();
+    for (const rDoc of roomsWithoutBedsCheck) {
+      const bCount = await Bed.countDocuments({ roomId: rDoc._id });
+      if (bCount === 0) {
+        const cap = rDoc.totalBeds || 1;
+        const missingBeds = [];
+        for (let b = 1; b <= cap; b++) {
+          missingBeds.push({
+            hostelId: h._id,
+            roomId: rDoc._id,
+            bedNumber: String(b),
+            isOccupied: false,
+          });
+        }
+        await Bed.insertMany(missingBeds);
+      }
+    }
+
+    // Sync hostel totalCapacity & availableCapacity from live rooms
+    const hRooms = await Room.find({ hostelId: h._id }).lean();
+    const totalCap = hRooms.reduce((s, r) => s + (r.totalBeds || 0), 0);
+    const availCap = hRooms.reduce((s, r) => s + (r.availableBeds || 0), 0);
+    if (h.totalCapacity !== totalCap || h.availableCapacity !== availCap) {
+      await Hostel.updateOne(
+        { _id: h._id },
+        { $set: { totalCapacity: totalCap, availableCapacity: availCap } }
+      );
+    }
+  }
+
+  // Repair any application with missing hostelCode or stale hostelId
+  const hostelByName = {};
+  const hostelByCode = {};
+  for (const h of hostels) {
+    hostelByName[h.name.toLowerCase()] = h;
+    hostelByCode[h.code.toUpperCase()] = h;
+  }
+  const appsToFix = await Application.find({ status: { $in: ["SUBMITTED", "UNDER_REVIEW"] } });
+  for (const appDoc of appsToFix) {
+    let changed = false;
+    for (const p of appDoc.preferences || []) {
+      const matched =
+        (p.hostelCode && hostelByCode[p.hostelCode.toUpperCase()]) ||
+        (p.hostelName && hostelByName[p.hostelName.toLowerCase()]);
+      if (matched && (String(p.hostelId) !== String(matched._id) || p.hostelCode !== matched.code)) {
+        p.hostelId = matched._id;
+        p.hostelCode = matched.code;
+        p.hostelName = matched.name;
+        changed = true;
+      }
+    }
+    if (changed) await appDoc.save();
+  }
+
+  // Ensure a realistic pending queue across Boys (BH1) and Girls (GH1) so Smart Allocation & Queue Grouping work immediately
+  const pendingCount = await Application.countDocuments({ status: { $in: ["SUBMITTED", "UNDER_REVIEW"] } });
+  if (pendingCount < 2 && hostelByCode["BH1"] && hostelByCode["GH1"]) {
+    const samplePending = [
+      {
+        applicationId: "APP-2026-20001",
+        studentRollNumber: "12345691",
+        studentName: "Kabir Malhotra",
+        studentEmail: "kabir.malhotra@student.lpu.co.in",
+        department: "Computer Science",
+        year: 2,
+        gender: "Male",
+        cgpa: 9.3,
+        bookingMode: "individual",
+        hostel: hostelByCode["BH1"],
+        roomType: "Double",
+        acPreference: "AC",
+      },
+      {
+        applicationId: "APP-2026-20002",
+        studentRollNumber: "12345692",
+        studentName: "Rohan Mehta",
+        studentEmail: "rohan.mehta@student.lpu.co.in",
+        department: "Computer Science",
+        year: 2,
+        gender: "Male",
+        cgpa: 8.9,
+        bookingMode: "individual",
+        hostel: hostelByCode["BH1"],
+        roomType: "Double",
+        acPreference: "AC",
+      },
+      {
+        applicationId: "APP-2026-20003",
+        studentRollNumber: "12345693",
+        studentName: "Ananya Verma",
+        studentEmail: "ananya.verma@student.lpu.co.in",
+        department: "Electronics",
+        year: 2,
+        gender: "Female",
+        cgpa: 9.4,
+        bookingMode: "individual",
+        hostel: hostelByCode["GH1"],
+        roomType: "Double",
+        acPreference: "AC",
+      },
+      {
+        applicationId: "APP-2026-20004",
+        studentRollNumber: "12345694",
+        studentName: "Meera Nair",
+        studentEmail: "meera.nair@student.lpu.co.in",
+        department: "Information Technology",
+        year: 2,
+        gender: "Female",
+        cgpa: 8.7,
+        bookingMode: "individual",
+        hostel: hostelByCode["GH1"],
+        roomType: "Double",
+        acPreference: "AC",
+      },
+    ];
+    const passHash = await bcrypt.hash("password123", 10);
+    for (const sp of samplePending) {
+      const st = await Student.findOneAndUpdate(
+        { rollNumber: sp.studentRollNumber },
+        {
+          $setOnInsert: {
+            name: sp.studentName,
+            email: sp.studentEmail,
+            rollNumber: sp.studentRollNumber,
+            department: sp.department,
+            gender: sp.gender,
+            year: sp.year,
+            cgpa: sp.cgpa,
+            category: "General",
+          },
+        },
+        { upsert: true, new: true }
+      );
+      await Auth.updateOne(
+        { rollNumber: sp.studentRollNumber },
+        { $setOnInsert: { rollNumber: sp.studentRollNumber, passwordHash: passHash } },
+        { upsert: true }
+      );
+      const existsApp = await Application.findOne({ studentRollNumber: sp.studentRollNumber, status: { $ne: "CANCELLED" } });
+      if (!existsApp) {
+        await Application.create({
+          applicationId: sp.applicationId,
+          studentId: st._id,
+          studentRollNumber: sp.studentRollNumber,
+          studentName: sp.studentName,
+          studentEmail: sp.studentEmail,
+          department: sp.department,
+          year: sp.year,
+          gender: sp.gender,
+          cgpa: sp.cgpa,
+          bookingMode: sp.bookingMode,
+          preferences: [
+            {
+              hostelId: sp.hostel._id,
+              hostelCode: sp.hostel.code,
+              hostelName: sp.hostel.name,
+              roomType: sp.roomType,
+              acPreference: sp.acPreference,
+              priority: 1,
+            },
+          ],
+          status: "SUBMITTED",
+          submittedAt: new Date(),
+        });
+      }
+    }
+  }
+
+  if (addedRoomsCount > 0) {
+    console.log(`[Server] Seeded ${addedRoomsCount} category rooms (Single/Double/Triple) across BH/GH hostels.`);
+  }
+}
+
 let initPromise = null;
 
 async function initBackend() {
@@ -236,6 +475,7 @@ async function initBackend() {
       } else {
         console.log(`[Server] Database contains ${count} hostels. Ensuring auth credentials...`);
         await ensureAuthCredentials();
+        await ensureCategoryRoomsAndApplications();
       }
     })().catch((err) => {
       initPromise = null;

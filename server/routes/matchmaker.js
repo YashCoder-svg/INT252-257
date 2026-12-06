@@ -3,6 +3,7 @@ const router = express.Router();
 const mongoose = require("mongoose");
 const RoommateProfile = require("../models/RoommateProfile");
 const Student = require("../models/Student");
+const Application = require("../models/Application");
 const authMiddleware = require("../middleware/authMiddleware");
 
 const DEFAULT_PEER_PROFILES = [
@@ -330,6 +331,19 @@ router.post("/find-matches/:roll", authMiddleware, async (req, res) => {
       isActive: true,
     });
 
+    const peerRolls = otherProfiles.map((p) => String(p.studentRoll).toUpperCase());
+    const peerApps = await Application.find({
+      studentRollNumber: { $in: peerRolls },
+      status: { $ne: "CANCELLED" },
+    })
+      .sort({ submittedAt: -1 })
+      .lean();
+    const peerAppMap = {};
+    for (const a of peerApps) {
+      const k = String(a.studentRollNumber).toUpperCase();
+      if (!peerAppMap[k]) peerAppMap[k] = a;
+    }
+
     const matches = otherProfiles.map((profile) => {
       let score = 35;
 
@@ -351,10 +365,18 @@ router.post("/find-matches/:roll", authMiddleware, async (req, res) => {
       score += Math.min(10, common * 4);
 
       const compatibilityScore = Math.min(98, Math.max(62, Math.round(score)));
+      const peerApp = peerAppMap[String(profile.studentRoll).toUpperCase()] || null;
+      const peerPref = peerApp?.preferences?.[0] || {};
 
       return {
         ...formatProfileOutput(profile),
         compatibilityScore,
+        allotmentStatus: peerApp?.status || "UNAPPLIED",
+        allottedHostel: peerApp?.status === "ALLOCATED" ? peerApp.assignedHostelName : "",
+        allottedRoom: peerApp?.status === "ALLOCATED" ? peerApp.assignedRoomNumber : "",
+        allottedBed: peerApp?.status === "ALLOCATED" ? peerApp.assignedBedNumber : "",
+        preferredHostel: peerPref.hostelCode || peerPref.hostelName || "",
+        preferredCategory: peerPref.roomType ? `${peerPref.roomType} ${peerPref.acPreference || "AC"}` : `${profile.preferredRoomType || "Double"} ${profile.acPreference || "AC"}`,
       };
     });
 

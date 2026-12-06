@@ -16,7 +16,8 @@ const studentOrAdminMiddleware = (req, res, next) => {
     const decoded = jwt.verify(token, jwtSecret);
 
     if (decoded.role === "admin" && decoded.adminId) {
-      req.admin = decoded;
+      const email = String(decoded.email || "").toLowerCase();
+      req.admin = { ...decoded, scopeGender: email === "warden_bh" ? "Male" : email === "warden_gh" ? "Female" : null, isWarden: email === "warden_bh" || email === "warden_gh" };
       return next();
     }
 

@@ -30,6 +30,20 @@ export const API = {
   friendRequests:`${API_BASE}/api/friend-requests`,
   roomSwaps:     `${API_BASE}/api/room-swaps`,
 
+  // Payments
+  payments:      `${API_BASE}/api/payments`,
+  myPayments:    `${API_BASE}/api/payments/my`,
+  payFee:        `${API_BASE}/api/payments/pay`,
+
+  // Mess & Notifications
+  messPlans:     `${API_BASE}/api/mess/plans`,
+  myMess:        `${API_BASE}/api/mess/my`,
+  messSubscribe: `${API_BASE}/api/mess/subscribe`,
+  messAdmin:     `${API_BASE}/api/mess/admin`,
+  myNotifs:      `${API_BASE}/api/notifications/my`,
+  adminNotifs:   `${API_BASE}/api/notifications/admin`,
+
+  // Health
   health:        `${API_BASE}/api/health`,
   metrics:       `${API_BASE}/api/health/metrics`,
 };

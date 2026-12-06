@@ -64,6 +64,34 @@ const RoomSchema = new mongoose.Schema(
     isPwDAccessible: {
       type: Boolean,
       default: false
+    },
+    isUnderMaintenance: {
+      type: Boolean,
+      default: false
+    },
+    isBlocked: {
+      type: Boolean,
+      default: false
+    },
+    blockReason: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+    assets: {
+      type: [
+        {
+          name: { type: String, required: true, trim: true },
+          quantity: { type: Number, default: 1, min: 1 },
+          condition: { type: String, enum: ["Good", "Needs Repair", "Replaced"], default: "Good" }
+        }
+      ],
+      default: [
+        { name: "Study Table", quantity: 2, condition: "Good" },
+        { name: "Chair", quantity: 2, condition: "Good" },
+        { name: "Wardrobe", quantity: 2, condition: "Good" },
+        { name: "Ceiling Fan", quantity: 1, condition: "Good" }
+      ]
     }
   },
   { timestamps: true }
