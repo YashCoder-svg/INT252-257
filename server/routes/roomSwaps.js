@@ -5,9 +5,6 @@ const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
 
-// @route   GET /api/room-swaps
-// @desc    Get room swap requests (Admin sees all; Student sees only own)
-// @access  Private (Student or Admin)
 router.get("/", studentOrAdminMiddleware, async (req, res) => {
   try {
     const { status, roll, gender } = req.query;
@@ -40,9 +37,6 @@ router.get("/", studentOrAdminMiddleware, async (req, res) => {
   }
 });
 
-// @route   GET /api/room-swaps/:id
-// @desc    Get single room swap request by ID
-// @access  Private (Owner Student or Admin)
 router.get("/:id", studentOrAdminMiddleware, async (req, res) => {
   try {
     const swap = await RoomSwap.findById(req.params.id);
@@ -75,9 +69,6 @@ router.get("/:id", studentOrAdminMiddleware, async (req, res) => {
   }
 });
 
-// @route   POST /api/room-swaps
-// @desc    Create a new room swap request
-// @access  Private (Authenticated Student)
 router.post("/", authMiddleware, async (req, res) => {
   try {
     if (req.body.requestedByRoll && String(req.body.requestedByRoll).trim() !== String(req.user.rollNumber)) {
@@ -101,7 +92,6 @@ router.post("/", authMiddleware, async (req, res) => {
       reason,
     } = req.body;
     
-    // Validation
     if (!requestedByName || !requestedByRoll || !requestedByGender || !currentHostel || !currentRoom || !reason) {
       return res.status(400).json({
         success: false,
@@ -109,7 +99,6 @@ router.post("/", authMiddleware, async (req, res) => {
       });
     }
 
-    // Week 13 Edge Case 1: Block Self-Swap
     if (
       targetStudentRoll &&
       String(requestedByRoll).trim().toUpperCase() === String(targetStudentRoll).trim().toUpperCase()
@@ -121,7 +110,6 @@ router.post("/", authMiddleware, async (req, res) => {
       });
     }
 
-    // Week 13 Edge Case 2: Block Cross-Gender Hostel Swap
     const upperCurrentHostel = String(currentHostel).trim().toUpperCase();
     const upperTargetHostel = targetHostel ? String(targetHostel).trim().toUpperCase() : "";
     if (
@@ -135,7 +123,6 @@ router.post("/", authMiddleware, async (req, res) => {
       });
     }
 
-    // Verify target student gender if registered in DB
     if (targetStudentRoll) {
       const Student = require("../models/Student");
       const targetStudent = await Student.findOne({
@@ -150,7 +137,6 @@ router.post("/", authMiddleware, async (req, res) => {
       }
     }
     
-    // Check for existing pending swap for this student
     const existingSwap = await RoomSwap.findOne({
       requestedByRoll,
       status: "PENDING",
@@ -195,9 +181,6 @@ router.post("/", authMiddleware, async (req, res) => {
   }
 });
 
-// @route   PUT /api/room-swaps/:id/status
-// @desc    Update room swap status (Admin action)
-// @access  Admin
 router.put("/:id/status", adminMiddleware, async (req, res) => {
   try {
     const { status, adminNotes, matchedWithRoll, matchedWithName } = req.body;
@@ -238,9 +221,6 @@ router.put("/:id/status", adminMiddleware, async (req, res) => {
   }
 });
 
-// @route   DELETE /api/room-swaps/:id
-// @desc    Cancel room swap request (Student action)
-// @access  Private (Owner Student or Admin)
 router.delete("/:id", studentOrAdminMiddleware, async (req, res) => {
   try {
     const swap = await RoomSwap.findById(req.params.id);

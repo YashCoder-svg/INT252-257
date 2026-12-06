@@ -5,7 +5,6 @@ const Room = require("../models/Room");
 const Bed = require("../models/Bed");
 const adminMiddleware = require("../middleware/adminMiddleware");
 
-// GET /api/hostels  — list all with room stats & AC / Non-AC breakdown
 router.get("/", async (req, res) => {
   try {
     const { gender, search } = req.query;
@@ -50,7 +49,6 @@ router.get("/", async (req, res) => {
   }
 });
 
-// GET /api/hostels/:id
 router.get("/:id", async (req, res) => {
   try {
     const hostel = await Hostel.findById(req.params.id).lean();
@@ -61,7 +59,6 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-// GET /api/hostels/:id/rooms
 router.get("/:id/rooms", adminMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
@@ -85,7 +82,6 @@ router.get("/:id/rooms", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/hostels  — create a new hostel
 router.post("/", adminMiddleware, async (req, res) => {
   try {
     const {
@@ -121,7 +117,6 @@ router.post("/", adminMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/hostels/:id/rooms  — add a room to a hostel
 router.post("/:id/rooms", adminMiddleware, async (req, res) => {
   try {
     const hostel = await Hostel.findById(req.params.id);
@@ -132,7 +127,6 @@ router.post("/:id/rooms", adminMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, message: "Room number, type, AC type and beds are required." });
     }
 
-    // Use first block of hostel or create a dummy blockId reference
     const Block = require("../models/Block");
     let block = await Block.findOne({ hostelId: hostel._id });
     if (!block) {
@@ -157,14 +151,12 @@ router.post("/:id/rooms", adminMiddleware, async (req, res) => {
       isPwDAccessible: isPwDAccessible || false,
     });
 
-    // Create bed records
     const beds = [];
     for (let i = 1; i <= Number(totalBeds); i++) {
       beds.push({ bedNumber: String(i), roomId: room._id, hostelId: hostel._id, isOccupied: false });
     }
     await Bed.insertMany(beds);
 
-    // Update hostel capacity
     await Hostel.findByIdAndUpdate(hostel._id, {
       $inc: {
         totalCapacity: Number(totalBeds),
@@ -192,7 +184,6 @@ router.post("/:id/rooms", adminMiddleware, async (req, res) => {
   }
 });
 
-// DELETE /api/hostels/:id  — delete hostel + all its rooms + beds
 router.delete("/:id", adminMiddleware, async (req, res) => {
   try {
     const hostel = await Hostel.findById(req.params.id);

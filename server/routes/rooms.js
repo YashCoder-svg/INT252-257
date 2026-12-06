@@ -5,7 +5,6 @@ const Room = require("../models/Room");
 const Bed = require("../models/Bed");
 const Hostel = require("../models/Hostel");
 const adminMiddleware = require("../middleware/adminMiddleware");
-// GET /api/rooms
 router.get("/", async (req, res) => {
   try {
     const rooms = await Room.find()
@@ -41,7 +40,6 @@ router.get("/", async (req, res) => {
   }
 });
 
-// DELETE /api/rooms/:id
 router.delete("/:id", adminMiddleware, async (req, res) => {
   try {
     const room = await Room.findById(req.params.id);

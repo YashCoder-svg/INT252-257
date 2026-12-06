@@ -27,7 +27,7 @@ const GENDER_RECOMMENDATIONS = {
 };
 
 export default function StudentLogin() {
-  const [mode, setMode] = useState("login"); // "login" | "register"
+  const [mode, setMode] = useState("login");
   const [formData, setFormData] = useState({
     regNo: "",
     password: "",
@@ -38,11 +38,10 @@ export default function StudentLogin() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [authError, setAuthError] = useState(null); // { status, code, title, message }
+  const [authError, setAuthError] = useState(null);
   const [successMsg, setSuccessMsg] = useState("");
 
   useEffect(() => {
-    // If already authenticated with a valid token, redirect to dashboard
     try {
       if (
         localStorage.getItem("lpu_student_authenticated") === "true" &&
@@ -140,7 +139,6 @@ export default function StudentLogin() {
       setMode("login");
       setSuccessMsg(`UMS ID ${cleanRoll} (${cleanName}) registered. Please sign in below.`);
     } catch (_) {
-      // Fallback for static/Vercel deployment when Express backend is not hosted
       try {
         const previewStudents = JSON.parse(localStorage.getItem("lpu_preview_students") || "[]");
         const seededRolls = ["12304567", "12304568", "12345678", "12345679", "12345680", "12345681", "12345682"];
@@ -260,7 +258,6 @@ export default function StudentLogin() {
         verifiedStudent.gender
       )}&roll=${encodeURIComponent(verifiedStudent.rollNumber)}`;
     } catch (_) {
-      // Fallback verification for Vercel frontend-only deployment when Express API is not running
       const SEEDED_STUDENTS = [
         { rollNumber: "12304567", password: "password123", name: "Arjun Sharma", email: "arjun.sharma@student.lpu.co.in", gender: "Male", department: "Computer Science", year: 2, cgpa: 8.5 },
         { rollNumber: "12304568", password: "password123", name: "Priya Patel", email: "priya.patel@student.lpu.co.in", gender: "Female", department: "Electronics", year: 1, cgpa: 9.2 },
@@ -320,10 +317,8 @@ export default function StudentLogin() {
     <div className="min-h-screen bg-stone-100 flex flex-col justify-center py-6 px-4 sm:px-6 lg:px-8">
       <div className="w-full max-w-[1120px] mx-auto bg-white rounded-lg border border-stone-200 overflow-hidden grid lg:grid-cols-12">
         
-        {/* ── LEFT COLUMN: Interactive Form (Compact, Above-the-Fold, Professional) ── */}
         <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
           <div>
-            {/* Top Bar: Back Link + NAAC A++ + Mode Switcher */}
             <div className="flex items-center justify-between gap-2 mb-5">
               <Link
                 href="/"
@@ -372,7 +367,6 @@ export default function StudentLogin() {
               </div>
             </div>
 
-            {/* Branding Title */}
             <div className="flex items-center gap-3.5 mb-5">
               <LpuLogo size={44} showText={false} />
               <div>
@@ -385,15 +379,12 @@ export default function StudentLogin() {
               </div>
             </div>
 
-
-            {/* Success Alert */}
             {successMsg && (
               <div className="mb-4 px-3.5 py-2.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
                 <span>{successMsg}</span>
               </div>
             )}
 
-            {/* 401 / 403 / 400 / 409 Validation Alert Banner */}
             {authError && (
               <div className="mb-4 rounded-md bg-red-50 border border-red-300 p-3.5 text-red-900">
                 <div className="flex items-center justify-between gap-2 mb-1">
@@ -415,12 +406,10 @@ export default function StudentLogin() {
               </div>
             )}
 
-            {/* Main Authentication Form */}
             <form
               onSubmit={mode === "register" ? handleRegisterSubmit : handleSubmit}
               className="space-y-4"
             >
-              {/* STEP 1: Compact Gender Selector with Instant Wing Badge */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold uppercase tracking-wider text-stone-700">
@@ -498,7 +487,6 @@ export default function StudentLogin() {
                 </div>
               </div>
 
-              {/* Extra Name Field in Register Mode */}
               {mode === "register" && (
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
@@ -585,7 +573,6 @@ export default function StudentLogin() {
                 </div>
               )}
 
-              {/* STEP 2: Credentials Row */}
               <div className="grid sm:grid-cols-2 gap-3.5">
                 <div>
                   <div className="flex items-center justify-between mb-1">
@@ -648,7 +635,6 @@ export default function StudentLogin() {
                 </div>
               </div>
 
-              {/* Submit Button */}
               <button
                 type="submit"
                 disabled={loading}
@@ -678,7 +664,6 @@ export default function StudentLogin() {
             </form>
           </div>
 
-          {/* Bottom Reference & Admin Switcher */}
           <div className="mt-5 pt-4 border-t border-stone-200/80">
             <div className="flex items-center justify-between text-xs text-stone-500">
               <span>
@@ -700,7 +685,6 @@ export default function StudentLogin() {
           </div>
         </div>
 
-        {/* ── RIGHT COLUMN: Campus & Hostel Info ── */}
         <div className="lg:col-span-5 bg-stone-50 border-l border-stone-200 p-6 sm:p-8 flex flex-col justify-between">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-orange-600 mb-3">
@@ -714,7 +698,6 @@ export default function StudentLogin() {
               {activeRec.desc}
             </p>
 
-            {/* Primary Building Preview */}
             <div className="relative h-44 w-full rounded-lg overflow-hidden border border-stone-200 mb-5">
               <img
                 src={activeRec.buildingImg}
@@ -727,7 +710,6 @@ export default function StudentLogin() {
               </div>
             </div>
 
-            {/* Eligible Block Chips */}
             <div className="mb-5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-2">
                 Assigned Residential Wing Blocks ({activeRec.blocks.length} Towers)
@@ -744,7 +726,6 @@ export default function StudentLogin() {
               </div>
             </div>
 
-            {/* Room type row */}
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg overflow-hidden border border-stone-200 bg-white">
                 <img
@@ -771,7 +752,6 @@ export default function StudentLogin() {
             </div>
           </div>
 
-          {/* Security Footer */}
           <div className="mt-5 pt-4 border-t border-stone-200 flex items-center gap-3">
             <img
               src="/images/lpu/turnstile-gates.jpg"

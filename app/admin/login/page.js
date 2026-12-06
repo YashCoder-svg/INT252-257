@@ -12,7 +12,6 @@ export default function AdminLogin() {
   const [authError, setAuthError] = useState(null);
 
   useEffect(() => {
-    // If already authenticated with a token, redirect to dashboard
     try {
       if (
         localStorage.getItem("lpu_admin_authenticated") === "true" &&
@@ -72,7 +71,6 @@ export default function AdminLogin() {
       localStorage.setItem("lpu_admin_authenticated", "true");
       window.location.href = "/admin/dashboard";
     } catch (_) {
-      // Fallback verification for Vercel frontend-only deployment when Express API is not running
       const SEEDED_ADMINS = ["admin_lpu", "admin@lpu.co.in", "warden_bh", "warden_gh"];
       if (!SEEDED_ADMINS.includes(cleanId)) {
         setLoading(false);
@@ -105,7 +103,6 @@ export default function AdminLogin() {
     <div className="min-h-screen bg-stone-100 flex flex-col justify-center py-6 px-4 sm:px-6 lg:px-8">
       <div className="w-full max-w-[1080px] mx-auto bg-white rounded-lg  border border-stone-200/80 overflow-hidden grid lg:grid-cols-12">
         
-        {/* ── Left Panel: Branding & Capabilities ── */}
         <div className="lg:col-span-5 bg-gradient-to-br from-stone-800 via-stone-900 to-stone-950 p-7 sm:p-9 flex flex-col justify-between text-white relative overflow-hidden">
           <div className="relative z-10">
             <div className="flex items-center gap-3 mb-6">
@@ -159,7 +156,6 @@ export default function AdminLogin() {
           </div>
         </div>
 
-        {/* ── Right Panel: Compact Login Form ── */}
         <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between bg-white">
           <div>
             <div className="flex items-center justify-between mb-5">
@@ -181,8 +177,6 @@ export default function AdminLogin() {
               </p>
             </div>
 
-
-            {/* 401 Unauthorized Alert Box */}
             {authError && (
               <div className="mb-4 rounded-md bg-red-50 border border-red-300 p-3.5 text-red-900">
                 <div className="flex items-center justify-between gap-2 mb-1">

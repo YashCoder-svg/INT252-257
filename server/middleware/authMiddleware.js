@@ -18,7 +18,6 @@ const authMiddleware = (req, res, next) => {
 
     req.user = decoded;
 
-    // Students can access only their own records
     if (
       req.params.rollNumber &&
       req.params.rollNumber !== req.user.rollNumber

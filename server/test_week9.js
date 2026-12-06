@@ -1,15 +1,3 @@
-/**
- * WEEK 9 MANDATORY DEMONSTRATION & VERIFICATION SCRIPT
- *
- * This script demonstrates and validates all Week 9 Rubric Requirements:
- * 1. Backend/API & Database Persistence (6 marks)
- * 2. Authentication & Authorization (7 marks)
- * 3. Server Actions & CRUD Workflows (5 marks)
- * 4. Product Functionality & Roommate Compatibility (4 marks)
- * 5. Performance & Security / Negative-Tests (3 marks)
- * 6. Code Quality & Viva Evidence (5 marks)
- */
-
 const express = require("express");
 const cors = require("cors");
 const { connectDB, closeDB } = require("./db");
@@ -49,7 +37,6 @@ async function runWeek9Evaluation() {
       console.log("  4.1 MANDATORY WEEK 9 DEMONSTRATION SCRIPT EXECUTION");
       console.log("-----------------------------------------------------------------------");
 
-      // Step 1: Login as Role A (Student)
       console.log("\n[Step 1] Login as Role A (Student - Roll: 12304567, Arjun Sharma)...");
       const studentLoginRes = await fetch(`${BASE_URL}/api/auth/login`, {
         method: "POST",
@@ -65,7 +52,6 @@ async function runWeek9Evaluation() {
       console.log(`  👤 Authenticated as: ${studentLoginData.student.name} (${studentLoginData.student.rollNumber})`);
       console.log(`  🔑 JWT Token Issued: ${studentToken.slice(0, 28)}... (expiresIn: 1d)`);
 
-      // Step 2 & 3: Perform primary create action & show persistence
       console.log("\n[Step 2 & 3] Perform Primary Action: Submit Hostel Application & verify MongoDB persistence...");
       await Application.deleteMany({ studentRollNumber: "12304567" });
 
@@ -103,7 +89,6 @@ async function runWeek9Evaluation() {
       if (!persistedInDb) throw new Error("Application not found in database!");
       console.log(`  💾 Verified directly from MongoDB: record exists with _id=${persistedInDb._id}`);
 
-      // Step 4: Login as Authorised Reviewing Role (Admin / Warden)
       console.log("\n[Step 4] Login as Authorized Reviewing Role (Admin - admin_lpu)...");
       const adminLoginRes = await fetch(`${BASE_URL}/api/admin-auth/login`, {
         method: "POST",
@@ -119,7 +104,6 @@ async function runWeek9Evaluation() {
       console.log(`  🛡️ Authenticated Role: ${adminLoginData.admin.role} (${adminLoginData.admin.adminId})`);
       console.log(`  🔑 Admin JWT Token Issued: ${adminToken.slice(0, 28)}...`);
 
-      // Step 5: Process Record & Show State Transition in DB
       console.log("\n[Step 5] Process Application: Transition status & run bed allocation...");
       const reviewRes = await fetch(`${BASE_URL}/api/applications/${createdApp._id}/status`, {
         method: "PATCH",
@@ -159,7 +143,6 @@ async function runWeek9Evaluation() {
       console.log(`  📉 Capacity Decrement Check: Before=${initialCapacity}, After=${updatedBh1InDb.availableCapacity} (decreased by 1)`);
       console.log(`  🛏️  Bed Record Verification: isOccupied=${allocatedBedInDb.isOccupied}, student=${allocatedBedInDb.occupiedBy.name}`);
 
-      // Step 6: Negative Tests (Unauthorised, Duplicate, Invalid Input)
       console.log("\n[Step 6] Negative Access & Validation Tests:");
 
       console.log("  👉 6.1 Unauthorised Login (Unregistered UMS ID 99998888):");
@@ -224,7 +207,6 @@ async function runWeek9Evaluation() {
       });
       console.log(`      HTTP Status: ${invalidInputRes.status} (Expected 400 Bad Request) - ${invalidInputRes.status === 400 ? "PASSED ✅" : "FAILED ❌"}`);
 
-      // Step 7: Refresh & Reload Persistence Check
       console.log("\n[Step 7] Persistence After Reload / New Query Check...");
       const studentOwnApps = await fetch(`${BASE_URL}/api/applications/my`, {
         headers: { Authorization: `Bearer ${studentToken}` },

@@ -4,7 +4,6 @@ const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const Student = require("../models/Student");
 
-// GET all registered students (Admin/Warden only — used for live Recent Activity & Directory)
 router.get("/", adminMiddleware, async (req, res) => {
   try {
     const students = await Student.find()
@@ -27,7 +26,6 @@ const allowedPreferences = {
   noiseTolerance: ["Low", "Moderate", "High"]
 };
 
-// GET student roommate preferences
 router.get("/:rollNumber/preferences", async (req, res) => {
   try {
     const student = await Student.findOne({
@@ -53,7 +51,6 @@ router.get("/:rollNumber/preferences", async (req, res) => {
   }
 });
 
-// UPDATE student roommate preferences
 router.put("/:rollNumber/preferences", async (req, res) => {
   try {
     if (!req.body || Object.keys(req.body).length === 0) {
@@ -103,8 +100,6 @@ router.put("/:rollNumber/preferences", async (req, res) => {
   }
 });
 
-
-// GET student profile
 router.get("/:rollNumber", async (req, res) => {
   try {
     const student = await Student.findOne({
@@ -130,7 +125,6 @@ router.get("/:rollNumber", async (req, res) => {
   }
 });
 
-// UPDATE student profile
 router.put("/:rollNumber", async (req, res) => {
   try {
     const allowedFields = [
@@ -179,6 +173,5 @@ router.put("/:rollNumber", async (req, res) => {
     });
   }
 });
-
 
 module.exports = router;

@@ -7,7 +7,6 @@ const Auth = require("../models/Auth");
 
 const router = express.Router();
 
-// REGISTER
 router.post("/register", async (req, res) => {
   try {
     const { rollNumber, password, name, email, department, gender, year, cgpa } = req.body;
@@ -96,7 +95,6 @@ router.post("/register", async (req, res) => {
   }
 });
 
-// LOGIN
 router.post("/login", async (req, res) => {
   try {
     const { rollNumber, password, gender } = req.body;

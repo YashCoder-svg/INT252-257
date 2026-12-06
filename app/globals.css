@@ -1,16 +1,8 @@
-/* ═══════════════════════════════════════════════
-   LPU Hostel Portal — Global Styles
-   Theme: Clean Orange + White
-   No-slop: no glows, no gradients, no transforms on hover
-   ═══════════════════════════════════════════════ */
-
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* ── Design Tokens ── */
 :root {
   --primary:       #F97316;
   --primary-dark:  #EA580C;
@@ -64,10 +56,6 @@
   html { scroll-behavior: auto; }
 }
 
-/* ═══════════════════════════════════════════════
-   CARDS & SURFACES
-   ═══════════════════════════════════════════════ */
-
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -80,18 +68,12 @@
   border-color: var(--primary);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
-
-/* Navbar */
 .nav-glass {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
-
-/* ═══════════════════════════════════════════════
-   BUTTONS
-   ═══════════════════════════════════════════════ */
 
 .btn-primary {
   display: inline-flex;
@@ -160,10 +142,6 @@
   background: var(--primary-soft);
 }
 
-/* ═══════════════════════════════════════════════
-   BADGES & CHIPS
-   ═══════════════════════════════════════════════ */
-
 .badge-orange {
   display: inline-flex;
   align-items: center;
@@ -223,10 +201,6 @@
   border: 1px solid var(--border);
 }
 
-/* ═══════════════════════════════════════════════
-   FORM INPUTS
-   ═══════════════════════════════════════════════ */
-
 .input-light {
   width: 100%;
   padding: 9px 12px;
@@ -263,10 +237,6 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12) !important;
 }
 
-/* ═══════════════════════════════════════════════
-   PROGRESS BAR
-   ═══════════════════════════════════════════════ */
-
 .progress-bar-track {
   width: 100%;
   height: 6px;
@@ -282,16 +252,8 @@ input:focus, select:focus, textarea:focus {
   transition: width 0.4s ease;
 }
 
-/* ═══════════════════════════════════════════════
-   SECTION BACKGROUNDS
-   ═══════════════════════════════════════════════ */
-
 .section-white  { background: var(--bg); }
 .section-alt    { background: var(--bg-alt); }
-
-/* ═══════════════════════════════════════════════
-   FADE IN (simple opacity only)
-   ═══════════════════════════════════════════════ */
 
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(8px); }
@@ -303,8 +265,6 @@ input:focus, select:focus, textarea:focus {
 .delay-2 { animation-delay: 0.10s; }
 .delay-3 { animation-delay: 0.15s; }
 .delay-4 { animation-delay: 0.20s; }
-
-/* Aliases kept for backward compat */
 .slide-in-left  { animation: fadeUp 0.15s ease; }
 .slide-in-right { animation: fadeUp 0.15s ease; }
 .scale-in       { animation: fadeUp 0.15s ease; }
@@ -316,10 +276,6 @@ input:focus, select:focus, textarea:focus {
 .stagger-item:nth-child(4) { animation-delay: 0.20s; }
 .stagger-item:nth-child(5) { animation-delay: 0.25s; }
 .stagger-item:nth-child(6) { animation-delay: 0.30s; }
-
-/* ═══════════════════════════════════════════════
-   MODAL OVERLAY
-   ═══════════════════════════════════════════════ */
 
 .modal-overlay {
   position: fixed;
@@ -352,10 +308,6 @@ input:focus, select:focus, textarea:focus {
   overflow: hidden;
 }
 
-/* ═══════════════════════════════════════════════
-   TOAST NOTIFICATIONS
-   ═══════════════════════════════════════════════ */
-
 .toast-success {
   background: #ffffff;
   border: 1px solid var(--border);
@@ -372,18 +324,10 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
-/* ═══════════════════════════════════════════════
-   SCROLLBAR
-   ═══════════════════════════════════════════════ */
-
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: #F5F5F4; }
 ::-webkit-scrollbar-thumb { background: #D6D3D1; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
-
-/* ═══════════════════════════════════════════════
-   STAT CHIP
-   ═══════════════════════════════════════════════ */
 
 .stat-chip {
   display: inline-flex;
@@ -398,10 +342,6 @@ input:focus, select:focus, textarea:focus {
   color: var(--text-muted);
 }
 
-/* ═══════════════════════════════════════════════
-   ICON BOX
-   ═══════════════════════════════════════════════ */
-
 .icon-box {
   width: 40px;
   height: 40px;
@@ -412,10 +352,6 @@ input:focus, select:focus, textarea:focus {
   justify-content: center;
   flex-shrink: 0;
 }
-
-/* ═══════════════════════════════════════════════
-   FILTER / TAB CONTROLS
-   ═══════════════════════════════════════════════ */
 
 .filter-bar {
   display: inline-flex;
@@ -449,10 +385,6 @@ input:focus, select:focus, textarea:focus {
   color: #ffffff;
 }
 
-/* ═══════════════════════════════════════════════
-   APPLICATION STATUS BADGES
-   ═══════════════════════════════════════════════ */
-
 .status-submitted  { background:#FEF3C7; color:#92400E; border:1px solid #FDE68A; }
 .status-review     { background:#F5F5F4; color:#57534E; border:1px solid #D6D3D1; }
 .status-allocated  { background:#DCFCE7; color:#166534; border:1px solid #BBF7D0; }
@@ -466,10 +398,6 @@ input:focus, select:focus, textarea:focus {
   font-size: 11px;
   font-weight: 700;
 }
-
-/* ═══════════════════════════════════════════════
-   ADMIN SIDEBAR
-   ═══════════════════════════════════════════════ */
 
 .sidebar-item {
   width: 100%;
@@ -496,10 +424,6 @@ input:focus, select:focus, textarea:focus {
   border-left: 2px solid var(--primary);
 }
 
-/* ═══════════════════════════════════════════════
-   ADMIN TAB NAV
-   ═══════════════════════════════════════════════ */
-
 .admin-tab {
   padding: 8px 18px;
   border-radius: 6px;
@@ -523,10 +447,6 @@ input:focus, select:focus, textarea:focus {
   color: #ffffff;
 }
 
-/* ═══════════════════════════════════════════════
-   ROOM CARD
-   ═══════════════════════════════════════════════ */
-
 .room-card {
   background: #ffffff;
   border: 1px solid var(--border);
@@ -539,10 +459,6 @@ input:focus, select:focus, textarea:focus {
   border-color: var(--primary);
 }
 
-/* ═══════════════════════════════════════════════
-   DASHBOARD STAT CARD
-   ═══════════════════════════════════════════════ */
-
 .stat-card {
   background: #ffffff;
   border: 1px solid var(--border);
@@ -550,20 +466,12 @@ input:focus, select:focus, textarea:focus {
   padding: 20px;
 }
 
-/* ═══════════════════════════════════════════════
-   WELCOME BANNER
-   ═══════════════════════════════════════════════ */
-
 .welcome-banner {
   background: var(--bg-alt);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 24px 28px;
 }
-
-/* ═══════════════════════════════════════════════
-   SKELETON LOADING
-   ═══════════════════════════════════════════════ */
 
 @keyframes shimmer {
   0%   { background-position: -800px 0; }
@@ -577,21 +485,9 @@ input:focus, select:focus, textarea:focus {
   border-radius: 4px;
 }
 
-/* ═══════════════════════════════════════════════
-   TEXT UTILITIES
-   ═══════════════════════════════════════════════ */
-
 .text-highlight { color: var(--primary); }
-
-/* gradient-text alias kept — renders as solid orange (no-slop) */
 .gradient-text { color: var(--primary); }
-
-/* Hero title — white on photo bg */
 .hero-shimmer-sweep { color: var(--primary); }
-
-/* ═══════════════════════════════════════════════
-   SECTION-LABEL (categorical only, no eyebrows)
-   ═══════════════════════════════════════════════ */
 
 .section-label {
   font-size: 11px;
@@ -600,10 +496,6 @@ input:focus, select:focus, textarea:focus {
   letter-spacing: 0.06em;
   color: var(--text-muted);
 }
-
-/* ═══════════════════════════════════════════════
-   RESPONSIVE HELPERS
-   ═══════════════════════════════════════════════ */
 
 .line-clamp-1 { overflow:hidden; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; }
 .line-clamp-2 { overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
@@ -618,8 +510,6 @@ input:focus, select:focus, textarea:focus {
 .select-none          { user-select: none; }
 .pointer-events-none  { pointer-events: none; }
 .pointer-events-auto  { pointer-events: auto; }
-
-/* Container */
 .container-responsive {
   width: 100%;
   max-width: 1400px;
@@ -628,54 +518,36 @@ input:focus, select:focus, textarea:focus {
 }
 @media (min-width: 640px)  { .container-responsive { padding: 0 1.5rem; } }
 @media (min-width: 1024px) { .container-responsive { padding: 0 2rem; } }
-
-/* Grid */
 .grid-auto-fit  { display:grid; grid-template-columns: repeat(auto-fit,  minmax(280px,1fr)); gap:1.5rem; }
 .grid-auto-fill { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap:1.5rem; }
-
-/* Aspect */
 .aspect-square { aspect-ratio: 1 / 1; }
 .aspect-video  { aspect-ratio: 16 / 9; }
-
-/* Responsive text */
 .text-responsive-sm   { font-size: clamp(0.75rem,  2vw,  0.875rem); }
 .text-responsive-base { font-size: clamp(0.875rem, 2.5vw, 1rem); }
 .text-responsive-lg   { font-size: clamp(1rem,     3vw,  1.25rem); }
 .text-responsive-xl   { font-size: clamp(1.25rem,  4vw,  1.75rem); }
 .text-responsive-2xl  { font-size: clamp(1.5rem,   5vw,  2.25rem); }
 .text-responsive-3xl  { font-size: clamp(2rem,     6vw,  3rem); }
-
-/* Safe areas */
 @supports (padding: max(0px)) {
   .safe-padding { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
   .safe-bottom  { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 }
-
-/* Mobile */
 @media (max-width: 768px) {
   .modal-card { max-width: 95% !important; }
   .desktop-only { display: none !important; }
   .btn-mobile-full { width: 100% !important; }
 }
-
-/* Touch targets */
 @media (hover: none) and (pointer: coarse) {
   button, .btn-primary, .btn-secondary { min-height: 44px; }
 }
-
-/* High contrast */
 @media (prefers-contrast: high) {
   :root { --border: #000; --text: #000; --bg: #fff; }
   .card { border-width: 2px !important; }
 }
-
-/* Print */
 @media print {
   .no-print { display: none !important; }
   .print-full-width { width: 100% !important; }
 }
-
-/* Image overlay — kept for photo cards on campus gallery */
 .image-overlay-dark {
   position: absolute;
   inset: 0;
@@ -684,8 +556,6 @@ input:focus, select:focus, textarea:focus {
   transition: opacity 0.15s ease;
 }
 .group:hover .image-overlay-dark { opacity: 1; }
-
-/* Badge variant — solid fill, no glow */
 .badge-gradient {
   background: var(--primary);
   color: white;

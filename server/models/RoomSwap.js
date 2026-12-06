@@ -14,10 +14,10 @@ const roomSwapSchema = new mongoose.Schema(
     currentRoom: { type: String, required: true },
     currentBedNumber: { type: String },
     
-    targetStudentRoll: { type: String }, // Optional: specific student to swap with
+    targetStudentRoll: { type: String },
     targetStudentName: { type: String },
-    targetHostel: { type: String }, // Desired hostel
-    targetRoomType: { type: String }, // Desired room type
+    targetHostel: { type: String },
+    targetRoomType: { type: String },
     
     reason: { type: String, required: true },
     status: {
@@ -29,7 +29,6 @@ const roomSwapSchema = new mongoose.Schema(
     processedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin" },
     processedAt: { type: Date },
     
-    // If approved and matched with another student
     matchedWithRoll: { type: String },
     matchedWithName: { type: String },
     swapCompletedAt: { type: Date },

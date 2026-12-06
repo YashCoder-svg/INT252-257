@@ -13,7 +13,6 @@ function getAdminHeaders(withJson = false) {
   };
 }
 
-// ── Static fallback data with Real LPU Hostel Photos ──
 const STATIC_HOSTELS = [
   { _id: "h1",  code: "BH-1", name: "Boys Hostel 1",  genderAllowed: "Male",   campusLocation: "West Residential Zone",      totalBeds: 360, availableBeds: 84,  totalCapacity: 360, availableCapacity: 84,  totalRooms: 90,  imageUrl: "/images/lpu/boys-hostel.webp" },
   { _id: "h2",  code: "BH-2", name: "Boys Hostel 2",  genderAllowed: "Male",   campusLocation: "West Residential Zone",      totalBeds: 360, availableBeds: 42,  totalCapacity: 360, availableCapacity: 42,  totalRooms: 90,  imageUrl: "/images/lpu/hero-banner.webp" },
@@ -90,7 +89,6 @@ export default function AdminDashboard() {
   const [showAddRoom,      setShowAddRoom]      = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
 
-  // Auth guard — redirect to login if not authenticated or missing JWT
   useEffect(() => {
     const auth = localStorage.getItem("lpu_admin_authenticated");
     const token = localStorage.getItem("lpu_admin_token");
@@ -136,7 +134,6 @@ export default function AdminDashboard() {
     return `${days} day${days === 1 ? "" : "s"} ago`;
   };
 
-  // Build live interactive Recent Activity feed from real registered students, applications & swaps
   const recentActivity = [
     ...registeredStudents.slice(0, 8).map((st) => ({
       id: `reg-${st._id || st.rollNumber}`,
@@ -210,7 +207,6 @@ export default function AdminDashboard() {
     }
   };
 
-  // Try live API + poll every 8 seconds so Warden gets live notifications for new bookings & swaps
   useEffect(() => {
     let cancelled = false;
     let prevAppCount = null;
@@ -273,7 +269,6 @@ export default function AdminDashboard() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  // ── Hostel CRUD ──
   const handleAddHostel = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -355,7 +350,6 @@ export default function AdminDashboard() {
     setDeleteConfirmation(null);
   };
 
-  // ── Room CRUD ──
   const selectHostel = async (hostel) => {
     setSelectedHostel(hostel);
     setHostelRooms([]);
@@ -416,7 +410,6 @@ export default function AdminDashboard() {
     setDeleteConfirmation(null);
   };
 
-  // ── Application actions ──
   const updateAppStatus = async (app, status) => {
     try {
       const res = await fetch(`${API}/applications/${app._id}/status`, {
@@ -442,7 +435,6 @@ export default function AdminDashboard() {
     showToast(`${app.studentName}'s application marked as ${status}`);
   };
 
-  // ── Smart Allocation ──
   const handleRunSmartAllocation = async () => {
     if (submitting) return;
     
@@ -472,7 +464,6 @@ export default function AdminDashboard() {
           "success"
         );
         
-        // Reload applications to see updated statuses
         try {
           const appsRes = await fetch(`${API}/applications`, { headers: getAdminHeaders() });
           const appsData = await appsRes.json();
@@ -481,7 +472,6 @@ export default function AdminDashboard() {
           }
         } catch (_) {}
         
-        // Reload hostels to see updated capacity
         try {
           const hostelsRes = await fetch(`${API}/hostels`);
           const hostelsData = await hostelsRes.json();
@@ -490,7 +480,6 @@ export default function AdminDashboard() {
           }
         } catch (_) {}
         
-        // Switch to applications tab to see results
         setTab("applications");
       } else {
         showToast(data.message || "Allocation failed", "error");
@@ -518,7 +507,6 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#EEF3F9] via-[#F4F7FB] to-[#E8EFFA] text-slate-900">
 
-      {/* Toast */}
       {toast && (
         <div className={`fixed top-5 right-5 z-[9999] px-5 py-3.5 rounded-2xl text-sm font-semibold shadow-xl flex items-center gap-3 ${toast.type === "error" ? "toast-error" : "toast-success"}`}>
           <span>{toast.type === "error" ? "!" : "+"}</span>
@@ -526,7 +514,6 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Navbar */}
       <nav className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-orange-200/70 shadow-[0_1px_6px_rgba(15,23,42,0.05)] px-6 h-16 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-3 group">
           <LpuLogo size={38} showText={true} subtitle="Warden Office · Admin Panel" />
@@ -552,7 +539,6 @@ export default function AdminDashboard() {
       </nav>
 
       <div className="flex min-h-[calc(100vh-4rem)]">
-        {/* ══ LEFT SIDEBAR NAVIGATION (Desktop — Warm Sandstone Light Theme) ══ */}
         <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 bg-gradient-to-b from-[#FFF7ED] via-[#FFFBF5] to-[#FEF3C7]/45 border-r border-orange-200/80 shadow-[2px_0_12px_rgba(234,88,12,0.05)] sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto px-3.5 py-5">
           <div>
             <div className="px-3 mb-3 text-[10px] font-extrabold uppercase tracking-wider text-orange-900/55">
@@ -606,7 +592,6 @@ export default function AdminDashboard() {
 
         <main className="flex-1 min-w-0 max-w-[1200px] mx-auto px-6 py-8">
 
-        {/* Metric Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {[
             { label: "Active Hostels",  value: hostels.length,              sub: `${hostels.length} Blocks Configured`, accent: "text-[var(--primary)]", borderTop: "border-t-orange-500" },
@@ -622,7 +607,6 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {/* Analytics Row */}
         <div className="grid md:grid-cols-3 gap-6 mb-8">
           <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
@@ -708,7 +692,6 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Registered Student Notification Detail Modal */}
         {selectedNotification && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4">
             <div className="bg-white rounded-2xl border border-stone-200 shadow-2xl max-w-md w-full p-6">
@@ -787,7 +770,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* Tab Navigation (Mobile / Tablet only — Desktop uses Left Sidebar) */}
         <div id="admin-tabs-section" className="scroll-mt-20">
         <div className="lg:hidden filter-bar mb-8 overflow-x-auto">
           {[
@@ -805,7 +787,6 @@ export default function AdminDashboard() {
         </div>
         </div>
 
-        {/* ══ TAB 1: HOSTELS ══ */}
         {tab === "hostels" && (
           <div>
             <div className="flex items-center justify-between mb-6">
@@ -887,7 +868,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ══ TAB 2: ROOMS ══ */}
         {tab === "rooms" && (
           <div className="grid lg:grid-cols-4 gap-6">
             <div className="lg:col-span-1 bg-white border border-[var(--border)] rounded-2xl p-4 h-fit shadow-sm">
@@ -982,7 +962,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ══ TAB 3: APPLICATIONS ══ */}
         {tab === "applications" && (
           <div>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
@@ -1081,7 +1060,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ══ TAB 4: SMART ALLOCATION ══ */}
         {tab === "smart-allocation" && (
           <div>
             <div className="mb-6">
@@ -1129,7 +1107,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ══ TAB 5: FLOOR-WISE OCCUPANCY HEATMAP (WEEK 13) ══ */}
         {tab === "floor-heatmap" && (
           <div>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
@@ -1222,7 +1199,6 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ══ TAB 6: ROOM SWAPS MANAGEMENT (WEEK 13) ══ */}
         {tab === "room-swaps" && (
           <div>
             <div className="mb-6">
@@ -1305,7 +1281,6 @@ export default function AdminDashboard() {
       </main>
       </div>
 
-      {/* ══ MODAL: ADD HOSTEL ══ */}
       {showAddHostel && (
         <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowAddHostel(false)}>
           <div className="modal-card w-full max-w-lg">
@@ -1366,7 +1341,6 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* ══ MODAL: ADD ROOM ══ */}
       {showAddRoom && selectedHostel && (
         <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowAddRoom(false)}>
           <div className="modal-card w-full max-w-md">
@@ -1430,7 +1404,6 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* ══ MODAL: DELETE CONFIRM ══ */}
       {deleteConfirmation && (
         <div className="modal-overlay" onClick={() => setDeleteConfirmation(null)}>
           <div className="modal-card w-full max-w-sm p-7 text-center" onClick={(e) => e.stopPropagation()}>

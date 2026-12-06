@@ -13,7 +13,6 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const { rateLimit } = require("./middleware/rateLimit");
 
-// ── Week 13: Operational Telemetry & Performance Monitoring State ──
 const serverMetrics = {
   startedAt: Date.now(),
   totalRequests: 0,
@@ -23,7 +22,6 @@ const serverMetrics = {
   routeCounts: {},
 };
 
-// ── Week 13: Security Headers, Latency Profiler & NoSQL/XSS Sanitizer Middleware ──
 function sanitizeInput(obj) {
   if (!obj || typeof obj !== "object") return { cleaned: obj, hadMalicious: false };
   let hadMalicious = false;
@@ -77,13 +75,11 @@ app.use((req, res, next) => {
   const routeKey = `${req.method} ${req.path.split("/").slice(0, 3).join("/")}`;
   serverMetrics.routeCounts[routeKey] = (serverMetrics.routeCounts[routeKey] || 0) + 1;
 
-  // Set defensive HTTP security headers
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("X-XSS-Protection", "1; mode=block");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
 
-  // Sanitize body & query against NoSQL operator injection and script tags
   if (req.body && typeof req.body === "object") {
     const { cleaned, hadMalicious } = sanitizeInput(req.body);
     if (hadMalicious) serverMetrics.blockedPayloads += 1;
@@ -110,7 +106,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// Rate limit auth endpoints to prevent brute force (20 req/15min per IP)
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: "Too many auth attempts. Try again in 15 minutes." });
 app.use("/api/auth", authLimiter);
 app.use("/api/admin-auth", authLimiter);

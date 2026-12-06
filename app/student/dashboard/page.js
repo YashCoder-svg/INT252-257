@@ -50,8 +50,6 @@ function getFallbackImagesForHostel(h) {
   };
 }
 
-// Using shared STUDENT_API from app/lib/api.js
-
 function getStudentHeaders(withJson = false) {
   const token = typeof window !== "undefined" ? localStorage.getItem("lpu_student_token") : null;
   return {
@@ -83,7 +81,6 @@ export default function StudentDashboard() {
   const [search, setSearch] = useState("");
   const [myApplications, setMyApplications] = useState([]);
 
-  // Auth guard — redirect to login if not authenticated or missing JWT
   useEffect(() => {
     const auth = localStorage.getItem("lpu_student_authenticated");
     const token = localStorage.getItem("lpu_student_token");
@@ -94,7 +91,6 @@ export default function StudentDashboard() {
     }
   }, []);
 
-  // Booking state
   const [selectedCategory, setSelectedCategory] = useState(ROOM_CATEGORIES[0]);
   const [selectedHostel, setSelectedHostel] = useState(null);
   const [consentGiven, setConsentGiven] = useState(true);
@@ -115,11 +111,9 @@ export default function StudentDashboard() {
     roomPreferences: { floor: "", quietZone: false, studyFocused: false },
   });
 
-  // Waitlist form
   const [waitlistForm, setWaitlistForm] = useState({ hostelCode: "", roomType: "Double", reason: "" });
   const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
 
-  // Apply gender from URL query param (?gender=Male|Female) or localStorage from Login page
   useEffect(() => {
     let detectedGender = "Male";
     let detectedRoll = "12304567";
@@ -173,7 +167,6 @@ export default function StudentDashboard() {
 
       if (storedName) detectedName = storedName;
 
-      // Pre-fill form with all stored values from login
       setBookingForm((prev) => ({
         ...prev,
         gender: detectedGender,
@@ -198,7 +191,6 @@ export default function StudentDashboard() {
     }
   }, []);
 
-  // Switch student gender on the fly and update recommendations (BH for Male, GH for Female)
   const handleSwitchStudentGender = (newGender) => {
     setStudentGender(newGender);
     setGenderFilter(newGender);
@@ -221,7 +213,6 @@ export default function StudentDashboard() {
     }
   };
 
-  // Try live API; fall back to static
   useEffect(() => {
     let c = false;
     fetch(`${STUDENT_API}/hostels`)
@@ -233,7 +224,6 @@ export default function StudentDashboard() {
             ...getFallbackImagesForHostel(h),
           }));
           setAllHostels(enriched);
-          // Auto-select first real hostel matching student gender
           const gender = localStorage.getItem("lpu_student_gender") || "Male";
           const firstReal = enriched.find((h) => h.genderAllowed === gender);
           if (firstReal) setSelectedHostel(firstReal);
@@ -256,7 +246,6 @@ export default function StudentDashboard() {
         })
         .then((d) => {
           if (!c && d.success) {
-            // Only show THIS student's applications
             const mine = (d.data || []).filter(
               (a) => String(a.studentRollNumber) === String(currentRoll)
             );
@@ -274,10 +263,8 @@ export default function StudentDashboard() {
     };
   }, []);
 
-  // Recommended hostels for logged-in student's gender (BH for Boys, GH for Girls)
   const recommendedHostels = allHostels.filter((h) => h.genderAllowed === studentGender);
 
-  // Always filter to student's own gender — no cross-gender access
   const filteredHostels = allHostels.filter((h) => {
     if (h.genderAllowed !== studentGender) return false;
     if (search) {
@@ -427,7 +414,6 @@ export default function StudentDashboard() {
         return;
       }
     } catch (_) {
-      // Offline fallback only when server is unreachable
       app = {
         _id: `local-${Date.now()}`,
         applicationId: `LPU-APP-${Date.now().toString().slice(-6)}`,
@@ -451,13 +437,11 @@ export default function StudentDashboard() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#F4F7FB] via-[#F8FAFC] to-[#EEF3F9] text-stone-900">
-      {/* ── Navbar ── */}
       <nav className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-orange-200/70 shadow-[0_1px_6px_rgba(15,23,42,0.05)] px-4 sm:px-6 h-16 py-2.5 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <LpuLogo size={36} showText={true} subtitle="Residential Booking · 2026-27" />
         </Link>
         <div className="flex items-center gap-2">
-          {/* Gender & Recommended Wing Pill */}
           <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-xs text-[var(--primary-dark)] font-bold">
             <span>{studentGender === "Female" ? "Female · GH Wing" : "Male · BH Wing"}</span>
           </div>
@@ -493,7 +477,6 @@ export default function StudentDashboard() {
       </nav>
 
       <div className="flex min-h-[calc(100vh-4rem)]">
-        {/* ══ LEFT SIDEBAR NAVIGATION (Desktop — LPU Warm Ivory Theme + Dark Bold Typography) ══ */}
         <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 bg-gradient-to-b from-[#FFF7ED] via-[#FFFBF5] to-[#FEF3C7]/45 border-r border-orange-200/80 shadow-[2px_0_12px_rgba(234,88,12,0.05)] sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto px-3.5 py-5">
           <div>
             <div className="px-3 mb-3 text-[11px] font-black uppercase tracking-wider text-stone-900/65">
@@ -547,9 +530,7 @@ export default function StudentDashboard() {
           </div>
         </aside>
 
-        {/* ══ MAIN CONTENT AREA ══ */}
         <div className="flex-1 min-w-0">
-          {/* ── Page Header ── */}
           <div className="bg-white/90 backdrop-blur-sm border-b border-slate-200/80">
             <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -568,7 +549,6 @@ export default function StudentDashboard() {
           </div>
 
           <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-6">
-        {/* ── Personalized Gender-Based Hostel Recommendation Banner (BH for Boys / GH for Girls) ── */}
         <div className="bg-white border-2 border-orange-200 rounded-2xl p-5 mb-6 shadow-2xs">
           <div className="grid lg:grid-cols-12 gap-5 items-center">
             <div className="lg:col-span-4 relative h-44 rounded-xl overflow-hidden border border-stone-200">
@@ -639,7 +619,6 @@ export default function StudentDashboard() {
                 . Click any recommended block below to select it for your room booking:
               </p>
 
-              {/* Quick Select Pills for Recommended BH or GH Hostels */}
               <div className="flex flex-wrap gap-2">
                 {recommendedHostels.map((h) => {
                   const isSel = selectedHostel?._id === h._id || selectedHostel?.code === h.code;
@@ -669,7 +648,6 @@ export default function StudentDashboard() {
           </div>
         </div>
 
-        {/* ── Mobile Tab Bar (hidden on desktop where Left Sidebar is visible) ── */}
         <div className="flex lg:hidden border-b border-orange-200/80 mb-6 bg-orange-50/70 rounded-xl overflow-x-auto p-1 gap-1">
           {[
             { id: "book", label: "Individual Booking" },
@@ -697,16 +675,12 @@ export default function StudentDashboard() {
           ))}
         </div>
 
-        {/* ══════════════════════════════════════════
-            TAB: INDIVIDUAL & GROUP BOOKING
-        ══════════════════════════════════════════ */}
         {(activeTab === "book" || activeTab === "group") && !confirmation && (() => {
           const isGroup = activeTab === "group";
           const validFriendsCount = bookingForm.friendRollNumbers.filter((rn) => /^\d{8}$/.test(rn.trim())).length;
           return (
           <div className={isGroup ? "space-y-6" : ""}>
             {isGroup ? (
-              /* Executive Indigo/Slate Group Booking Header & 4-Step Stepper */
               <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-md border border-indigo-900/50">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
                   <div>
@@ -727,7 +701,6 @@ export default function StudentDashboard() {
                   </div>
                 </div>
 
-                {/* 4-Step Progress Bar */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                   {[
                     { num: "01", title: "Room Category", sub: selectedCategory ? selectedCategory.label : "Choose shared seater", done: !!selectedCategory },
@@ -754,13 +727,11 @@ export default function StudentDashboard() {
                 </div>
               </div>
             ) : (
-              /* Terms notice for Individual Booking */
               <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3 mb-5 text-xs text-stone-600 leading-relaxed">
                 <strong className="text-[var(--primary-dark)]">Terms &amp; Conditions:</strong> The hostel room/facility is allocated based on CGPA merit and gender wing eligibility ({studentGender === "Female" ? "GH blocks for Girls" : "BH blocks for Boys"}).
               </div>
             )}
 
-            {/* Step 1: Seater Category with Real LPU Room Photos */}
             <div className={isGroup ? "bg-white border border-slate-200 rounded-2xl p-6 shadow-xs" : "mb-6"}>
               {isGroup ? (
                 <div className="flex items-start gap-3 mb-4 pb-3 border-b border-slate-100">
@@ -833,7 +804,6 @@ export default function StudentDashboard() {
               </div>
             </div>
 
-            {/* Step 2: Select Hostel (With Real LPU Hostel Photos & BH/GH Recommendation Badges) */}
             <div className={isGroup ? "bg-white border border-slate-200 rounded-2xl p-6 shadow-xs" : "mb-6"}>
               {isGroup ? (
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
@@ -863,7 +833,6 @@ export default function StudentDashboard() {
                 </div>
               )}
 
-              {/* Consent notice */}
               <div className={`${isGroup ? "bg-slate-50 border-slate-200" : "bg-white border-stone-200"} border rounded-xl p-4 mb-4 text-xs text-stone-600`}>
                 <div className="font-semibold text-slate-800 mb-1">Alternate Hostel Block Allocation Consent</div>
                 In case our preferred seater configuration is not available in our preferred hostel, I give my consent to book the same seater configuration together in any other recommended {studentGender === "Female" ? "GH" : "BH"} hostel.
@@ -897,7 +866,6 @@ export default function StudentDashboard() {
                 </div>
               </div>
 
-              {/* Search only — gender is locked from login */}
               <div className="flex flex-col sm:flex-row gap-3 mb-4">
                 <input
                   type="text"
@@ -939,7 +907,6 @@ export default function StudentDashboard() {
                           : "border-stone-200 hover:border-orange-300"
                       }`}
                     >
-                      {/* Real LPU Hostel Photo */}
                       <div className="relative h-36 w-full overflow-hidden">
                         <img
                           src={imgs.imageUrl}
@@ -999,7 +966,6 @@ export default function StudentDashboard() {
               </div>
             </div>
 
-            {/* Step 3: Group friends (group tab only) */}
             {isGroup && (
               <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
@@ -1019,7 +985,6 @@ export default function StudentDashboard() {
                   </span>
                 </div>
 
-                {/* Elaborative Guidelines */}
                 <div className="grid sm:grid-cols-3 gap-3 mb-5">
                   <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs">
                     <div className="font-bold text-slate-800 mb-0.5">1. Same Residential Wing</div>
@@ -1076,13 +1041,11 @@ export default function StudentDashboard() {
               </div>
             )}
 
-            {/* Step 3 / 4: Confirm Your Details & Submit */}
             <div className={
               isGroup
                 ? "bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-sm"
                 : "bg-white border border-orange-200/80 rounded-2xl overflow-hidden shadow-sm"
             }>
-              {/* Header Strip */}
               <div className={
                 isGroup
                   ? "bg-gradient-to-r from-indigo-50 via-slate-50 to-white px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3"
@@ -1117,7 +1080,6 @@ export default function StudentDashboard() {
               </div>
 
               <div className="p-6">
-              {/* Visual 4-Tile Booking Summary */}
               {(selectedCategory || selectedHostel) && (
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
                   <div className={`rounded-xl p-3.5 border ${isGroup ? "bg-indigo-50/50 border-indigo-200/70" : "bg-orange-50/60 border-orange-200/70"}`}>
@@ -1193,7 +1155,6 @@ export default function StudentDashboard() {
                   </div>
                 )}
 
-                {/* Section 1: Student Identity */}
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:p-5">
                   <div className="text-[11px] font-black uppercase tracking-wider text-stone-700 mb-3.5">
                     Student Identity &amp; Contact Information
@@ -1247,7 +1208,6 @@ export default function StudentDashboard() {
                   </div>
                 </div>
 
-                {/* Section 2: Academic Details & Special Request */}
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:p-5">
                   <div className="text-[11px] font-black uppercase tracking-wider text-stone-700 mb-3.5">
                     Academic Profile &amp; Preferences
@@ -1343,7 +1303,6 @@ export default function StudentDashboard() {
                   </div>
                 </div>
 
-                {/* Consent & Submit Bar */}
                 <div className={`rounded-xl p-4 border ${isGroup ? "bg-indigo-50/40 border-indigo-200/70" : "bg-orange-50/50 border-orange-200/70"}`}>
                   <label className="flex items-start gap-2.5 cursor-pointer">
                     <input
@@ -1386,7 +1345,6 @@ export default function StudentDashboard() {
           );
         })()}
 
-        {/* ── Confirmation Screen (Booking In Queue — Pending Warden Approval) ── */}
         {(activeTab === "book" || activeTab === "group") && confirmation && (
           <div className="bg-white border border-amber-200 rounded-2xl p-10 text-center max-w-lg mx-auto shadow-sm">
             <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-4">
@@ -1440,9 +1398,6 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {/* ══════════════════════════════════════════
-            TAB: WAIT LIST
-        ══════════════════════════════════════════ */}
         {activeTab === "waitlist" && (
           <div className="max-w-xl mx-auto">
             <div className="bg-white border border-[var(--border)] rounded-2xl p-6 mb-4">
@@ -1537,19 +1492,10 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {/* ══════════════════════════════════════════
-            TAB: MATCHMAKER HUB
-        ══════════════════════════════════════════ */}
         {activeTab === "matchmaker" && <MatchmakerHub studentRoll={bookingForm.studentRollNumber} studentGender={studentGender} />}
 
-        {/* ══════════════════════════════════════════
-            TAB: ROOM SWAP
-        ══════════════════════════════════════════ */}
         {activeTab === "room-swap" && <RoomSwapTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} studentGender={studentGender} />}
 
-        {/* ══════════════════════════════════════════
-            TAB: MY APPLICATIONS
-        ══════════════════════════════════════════ */}
         {activeTab === "my-applications" && (
           <div>
             <div className="flex items-center justify-between mb-5">
@@ -1696,10 +1642,6 @@ export default function StudentDashboard() {
   );
 }
 
-
-// ═══════════════════════════════════════════════════════════════
-//  MATCHMAKER HUB COMPONENT
-// ═══════════════════════════════════════════════════════════════
 function MatchmakerHub({ studentRoll, studentGender }) {
   const [profile, setProfile] = useState(null);
   const [matches, setMatches] = useState([]);
@@ -1724,7 +1666,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
     "Art", "Travel", "Photography", "Fitness", "Cooking", "Dance"
   ];
 
-  // Local 6-factor compatibility fallback for Vercel / offline preview
   const computeLocalMatches = (currentForm) => {
     const PEER_PROFILES = [
       {
@@ -1791,7 +1732,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
       .sort((a, b) => b.compatibilityScore - a.compatibilityScore);
   };
 
-  // Load existing profile & compatible matches automatically
   useEffect(() => {
     try {
       const savedLocal = JSON.parse(localStorage.getItem(`lpu_matchmaker_profile_${studentRoll}`) || "null");
@@ -1931,7 +1871,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
       <div className="pb-4 mb-2 border-b border-stone-200">
         <h2 className="text-xl font-bold text-stone-900">Roommate Matching</h2>
         <p className="text-sm text-stone-500 mt-1">
@@ -1939,7 +1878,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
         </p>
       </div>
 
-      {/* Profile Form */}
       <div className="bg-white border border-[var(--border)] rounded-lg p-6">
         <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
           <h3 className="text-lg font-bold text-stone-900">Your Lifestyle Preferences</h3>
@@ -1960,7 +1898,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
         )}
         
         <form onSubmit={handleSaveProfile} className="space-y-6">
-          {/* Sleep Schedule */}
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-2 uppercase">
@@ -1999,7 +1936,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
             </div>
           </div>
 
-          {/* Study & Cleanliness */}
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-2 uppercase">
@@ -2034,7 +1970,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
             </div>
           </div>
 
-          {/* Music & Guests */}
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-2 uppercase">
@@ -2069,7 +2004,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
             </div>
           </div>
 
-          {/* Interests */}
           <div>
             <label className="block text-xs font-bold text-stone-700 mb-3 uppercase">
               Your Interests (Select Multiple)
@@ -2092,7 +2026,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
             </div>
           </div>
 
-          {/* Bio */}
           <div>
             <label className="block text-xs font-bold text-stone-700 mb-2 uppercase">
               About You (Optional)
@@ -2106,7 +2039,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
             />
           </div>
 
-          {/* Looking for roommate */}
           <div className="flex items-center gap-3">
             <input
               type="checkbox"
@@ -2119,7 +2051,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
             </label>
           </div>
 
-          {/* Save Button */}
           <button
             type="submit"
             disabled={saving}
@@ -2130,7 +2061,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
         </form>
       </div>
 
-      {/* Profile Saved Popup Modal */}
       {showSavedPopup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
           <div className="bg-white rounded-xl border border-stone-200 shadow-2xl max-w-sm w-full p-6 text-center">
@@ -2156,7 +2086,6 @@ function MatchmakerHub({ studentRoll, studentGender }) {
         </div>
       )}
 
-      {/* Find Matches */}
       {(profile || matches.length > 0 || true) && (
         <div id="matchmaker-results-section" className="bg-white border border-[var(--border)] rounded-lg p-6">
           <div className="flex items-center justify-between mb-4">
@@ -2267,15 +2196,12 @@ function MatchmakerHub({ studentRoll, studentGender }) {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  ROOM SWAP COMPONENT
-// ═══════════════════════════════════════════════════════════════
 function RoomSwapTab({ studentRoll, studentName, studentGender }) {
   const [mySwaps, setMySwaps] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(true);
-  const [swapBanner, setSwapBanner] = useState(null); // { type: "error"|"success", status, code, message }
+  const [swapBanner, setSwapBanner] = useState(null);
 
   const [formData, setFormData] = useState({
     currentHostel: "",
@@ -2285,7 +2211,6 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
     reason: "",
   });
 
-  // Load existing swap requests
   useEffect(() => {
     loadSwaps();
   }, [studentRoll]);
@@ -2397,7 +2322,6 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
       <div className="pb-4 mb-2 border-b border-stone-200">
         <div className="flex items-center justify-between">
           <div>
@@ -2415,7 +2339,6 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
         </div>
       </div>
 
-      {/* Request Form */}
       {showForm && (
         <div className="bg-white border border-[var(--border)] rounded-lg p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -2550,7 +2473,6 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
         </div>
       )}
 
-      {/* My Swap Requests */}
       <div className="bg-white border border-[var(--border)] rounded-lg p-6">
         <h3 className="text-lg font-bold text-stone-900 mb-4">My Swap Requests</h3>
         

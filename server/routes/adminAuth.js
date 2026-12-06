@@ -6,7 +6,6 @@ const Admin = require("../models/Admin");
 
 const router = express.Router();
 
-// ADMIN REGISTRATION
 router.post("/register", async (req, res) => {
   try {
     const registrationSecret = req.headers["x-admin-registration-secret"];
@@ -70,7 +69,6 @@ router.post("/register", async (req, res) => {
   }
 });
 
-// ADMIN LOGIN
 router.post("/login", async (req, res) => {
   try {
     const identifier = (req.body.adminId || req.body.email || "").trim().toLowerCase();

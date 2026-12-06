@@ -1,9 +1,3 @@
-/**
- * WEEK 13 FINAL EVALUATION — AUTOMATED PRODUCT READINESS & EDGE-CASE TEST SUITE (45 MARKS)
- * Verifies all Week 13 pending tasks, security guards, operational telemetry,
- * QR Allotment Pass, Floor Occupancy Heatmap, CSV Report Export, and Room Swap edge cases.
- */
-
 const BASE_URL = "http://localhost:5000/api";
 
 async function request(method, path, body = null, token = null) {
@@ -34,7 +28,6 @@ async function runWeek13Tests() {
   console.log("LPU HOSTEL ALLOCATION & ROOMMATE MATCHING — WEEK 13 FINAL EVALUATION (45 MARKS)");
   console.log("================================================================================\n");
 
-  // 1. Operational Health, Telemetry & Performance Headers
   console.log("--- [1] Deployment, Health Monitoring & Performance Telemetry ---");
   const metricsRes = await request("GET", "/health/metrics");
   assert(
@@ -47,7 +40,6 @@ async function runWeek13Tests() {
     `Performance Profiler Header present: X-Response-Time = ${responseTimeHeader}`
   );
 
-  // 2. Defensive Security Headers & NoSQL / XSS Sanitizer
   console.log("\n--- [2] Security Headers & NoSQL/XSS Payload Sanitization ---");
   const xFrame = metricsRes.headers.get("x-frame-options");
   const xContent = metricsRes.headers.get("x-content-type-options");
@@ -56,7 +48,6 @@ async function runWeek13Tests() {
     `Defensive HTTP Security Headers verified (X-Frame-Options=${xFrame}, X-Content-Type-Options=${xContent})`
   );
 
-  // Send malicious NoSQL operator & XSS payload to login
   const maliciousLogin = await request("POST", "/auth/login", {
     rollNumber: "12304567",
     password: "password123",
@@ -68,7 +59,6 @@ async function runWeek13Tests() {
     "NoSQL ($where) & XSS (<script>) payload sanitized safely without crashing authentication"
   );
 
-  // 3. Official Digital Hostel Allotment Letter & Cryptographic QR Pass
   console.log("\n--- [3] Week 13 Milestone: Digital Hostel Allotment Pass & QR Verification ---");
   const passRes = await request("GET", "/applications/12304567/allotment-pass");
   assert(
@@ -78,7 +68,6 @@ async function runWeek13Tests() {
     `Generated Digital Allotment Pass (${passRes.data.data?.passNumber}) with QR Token (${passRes.data.data?.verificationToken}) & Fee Receipt (${passRes.data.data?.feeReceipt?.receiptNumber})`
   );
 
-  // 4. Warden Floor-Wise Occupancy Heatmap
   console.log("\n--- [4] Week 13 Milestone: Warden Floor-Wise Occupancy Heatmap ---");
   const heatmapRes = await request("GET", "/stats/heatmap");
   assert(
@@ -89,7 +78,6 @@ async function runWeek13Tests() {
     `GET /api/stats/heatmap returned 6-floor occupancy matrix across ${heatmapRes.data.data.length} LPU Hostels`
   );
 
-  // 5. Warden 1-Click CSV Report Export
   console.log("\n--- [5] Week 13 Milestone: Exportable CSV Allocation Report ---");
   const csvRes = await request("GET", "/stats/export-csv?format=json");
   assert(
@@ -99,7 +87,6 @@ async function runWeek13Tests() {
     `GET /api/stats/export-csv generated ${csvRes.data.filename} (${csvRes.data.rowCount} application rows)`
   );
 
-  // 6. Edge Case 1: Block Self-Room-Swap
   console.log("\n--- [6] Security & Edge Cases: Self-Swap & Cross-Gender Room Swap Blocks ---");
   const selfSwapRes = await request("POST", "/room-swaps", {
     requestedByName: "Arjun Sharma",
@@ -115,7 +102,6 @@ async function runWeek13Tests() {
     `Self-Room-Swap correctly blocked with HTTP 400 (${selfSwapRes.data.code})`
   );
 
-  // 7. Edge Case 2: Block Cross-Gender Room Swap
   const crossGenderSwapRes = await request("POST", "/room-swaps", {
     requestedByName: "Arjun Sharma",
     requestedByRoll: "12304567",
@@ -130,7 +116,6 @@ async function runWeek13Tests() {
     `Cross-Gender Room Swap correctly blocked with HTTP 400 (${crossGenderSwapRes.data.code})`
   );
 
-  // 8. Valid Mutual Room Swap Request & Chief Warden Approval Workflow
   console.log("\n--- [7] Week 13 Milestone: Mutual Roommate Swap & Warden Approval Workflow ---");
   const swapRoll = `1239${Math.floor(1000 + Math.random() * 8999)}`;
   const validSwapRes = await request("POST", "/room-swaps", {

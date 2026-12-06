@@ -11,8 +11,6 @@ const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
 
-// GET /api/applications
-// Admin sees all applications; Student sees only their own (or 403 if ?roll= differs)
 router.get("/", studentOrAdminMiddleware, async (req, res) => {
   try {
     const { status, search } = req.query;
@@ -48,7 +46,6 @@ router.get("/", studentOrAdminMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/applications/my - Authenticated student's own applications
 router.get("/my", authMiddleware, async (req, res) => {
   try {
     const roll = req.user.rollNumber;
@@ -63,7 +60,6 @@ router.get("/my", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/applications - Create new hostel application (authenticated student)
 router.post("/", authMiddleware, async (req, res) => {
   try {
     const rollFromToken = req.user.rollNumber;
@@ -166,7 +162,6 @@ router.post("/", authMiddleware, async (req, res) => {
       });
     }
 
-    // Prevent duplicate active applications
     const existingApplication = await Application.findOne({
       studentRollNumber: normalizedRoll,
       status: { $ne: "REJECTED" },
@@ -232,7 +227,6 @@ router.post("/", authMiddleware, async (req, res) => {
   }
 });
 
-// PATCH /api/applications/:id/status - Update status or allocate room/bed (Admin only)
 router.patch("/:id/status", adminMiddleware, async (req, res) => {
   try {
     const { status } = req.body;
@@ -260,7 +254,6 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
         if (pref.roomType) preferredQuery.roomType = pref.roomType;
         if (pref.acPreference && pref.acPreference !== "Either") preferredQuery.acType = pref.acPreference;
 
-        // Prefer a room with enough beds for the whole group if group booking
         let room =
           groupSize > 1
             ? await Room.findOne({ ...preferredQuery, availableBeds: { $gte: groupSize } }).sort({ floor: 1, roomNumber: 1 })
@@ -302,7 +295,6 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
             appDoc.assignedBedNumber = bed.bedNumber;
             appDoc.allocatedAt = new Date();
 
-            // Allocate any pending friends linked in a Group Booking
             if (appDoc.bookingMode === "group" && Array.isArray(appDoc.friendRollNumbers) && appDoc.friendRollNumbers.length > 0) {
               for (const friendRoll of appDoc.friendRollNumbers) {
                 const friendApp = await Application.findOne({
@@ -364,7 +356,6 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/applications/:id/allotment-pass — Week 13 Official Digital Hostel Allotment Letter & QR Pass
 router.get("/:id/allotment-pass", studentOrAdminMiddleware, async (req, res) => {
   try {
     const paramId = req.params.id;

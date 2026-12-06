@@ -7,7 +7,6 @@ router.use(authMiddleware);
 let friendRequests = [];
 let groupBookings = [];
 
-// POST /api/friend-requests/send
 router.post("/send", async (req, res) => {
   try {
     const { fromStudent, toStudent, senderRollNumber, receiverRollNumber, message } = req.body;
@@ -68,7 +67,6 @@ router.post("/send", async (req, res) => {
   }
 });
 
-// GET /api/friend-requests/received/:rollNumber
 router.get("/received/:rollNumber", async (req, res) => {
   try {
     const { rollNumber } = req.params;
@@ -88,7 +86,6 @@ router.get("/received/:rollNumber", async (req, res) => {
   }
 });
 
-// GET /api/friend-requests/sent/:rollNumber
 router.get("/sent/:rollNumber", async (req, res) => {
   try {
     const { rollNumber } = req.params;
@@ -106,7 +103,6 @@ router.get("/sent/:rollNumber", async (req, res) => {
   }
 });
 
-// PATCH /api/friend-requests/:id/:action
 router.patch("/:id/:action", async (req, res) => {
   try {
     const { id, action } = req.params;
@@ -146,7 +142,6 @@ router.patch("/:id/:action", async (req, res) => {
   }
 });
 
-// POST /api/friend-requests/group
 router.post("/group", async (req, res) => {
   try {
     const { students, preferences } = req.body;
@@ -172,7 +167,6 @@ router.post("/group", async (req, res) => {
   }
 });
 
-// GET /api/friend-requests/groups/:rollNumber
 router.get("/groups/:rollNumber", async (req, res) => {
   try {
     const { rollNumber } = req.params;
@@ -192,7 +186,6 @@ router.get("/groups/:rollNumber", async (req, res) => {
   }
 });
 
-// GET /api/friend-requests/all
 router.get("/all", async (req, res) => {
   res.json({
     success: true,

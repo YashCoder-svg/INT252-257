@@ -19,7 +19,6 @@ import {
   ChevronRightIcon,
 } from "./components/Icons";
 
-// ── 12 Official LPU Hostel Blocks (With Real LPU Building & Room Photos) ──
 const INITIAL_HOSTELS = [
   {
     _id: "h1",
@@ -191,7 +190,6 @@ const INITIAL_HOSTELS = [
   },
 ];
 
-// ── Campus Facilities (100% Real Official LPU Photos) ──
 const CAMPUS_FACILITIES = [
   {
     title: "Boys Residential Towers (BH 1–9)",
@@ -243,7 +241,6 @@ const CAMPUS_FACILITIES = [
   },
 ];
 
-// ── Complete Real LPU Campus & Hostel Photo Gallery (24 Authentic Photos from lpu.in) ──
 const LPU_REAL_GALLERY = [
   {
     title: "LPU Boys Hostel Towers (BH Enclave)",
@@ -471,7 +468,6 @@ const LPU_REAL_GALLERY = [
   },
 ];
 
-// ── Amenity tab data (With Real LPU Photos) ──
 const AMENITY_TABS = {
   rooms: [
     {
@@ -543,7 +539,6 @@ const AMENITY_TABS = {
   ],
 };
 
-// ── FAQ data ──
 const FAQS = [
   {
     q: "How does the system recommend BH to boys and GH to girls during login?",
@@ -571,7 +566,6 @@ const FAQS = [
   },
 ];
 
-// ── Policy Features ──
 const FEATURES = [
   {
     icon: UsersIcon,
@@ -686,7 +680,6 @@ export default function Home() {
   const [activeAmenityTab, setActiveAmenityTab] = useState("rooms");
   const [galleryCategory, setGalleryCategory] = useState("all");
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
-  // Per-card toggle between Building Exterior and Room Interior photo
   const [cardViewMode, setCardViewMode] = useState({});
 
   useEffect(() => {
@@ -699,7 +692,6 @@ export default function Home() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Fetch live stats & hostels with graceful fallback
   useEffect(() => {
     fetch(API.stats)
       .then((r) => r.json())
@@ -757,9 +749,6 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-white text-stone-900 selection:bg-[var(--primary)] selection:text-white">
-      {/* ══════════════════════════════════════════
-          STICKY NAVBAR
-          ══════════════════════════════════════════ */}
       <header
         className={`sticky top-0 z-40 transition-all duration-300 ${
           scrolled
@@ -816,11 +805,7 @@ export default function Home() {
       </header>
 
       <main className="w-full">
-        {/* ══════════════════════════════════════════
-            HERO SECTION (With Background Image & Shimmer Effect)
-            ══════════════════════════════════════════ */}
         <section className="relative w-full min-h-[600px] pt-32 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
-          {/* Background Image with Overlay */}
           <div className="absolute inset-0 z-0">
             <img 
               src="/images/lpu/hero-banner.webp" 
@@ -836,13 +821,11 @@ export default function Home() {
             }`}
           >
             <div className="text-center max-w-4xl mx-auto">
-              {/* Status Pill Badge */}
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-orange-500/30 border border-orange-400/40 text-white text-xs font-semibold mb-6">
                 <span className="w-2 h-2 rounded-full bg-orange-400 animate-pulse" />
                 <span>Lovely Professional University • Session 2026–2027</span>
               </div>
 
-              {/* Main Headline with Shimmer Effect */}
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15] mb-6">
                 <span className="text-white block mb-2">Hostel Allotment, Solved by</span>
                 <span className="text-[var(--primary)] block text-5xl sm:text-6xl lg:text-7xl">
@@ -855,7 +838,6 @@ export default function Home() {
                 warden governance for all campus residence halls.
               </p>
 
-              {/* Action Buttons */}
               <div className="flex flex-wrap items-center justify-center gap-4 mb-8">
                 <Link
                   href="/student/login"
@@ -872,7 +854,6 @@ export default function Home() {
                 </a>
               </div>
               
-              {/* Scroll to Explore - Centered */}
               <div className="w-full flex justify-center mt-16">
                 <button
                   onClick={() => {
@@ -893,14 +874,9 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ══════════════════════════════════════════
-            STATS & FEATURES SECTION
-            ══════════════════════════════════════════ */}
         <section className="w-full py-16 px-4 sm:px-6 lg:px-8 bg-white border-b border-stone-200">
           <div className="w-full max-w-7xl mx-auto">
-            {/* Real LPU Residential & Campus Photo Showcase */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-10">
-              {/* Right 2x2 Grid of Real LPU Boys Hostel, Girls Hostel, Campus & Rooms */}
               <div className="md:col-span-12 grid grid-cols-2 md:grid-cols-4 gap-4">
                 {[
                   {
@@ -958,7 +934,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Metric Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl mx-auto">
               {[
                 {
@@ -1004,9 +979,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ══════════════════════════════════════════
-            HOSTEL CARDS GRID (All 12 Blocks with Real LPU Building & Room Photos)
-            ══════════════════════════════════════════ */}
         <section id="hostels" className="w-full py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
             <div>
@@ -1021,7 +993,6 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Filter & Search Bar */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative min-w-[220px] flex-1 sm:flex-initial">
                 <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
@@ -1077,7 +1048,6 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Active Search / Filter Summary */}
           {(searchQuery.trim() || filterGender !== "All" || filterAcOnly) && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-orange-50 border border-orange-200 text-xs sm:text-sm">
               <span className="font-semibold text-stone-800">
@@ -1098,7 +1068,6 @@ export default function Home() {
             </div>
           )}
 
-          {/* Hostels Grid with Real LPU Building & Room Interior Photos */}
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredHostels.map((h, idx) => {
               const totalBeds = h.totalBeds || h.totalCapacity || 360;
@@ -1116,7 +1085,6 @@ export default function Home() {
                   className="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-2xs hover:shadow-lg hover:border-orange-300 transition-all flex flex-col justify-between group"
                 >
                   <div>
-                    {/* Real LPU Photo Header with Building / Room Toggle */}
                     <div className="relative h-52 w-full overflow-hidden bg-stone-100">
                       <img
                         src={activeImg}
@@ -1133,7 +1101,6 @@ export default function Home() {
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent pointer-events-none" />
 
-                      {/* Top Badges */}
                       <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/95 text-xs font-black text-[var(--primary-dark)] shadow-xs">
                           <BuildingIcon className="w-3.5 h-3.5 text-[var(--primary)]" />
@@ -1144,7 +1111,6 @@ export default function Home() {
                         </span>
                       </div>
 
-                      {/* Bottom Photo Switcher (Hostel Exterior vs Room Interior) */}
                       <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between">
                         <div className="inline-flex p-0.5 rounded-lg bg-black/65 backdrop-blur-xs border border-white/20">
                           <button
@@ -1192,7 +1158,6 @@ export default function Home() {
                       </div>
                     </div>
 
-                    {/* Card Body */}
                     <div className="p-6">
                       <h3 className="text-lg font-black text-stone-900 leading-tight mb-1">
                         {h.name ? h.name.replace(/\s*\([^)]*\)/g, "") : h.code}
@@ -1201,7 +1166,6 @@ export default function Home() {
                         {h.campusLocation || "Main LPU Residential Campus"}
                       </p>
 
-                      {/* Quick Specs */}
                       <div className="flex flex-wrap gap-2 mb-5">
                         <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-md bg-stone-100 text-stone-700">
                           {h.floors || 9} Floors
@@ -1216,7 +1180,6 @@ export default function Home() {
                         )}
                       </div>
 
-                      {/* Vacancy Progress */}
                       <div className="mb-5">
                         <div className="flex justify-between items-center text-xs font-semibold mb-1.5">
                           <span className="text-stone-500">Live Vacancy Status</span>
@@ -1234,7 +1197,6 @@ export default function Home() {
                         </div>
                       </div>
 
-                      {/* Room Configurations Available */}
                       <div className="mb-5">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 block mb-2">
                           Supported Room Types
@@ -1254,7 +1216,6 @@ export default function Home() {
                         </div>
                       </div>
 
-                      {/* Action Button */}
                       <Link
                         href="/student/login"
                         className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-bold transition-all shadow-2xs"
@@ -1272,9 +1233,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ══════════════════════════════════════════
-            COMPLETE REAL LPU PHOTO GALLERY (30 Authentic LPU Photos)
-            ══════════════════════════════════════════ */}
         <section
           id="gallery"
           className="w-full py-16 px-4 sm:px-6 lg:px-8 border-t border-b border-stone-200 bg-stone-50/70"
@@ -1293,7 +1251,6 @@ export default function Home() {
                 </p>
               </div>
 
-              {/* Category Filter Pills */}
               <div className="flex flex-wrap gap-2">
                 {[
                   { id: "all", label: `All LPU Photos (${LPU_REAL_GALLERY.length})` },
@@ -1319,7 +1276,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Photo Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
               {filteredGallery.map((item, idx) => (
                 <div
@@ -1353,9 +1309,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ══════════════════════════════════════════
-            CAMPUS FACILITIES (With Real LPU Photos)
-            ══════════════════════════════════════════ */}
         <section id="facilities" className="w-full py-16 px-4 sm:px-6 lg:px-8 border-b border-stone-200 bg-white">
           <div className="max-w-7xl mx-auto">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
@@ -1425,9 +1378,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ══════════════════════════════════════════
-            POLICY FEATURES SECTION
-            ══════════════════════════════════════════ */}
         <section id="policy" className="w-full py-16 px-4 sm:px-6 lg:px-8 bg-stone-50 border-b border-stone-200">
           <div className="max-w-7xl mx-auto">
             <div className="text-center max-w-2xl mx-auto mb-12">
@@ -1461,9 +1411,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ══════════════════════════════════════════
-            CAMPUS LIVING / AMENITIES TABS (With Real LPU Photos)
-            ══════════════════════════════════════════ */}
         <section id="amenities" className="w-full py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
           <div className="bg-white border border-stone-200 rounded-2xl p-6 sm:p-10 shadow-2xs">
             <div className="text-center max-w-xl mx-auto mb-8">
@@ -1478,7 +1425,6 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Tab Controls */}
             <div className="flex flex-wrap justify-center gap-2 mb-8">
               {[
                 { id: "rooms", label: "Rooms & Laundry", icon: BedIcon },
@@ -1501,7 +1447,6 @@ export default function Home() {
               ))}
             </div>
 
-            {/* Tab Content Cards with Real LPU Photos */}
             <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-5">
               {(AMENITY_TABS[activeAmenityTab] || []).map((item, i) => (
                 <div
@@ -1541,9 +1486,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ══════════════════════════════════════════
-            FAQ ACCORDION
-            ══════════════════════════════════════════ */}
         <section id="faqs" className="w-full py-16 px-4 sm:px-6 lg:px-8 bg-stone-50 border-t border-stone-200">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-10">
@@ -1587,9 +1529,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ══════════════════════════════════════════
-            CALL TO ACTION BANNER
-            ══════════════════════════════════════════ */}
         <section className="w-full py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
           <div className="bg-[var(--primary)] text-white rounded-2xl p-8 sm:p-14 shadow-sm border border-orange-600/20">
             <h2 className="text-2xl sm:text-4xl font-black mb-3">
@@ -1616,9 +1555,6 @@ export default function Home() {
         </section>
       </main>
 
-      {/* ══════════════════════════════════════════
-          LIGHTBOX MODAL FOR REAL LPU PHOTOS
-          ══════════════════════════════════════════ */}
       {lightboxPhoto && (
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
@@ -1661,9 +1597,6 @@ export default function Home() {
         </div>
       )}
 
-      {/* ══════════════════════════════════════════
-          FOOTER
-          ══════════════════════════════════════════ */}
       <footer className="w-full bg-stone-900 text-stone-400 border-t border-stone-800 py-14 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
           <div className="space-y-3">

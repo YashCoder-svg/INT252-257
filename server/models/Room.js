@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const RoomSchema = new mongoose.Schema(
@@ -70,13 +69,11 @@ const RoomSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Prevent duplicate room numbers within the same block.
 RoomSchema.index(
   { blockId: 1, roomNumber: 1 },
   { unique: true }
 );
 
-// Validate bed capacity against room type.
 RoomSchema.pre("validate", function () {
   const roomCapacity = {
     Single: 1,

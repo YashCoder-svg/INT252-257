@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 
@@ -12,11 +11,8 @@ const { calculateCompatibility } = require("../utils/roommateMatching");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 
-// Prevent overlapping allocation runs in the same server process.
 let allocationRunInProgress = false;
 
-
-// Release a reserved bed.
 async function releaseBed(bed, application) {
   await Bed.updateOne(
     {
@@ -31,8 +27,6 @@ async function releaseBed(bed, application) {
   );
 }
 
-
-// Clear the room gender only when the room has no occupied beds.
 async function clearRoomGenderIfEmpty(roomId, gender) {
   const occupiedBeds = await Bed.countDocuments({
     roomId,
@@ -52,8 +46,6 @@ async function clearRoomGenderIfEmpty(roomId, gender) {
   }
 }
 
-
-// Restore completed allocation steps if allocation fails.
 async function rollbackAllocation({
   bed,
   room,
@@ -86,9 +78,6 @@ async function rollbackAllocation({
   );
 }
 
-
-// POST /api/allocations/run
-// Allocate rooms according to student preferences.
 router.post("/run", adminMiddleware, async (req, res) => {
 
   if (allocationRunInProgress) {
@@ -186,7 +175,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
 
         for (const room of rooms) {
 
-          // Atomically lock the room to the student's gender.
           const lockedRoom = await Room.findOneAndUpdate(
             {
               _id: room._id,
@@ -213,7 +201,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
           let hostelCountUpdated = false;
 
           try {
-            // Atomically reserve an unoccupied bed.
             bed = await Bed.findOneAndUpdate(
               {
                 roomId: room._id,
@@ -245,7 +232,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
               continue;
             }
 
-            // Atomically decrease room availability.
             const roomUpdate = await Room.updateOne(
               {
                 _id: room._id,
@@ -265,7 +251,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
 
             roomCountUpdated = true;
 
-            // Atomically decrease hostel availability.
             const hostelUpdate = await Hostel.updateOne(
               {
                 _id: hostel._id,
@@ -284,7 +269,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
 
             hostelCountUpdated = true;
 
-            // Update only if the application is still pending.
             const updatedApplication =
               await Application.findOneAndUpdate(
                 {
@@ -335,7 +319,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
 
           } catch (error) {
 
-            // Perform rollback only once.
             await rollbackAllocation({
               bed,
               room,
@@ -397,9 +380,6 @@ router.post("/run", adminMiddleware, async (req, res) => {
   }
 });
 
-
-// GET /api/allocations/roommates/:rollNumber
-// Retrieve roommates and compatibility scores.
 router.get(
   "/roommates/:rollNumber",
   authMiddleware,

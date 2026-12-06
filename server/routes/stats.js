@@ -39,7 +39,6 @@ router.get("/", async (req, res) => {
   }
 });
 
-// GET /api/stats/heatmap — Week 13 Floor-Wise Occupancy Heatmap across all LPU Hostels
 router.get("/heatmap", adminMiddleware, async (req, res) => {
   try {
     const hostels = await Hostel.find().sort({ code: 1 }).lean();
@@ -66,7 +65,6 @@ router.get("/heatmap", adminMiddleware, async (req, res) => {
             occupancyPct: pct,
           };
         }
-        // Deterministic floor distribution around hostel occupancy
         const floorTotal = Math.round(totalCap / 6);
         const delta = ((floorNum * 7 + h.code.charCodeAt(h.code.length - 1)) % 19) - 9;
         const pct = Math.min(100, Math.max(15, baseOccupancyPct + delta));
@@ -103,7 +101,6 @@ router.get("/heatmap", adminMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/stats/export-csv — Week 13 Exportable CSV Report for Chief Warden
 router.get("/export-csv", adminMiddleware, async (req, res) => {
   try {
     const applications = await Application.find().sort({ submittedAt: -1 }).lean();

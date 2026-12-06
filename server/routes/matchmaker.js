@@ -131,7 +131,6 @@ function formatProfileOutput(doc) {
   };
 }
 
-// GET /api/matchmaker/profiles
 router.get("/profiles", authMiddleware, async (req, res) => {
   try {
     await ensurePeerProfilesSeeded();
@@ -171,7 +170,6 @@ router.get("/profiles", authMiddleware, async (req, res) => {
   }
 });
 
-// GET /api/matchmaker/profiles/:roll
 router.get("/profiles/:roll", authMiddleware, async (req, res) => {
   try {
     if (String(req.params.roll) !== String(req.user.rollNumber)) {
@@ -198,7 +196,6 @@ router.get("/profiles/:roll", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/matchmaker/profiles
 router.post("/profiles", authMiddleware, async (req, res) => {
   try {
     await ensurePeerProfilesSeeded();
@@ -298,7 +295,6 @@ router.post("/profiles", authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/matchmaker/find-matches/:roll
 router.post("/find-matches/:roll", authMiddleware, async (req, res) => {
   try {
     if (String(req.params.roll) !== String(req.user.rollNumber)) {
@@ -335,7 +331,7 @@ router.post("/find-matches/:roll", authMiddleware, async (req, res) => {
     });
 
     const matches = otherProfiles.map((profile) => {
-      let score = 35; // Base same-wing compatibility
+      let score = 35;
 
       if (myProfile.sleepSchedule === profile.sleepSchedule) score += 18;
       else score += 9;

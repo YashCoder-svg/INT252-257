@@ -15,7 +15,6 @@ const roommateProfileSchema = new mongoose.Schema(
     year: { type: Number, default: 2 },
     cgpa: { type: Number, default: 8.5 },
 
-    // Lifestyle preferences (supports both preset strings and custom schedules)
     sleepSchedule: { type: String, default: "11PM-7AM" },
     wakeUpTime: { type: String, default: "7AM" },
     studyHabits: { type: String, default: "Moderate" },
@@ -23,11 +22,9 @@ const roommateProfileSchema = new mongoose.Schema(
     guestFrequency: { type: String, default: "Rarely" },
     musicPreference: { type: String, default: "Quiet" },
 
-    // Interests & Hobbies
     interests: [{ type: String }],
     hobbies: { type: String, default: "" },
 
-    // Room preferences
     preferredRoomType: {
       type: String,
       enum: ["Single", "Double", "Triple", "Quad"],
@@ -41,7 +38,6 @@ const roommateProfileSchema = new mongoose.Schema(
     floorPreference: { type: String, default: "No Preference" },
     quietZone: { type: Boolean, default: false },
 
-    // Matchmaking
     lookingForRoommate: { type: Boolean, default: true },
     bio: { type: String, maxlength: 500, default: "" },
     matchCompatibility: [

@@ -1,9 +1,5 @@
 const jwt = require("jsonwebtoken");
 
-/**
- * Allows either an authenticated Student (req.user) or an authenticated Admin (req.admin).
- * Returns 401 if no valid Bearer token is present.
- */
 const studentOrAdminMiddleware = (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;

@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const BedSchema = new mongoose.Schema(
@@ -44,13 +43,11 @@ const BedSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Prevent duplicate bed numbers within the same room.
 BedSchema.index(
   { roomId: 1, bedNumber: 1 },
   { unique: true }
 );
 
-// Keep occupancy details consistent.
 BedSchema.pre("validate", function () {
   if (this.isOccupied) {
     if (

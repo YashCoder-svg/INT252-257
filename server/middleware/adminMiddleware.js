@@ -16,7 +16,6 @@ const adminMiddleware = (req, res, next) => {
     const jwtSecret = process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026";
     const decoded = jwt.verify(token, jwtSecret);
 
-    // Block Student JWT tokens attempting Admin operations (403 Negative Role Test)
     if (decoded.role !== "admin" || !decoded.adminId) {
       return res.status(403).json({
         success: false,

@@ -1,4 +1,3 @@
-
 const WEIGHTS = {
   sleepSchedule: 20,
   foodPreference: 15,
@@ -20,12 +19,10 @@ function calculateCompatibility(student1, student2) {
     const value1 = p1[field];
     const value2 = p2[field];
 
-    // Skip preferences missing from either student
     if (!value1 || !value2) continue;
 
     totalWeight += weight;
 
-    // Flexible preferences match every option
     const isMatch =
       value1 === value2 ||
       value1 === "Flexible" ||

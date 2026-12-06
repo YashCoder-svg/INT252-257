@@ -1,6 +1,3 @@
-// Simple in-memory rate limiter — replace with Redis for multi-instance deployments
-// Usage: app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 20 }))
-
 const store = new Map();
 
 function rateLimit({ windowMs = 15 * 60 * 1000, max = 100, message = 'Too many requests' } = {}) {
@@ -9,7 +6,6 @@ function rateLimit({ windowMs = 15 * 60 * 1000, max = 100, message = 'Too many r
     const now = Date.now();
     const windowStart = now - windowMs;
 
-    // Clean expired entries
     if (store.has(key)) {
       const hits = store.get(key).filter(ts => ts > windowStart);
       store.set(key, hits);

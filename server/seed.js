@@ -27,7 +27,6 @@ async function seedData() {
   ]);
   console.log("[Seeder] Cleared previous database collections.");
 
-  // Boys Hostels (BH-1 to BH-9) with real LPU hostel images
   const bhImages = [
     "/images/lpu/boys-hostel.webp",
     "/images/lpu/hero-banner.webp",
@@ -55,7 +54,6 @@ async function seedData() {
     boysHostels.push(hostel);
   }
 
-  // Girls Hostels (GH-1 to GH-3) with 3 distinct real LPU girls hostel images
   const ghImages = [
     "/images/lpu/girls-hostel-1.jpg",
     "/images/lpu/girls-hostel.webp",
@@ -81,7 +79,6 @@ async function seedData() {
   const createdHostels = await Hostel.insertMany(allHostels);
   console.log(`[Seeder] Seeded ${createdHostels.length} Hostels (BH-1 to BH-9, GH-1 to GH-3).`);
 
-  // Realistic target vacant beds per hostel (out of 360 total beds each)
   const TARGET_VACANT = {
     "BH-1": 84,
     "BH-2": 48,
@@ -97,7 +94,6 @@ async function seedData() {
     "GH-3": 60,
   };
 
-  // Create floors, rooms, and beds for each hostel with realistic occupancy
   let totalBeds = 0;
   for (const hostel of createdHostels) {
     const blocks = [];
@@ -105,7 +101,6 @@ async function seedData() {
     const targetOccupied = Math.max(0, 360 - targetVacant);
     let occupiedAssigned = 0;
 
-    // Create 9 floors per hostel
     for (let floor = 1; floor <= 9; floor++) {
       const block = {
         hostelId: hostel._id,
@@ -118,16 +113,13 @@ async function seedData() {
 
     const createdBlocks = await Block.insertMany(blocks);
 
-    // Create rooms and beds for each floor
     for (let bIdx = 0; bIdx < createdBlocks.length; bIdx++) {
       const block = createdBlocks[bIdx];
       const floorNum = bIdx + 1;
       const rooms = [];
 
-      // 10 rooms per floor (5 AC, 5 Non-AC)
       for (let roomNum = 1; roomNum <= 10; roomNum++) {
         const isAC = roomNum <= 5;
-        // Calculate how many beds in this room should be pre-occupied
         const remainingToOccupy = targetOccupied - occupiedAssigned;
         const occInRoom = Math.min(4, Math.max(0, remainingToOccupy));
         occupiedAssigned += occInRoom;
@@ -149,7 +141,6 @@ async function seedData() {
 
       const createdRooms = await Room.insertMany(rooms);
 
-      // Create beds for each room matching room.availableBeds
       const allBedsForFloor = [];
       for (const room of createdRooms) {
         const occupiedBedsCount = room.totalBeds - room.availableBeds;
@@ -181,7 +172,6 @@ async function seedData() {
       await Bed.insertMany(allBedsForFloor);
     }
 
-    // Sync hostel.availableCapacity accurately with seeded vacant beds
     await Hostel.findByIdAndUpdate(hostel._id, {
       totalCapacity: 360,
       availableCapacity: 360 - occupiedAssigned,
@@ -199,7 +189,6 @@ async function seedData() {
 
   console.log(`[Seeder] Seeded ${totalBeds} Beds across all hostels.`);
 
-  // Create sample students
   const sampleStudents = [
     {
       name: "Arjun Sharma",
@@ -275,7 +264,6 @@ async function seedData() {
 
   const createdStudents = await Student.insertMany(sampleStudents);
 
-  // Seed Student Auth credentials (default password: password123)
   const studentPasswordHash = await bcrypt.hash("password123", 10);
   await Auth.insertMany(
     createdStudents.map((s) => ({
@@ -285,7 +273,6 @@ async function seedData() {
   );
   console.log(`[Seeder] Seeded ${createdStudents.length} Registered Students & Auth Credentials.`);
 
-  // Seed Admin Auth credentials (default password: adminpassword)
   const adminPasswordHash = await bcrypt.hash("adminpassword", 10);
   await Admin.insertMany([
     { email: "admin_lpu", passwordHash: adminPasswordHash, role: "admin" },
@@ -295,7 +282,6 @@ async function seedData() {
   ]);
   console.log(`[Seeder] Seeded 4 Registered Warden/Admin Accounts.`);
 
-  // Create sample applications
   const sampleApplications = [];
   for (let i = 0; i < createdStudents.length; i++) {
     const student = createdStudents[i];
