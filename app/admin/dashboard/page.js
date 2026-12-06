@@ -1804,26 +1804,7 @@ export default function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 text-xs">
-                  {(heatmapData.length > 0
-                    ? heatmapData
-                    : hostels.map((h) => {
-                        const totalCap = h.totalCapacity || h.totalBeds || 360;
-                        const availCap = h.availableCapacity ?? h.availableBeds ?? 90;
-                        const basePct = totalCap > 0 ? Math.round(((totalCap - availCap) / totalCap) * 100) : 0;
-                        return {
-                          hostelId: h._id,
-                          code: h.code,
-                          name: h.name,
-                          genderAllowed: h.genderAllowed,
-                          overallOccupancyPct: basePct,
-                          floors: [1, 2, 3, 4, 5, 6].map((f) => ({
-                            floor: f,
-                            occupancyPct: basePct,
-                            vacantBeds: Math.max(0, Math.round(availCap / 6)),
-                          })),
-                        };
-                      })
-                  ).filter((row) => heatmapWingFilter === "ALL" || row.genderAllowed === heatmapWingFilter).map((row) => (
+                  {heatmapData.filter((row) => heatmapWingFilter === "ALL" || row.genderAllowed === heatmapWingFilter).map((row) => (
                     <tr key={row.code} className="hover:bg-stone-50">
                       <td className="py-3 px-3 font-bold text-stone-900">
                         {row.code} · <span className="font-normal text-stone-600">{row.name}</span>
@@ -1843,6 +1824,7 @@ export default function AdminDashboard() {
                         return (
                           <td key={f.floor} className="py-2.5 px-1.5 text-center">
                             <button
+                              disabled={!f.occupiedBeds}
                               type="button"
                               onClick={() => {
                                 setHmBlockFilter(row.code);
@@ -1853,11 +1835,11 @@ export default function AdminDashboard() {
                                   document.getElementById("hm-room-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
                                 }, 80);
                               }}
-                              className={`w-full rounded-lg py-1.5 px-2 transition-transform hover:scale-[1.03] cursor-pointer ${cellCls}`}
+                              className={`w-full rounded-lg py-1.5 px-2 transition-transform ${f.occupiedBeds ? "hover:scale-[1.03] cursor-pointer" : "cursor-default opacity-45"} ${cellCls}`}
                               title={`Inspect ${row.code} Floor ${f.floor} rooms & beds`}
                             >
-                              <div>{f.occupancyPct}% occupied</div>
-                              <div className="text-[10px] opacity-85">{f.occupiedBeds}/{f.totalBeds} allotted</div>
+                              <div>{f.occupiedBeds ? `${f.occupancyPct}% occupied` : "—"}</div>
+                              <div className="text-[10px] opacity-85">{f.occupiedBeds ? `${f.occupiedBeds} students · ${f.rooms} rooms` : "No allotments"}</div>
                             </button>
                           </td>
                         );
@@ -1877,7 +1859,7 @@ export default function AdminDashboard() {
                       {hmBlockFilter} — Live Room &amp; Bed Occupancy
                     </h3>
                     <p className="text-xs text-slate-500">
-                      {hmRooms.length} rooms · {hmRooms.reduce((s, r) => s + (r.occupiedBeds || 0), 0)} allotted students. Occupant names, CGPA and room category are read live.
+                      {hmRooms.filter((r) => (r.occupiedBeds || 0) > 0).length} occupied rooms · {hmRooms.reduce((s, r) => s + (r.occupiedBeds || 0), 0)} allotted students. Showing allocated beds only; names, CGPA and room category are read live.
                     </p>
                   </div>
                   <button
@@ -1896,16 +1878,15 @@ export default function AdminDashboard() {
                 ) : (
                   <div className="space-y-5">
                     {[1, 2, 3, 4, 5, 6].map((fl) => {
-                      const floorRooms = hmRooms.filter((r) => Number(r.floor) === fl);
+                      const floorRooms = hmRooms.filter((r) => Number(r.floor) === fl && (r.occupiedBeds || 0) > 0);
                       if (floorRooms.length === 0) return null;
                       const occBeds = floorRooms.reduce((s, r) => s + (r.occupiedBeds || 0), 0);
-                      const allBeds = floorRooms.reduce((s, r) => s + (r.totalBeds || 0), 0);
                       return (
                         <div key={fl}>
                           <div className="flex items-center gap-2 mb-2">
                             <span className="text-xs font-black text-slate-900">Floor {fl}</span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-900">
-                              {floorRooms.length} rooms · {occBeds}/{allBeds} beds occupied
+                              {floorRooms.length} occupied rooms · {occBeds} allocated students
                             </span>
                           </div>
                           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -1960,11 +1941,6 @@ export default function AdminDashboard() {
                                         </button>
                                       </div>
                                     ))}
-                                    {(rm.beds || []).filter((b) => b.isOccupied).length === 0 && (
-                                      <div className="rounded-lg px-2.5 py-2 border border-[#E5DFD3] bg-[#FFFDF9] text-[11px] text-slate-500">
-                                        No students allotted yet
-                                      </div>
-                                    )}
                                   </div>
                                 </div>
                               ))}
@@ -1984,7 +1960,7 @@ export default function AdminDashboard() {
                     <h3 className="text-base font-extrabold text-slate-900">
                       {heatmapFloorDetail.code} ({heatmapFloorDetail.name}) — Floor {heatmapFloorDetail.floor} Room &amp; Bed Inspector
                     </h3>
-                    <p className="text-xs text-slate-500">Live bed-level occupants from MongoDB. Release an occupied bed or inspect vacancies.</p>
+                  <p className="text-xs text-slate-500">Live occupied beds from MongoDB. Only rooms with student allotments are listed.</p>
                   </div>
                   <button
                     type="button"
@@ -1997,20 +1973,20 @@ export default function AdminDashboard() {
 
                 {heatmapFloorDetail.loading ? (
                   <p className="text-xs text-slate-500 py-6 text-center">Loading live room &amp; bed records...</p>
-                ) : heatmapFloorDetail.rooms.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-6 text-center">No rooms configured on Floor {heatmapFloorDetail.floor} yet.</p>
+                ) : heatmapFloorDetail.rooms.filter((rm) => (rm.occupiedBeds || 0) > 0).length === 0 ? (
+                  <p className="text-xs text-slate-500 py-6 text-center">No students allotted on Floor {heatmapFloorDetail.floor}.</p>
                 ) : (
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {heatmapFloorDetail.rooms.map((rm) => (
+                      {heatmapFloorDetail.rooms.filter((rm) => (rm.occupiedBeds || 0) > 0).map((rm) => (
                       <div key={rm._id} className="rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] p-4 space-y-2.5">
                         <div className="flex items-center justify-between">
                           <span className="font-extrabold text-sm text-slate-900">Room {rm.roomNumber}</span>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-900">
-                            {rm.acType} {rm.roomType} · {rm.availableBeds}/{rm.totalBeds} free
+                            {rm.acType} · {rm.seaterLabel || `${rm.roomType} Seater`} · {rm.occupiedBeds} students
                           </span>
                         </div>
                         <div className="space-y-1.5">
-                          {(rm.beds || []).map((b) => (
+                            {(rm.beds || []).filter((b) => b.isOccupied).map((b) => (
                             <div
                               key={b._id}
                               className={`rounded-lg px-2.5 py-2 border text-xs flex items-center justify-between gap-2 ${
@@ -2025,9 +2001,7 @@ export default function AdminDashboard() {
                                   <span className="truncate font-semibold">
                                     {b.occupiedBy?.name || "Student"} ({b.occupiedBy?.rollNumber})
                                   </span>
-                                ) : (
-                                  <span className="text-slate-400">Vacant</span>
-                                )}
+                                ) : null}
                               </div>
                               {b.isOccupied && (
                                 <button
