@@ -296,7 +296,7 @@ router.post("/run", adminMiddleware, async (req, res) => {
         ? await Application.find({
             studentRollNumber: { $in: partnerRolls },
             gender: application.gender,
-            status: { $in: ["SUBMITTED", "UNDER_REVIEW"] },
+            status: { $in: ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"] },
           })
         : [];
 
@@ -331,6 +331,23 @@ router.post("/run", adminMiddleware, async (req, res) => {
             cohortRoom = found;
             cohortHostel = candHostel;
             break;
+          }
+        }
+        if (!cohortRoom) {
+          for (const candHostel of orderedHostels) {
+            if (candHostel.genderAllowed && !/^co-ed$/i.test(candHostel.genderAllowed) && candHostel.genderAllowed !== application.gender) continue;
+            const found = await Room.findOne({
+              hostelId: candHostel._id,
+              availableBeds: { $gte: cohortApps.length },
+              isUnderMaintenance: { $ne: true },
+              isBlocked: { $ne: true },
+              $or: [{ occupancyGender: null }, { occupancyGender: application.gender }],
+            }).sort({ availableBeds: 1, floor: 1, roomNumber: 1 }).lean();
+            if (found) {
+              cohortRoom = found;
+              cohortHostel = candHostel;
+              break;
+            }
           }
         }
 
@@ -1128,12 +1145,12 @@ router.post("/manual", adminMiddleware, async (req, res) => {
       });
     }
 
-    // Enforce preference/category match unless overrideReason provided
+    // Enforce same seater & AC category unless overrideReason provided; allow alternate same-wing hostel with same category automatically
     const pref = appDoc.preferences?.[0] || {};
     const categoryMismatch = pref.roomType && room.roomType !== pref.roomType;
-    const acMismatch = pref.acPreference && room.acType !== pref.acPreference;
+    const acMismatch = pref.acPreference && pref.acPreference !== "Either" && room.acType !== pref.acPreference;
     const hostelMismatch = pref.hostelCode && hostel.code !== pref.hostelCode;
-    if ((categoryMismatch || acMismatch || hostelMismatch) && !String(overrideReason || "").trim()) {
+    if ((categoryMismatch || acMismatch) && !String(overrideReason || "").trim()) {
       return res.status(400).json({
         success: false,
         message: `Room (${hostel.code} ${room.acType} ${room.roomType}) differs from student preference (${pref.hostelCode || "Any"} ${pref.acPreference || ""} ${pref.roomType || ""}). Provide an overrideReason to proceed.`,
@@ -1184,7 +1201,9 @@ router.post("/manual", adminMiddleware, async (req, res) => {
     appDoc.assignedFloor = room.floor;
     appDoc.assignedRoomType = room.roomType;
     appDoc.assignedAcType = room.acType;
-    appDoc.allotmentSource = "Manual Admin Allotment";
+    appDoc.allotmentSource = hostelMismatch && !categoryMismatch && !acMismatch
+      ? "Manual Alternate Hostel (Same Category)"
+      : "Manual Admin Allotment";
     appDoc.allocatedAt = new Date();
     await appDoc.save();
 

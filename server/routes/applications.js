@@ -260,6 +260,34 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
     }
     if (req.admin?.scopeGender && appDoc.gender !== req.admin.scopeGender) return res.status(403).json({ success: false, message: "This warden can only manage applications in their hostel wing." });
 
+    // If an already ALLOCATED application is rejected or reopened, release its bed & capacity cleanly
+    if (appDoc.status === "ALLOCATED" && status !== "ALLOCATED" && appDoc.assignedRoomId) {
+      await Bed.updateMany(
+        { roomId: appDoc.assignedRoomId, "occupiedBy.rollNumber": appDoc.studentRollNumber },
+        { $set: { isOccupied: false }, $unset: { occupiedBy: 1 } }
+      );
+      await Room.findByIdAndUpdate(appDoc.assignedRoomId, { $inc: { availableBeds: 1 } });
+      if (appDoc.assignedHostelId) {
+        await Hostel.findByIdAndUpdate(appDoc.assignedHostelId, { $inc: { availableCapacity: 1 } });
+      }
+      const rem = await Bed.countDocuments({ roomId: appDoc.assignedRoomId, isOccupied: true });
+      if (rem === 0) await Room.updateOne({ _id: appDoc.assignedRoomId }, { $set: { occupancyGender: null } });
+      appDoc.assignedHostelId = null;
+      appDoc.assignedHostelName = "";
+      appDoc.assignedRoomId = null;
+      appDoc.assignedRoomNumber = "";
+      appDoc.assignedBedNumber = "";
+      appDoc.assignedFloor = null;
+      appDoc.assignedRoomType = "";
+      appDoc.assignedAcType = "";
+      appDoc.allotmentSource = "";
+      appDoc.allocatedAt = null;
+    }
+
+    if (status === "REJECTED" && typeof req.body.rejectionReason === "string") {
+      appDoc.rejectionReason = req.body.rejectionReason.trim();
+    }
+
     if (status === "ALLOCATED" && appDoc.status !== "ALLOCATED") {
       const pref = (appDoc.preferences && appDoc.preferences[0]) || {};
       let preferredHostel = null;
@@ -392,6 +420,13 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
     }
 
     appDoc.status = status;
+    appDoc.auditLogs = appDoc.auditLogs || [];
+    appDoc.auditLogs.push({
+      action: status,
+      actor: req.admin?.email || "Warden",
+      note: status === "REJECTED" ? (appDoc.rejectionReason || "Rejected by Warden") : `Status changed to ${status}`,
+      timestamp: new Date(),
+    });
     await appDoc.save();
 
     if (["ALLOCATED", "REJECTED", "UNDER_REVIEW"].includes(status)) {

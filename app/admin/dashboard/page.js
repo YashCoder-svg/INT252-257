@@ -158,6 +158,7 @@ export default function AdminDashboard() {
   const [manualSelectedRoomId, setManualSelectedRoomId] = useState("");
   const [manualSelectedBedId, setManualSelectedBedId] = useState("");
   const [manualOverride, setManualOverride] = useState(false);
+  const [manualAltHostel, setManualAltHostel] = useState(false);
   const [manualOverrideReason, setManualOverrideReason] = useState("");
   const [heatmapFloorDetail, setHeatmapFloorDetail] = useState(null);
   const [appSearch, setAppSearch]         = useState("");
@@ -506,15 +507,30 @@ export default function AdminDashboard() {
 
   // ── Application actions ──
   const updateAppStatus = async (app, status) => {
+    let rejectionReason = "";
+    if (status === "REJECTED") {
+      const reason = window.prompt(`Enter rejection reason for ${app.studentName} (${app.studentRollNumber}):`, app.rejectionReason || "Eligibility / Seat unavailability");
+      if (reason === null) return;
+      rejectionReason = reason.trim();
+    }
     try {
       const res = await fetch(`${API}/applications/${app._id}/status`, {
         method: "PATCH",
         headers: getAdminHeaders(true),
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, ...(rejectionReason ? { rejectionReason } : {}) }),
       });
       const json = await res.json();
       if (json.success && json.data) {
         setApplications((prev) => prev.map((a) => (a._id === app._id ? { ...a, ...json.data } : a)));
+        Promise.all([
+          fetch(`${API}/stats`, { headers: getAdminHeaders() }).then((r) => r.json()).catch(() => null),
+          fetch(`${API}/stats/rooms`, { headers: getAdminHeaders() }).then((r) => r.json()).catch(() => null),
+          fetch(`${API}/hostels`, { headers: getAdminHeaders() }).then((r) => r.json()).catch(() => null),
+        ]).then(([stRes, rRes, hRes]) => {
+          if (stRes?.success) setLiveStats(stRes.data);
+          if (rRes?.success) setRoomIndex(rRes.data || []);
+          if (hRes?.success) setHostels(hRes.data || []);
+        });
         if (status === "ALLOCATED") {
           showToast(
             `Approved! ${app.studentName} allotted ${json.data.assignedHostelName || "Hostel"}${json.data.assignedRoomNumber ? ` · Room ${json.data.assignedRoomNumber}` : ""}.`
@@ -522,10 +538,12 @@ export default function AdminDashboard() {
           return;
         }
       } else {
-        setApplications((prev) => prev.map((a) => (a._id === app._id ? { ...a, status } : a)));
+        showToast(json.message || `Could not update status to ${status}`, "error");
+        return;
       }
     } catch (_) {
-      setApplications((prev) => prev.map((a) => (a._id === app._id ? { ...a, status } : a)));
+      showToast("Network error while updating application status", "error");
+      return;
     }
     showToast(`${app.studentName}'s application marked as ${status}`);
   };
@@ -535,11 +553,11 @@ export default function AdminDashboard() {
     if (submitting) return;
     
     const pendingApps = applications.filter(a => 
-      a.status === "SUBMITTED" || a.status === "UNDER_REVIEW"
+      ["SUBMITTED", "UNDER_REVIEW", "WAITLISTED"].includes(a.status)
     );
     
     if (pendingApps.length === 0) {
-      showToast("No pending applications to allocate!", "error");
+      showToast("No pending or waitlisted applications to allocate!", "error");
       return;
     }
 
@@ -562,19 +580,20 @@ export default function AdminDashboard() {
       if (data.success) {
         setSmartReport(data.data);
         showToast(
-          `Allocation complete! ${data.data.allocated.length} student(s) allocated, ${data.data.notAllocated.length} pending`,
+          `Allocation complete! ${data.data.allocated.length} student(s) allocated, ${data.data.notAllocated.length} waitlisted`,
           "success"
         );
         
         // Reload applications, hostels, heatmap, board, rooms, matching and live stats immediately
         try {
-          const [appsRes, stRes, hmRes, boardRes, roomsRes, matchRes] = await Promise.all([
+          const [appsRes, stRes, hmRes, boardRes, roomsRes, matchRes, hostelsRes] = await Promise.all([
             fetch(`${API}/applications`, { headers: getAdminHeaders() }).then((r) => r.json()),
-            fetch(`${API}/stats`).then((r) => r.json()),
+            fetch(`${API}/stats`, { headers: getAdminHeaders() }).then((r) => r.json()),
             fetch(`${API}/stats/heatmap`, { headers: getAdminHeaders() }).then((r) => r.json()),
             fetch(`${API}/stats/allocation-board`, { headers: getAdminHeaders() }).then((r) => r.json()),
             fetch(`${API}/stats/rooms`, { headers: getAdminHeaders() }).then((r) => r.json()),
             fetch(`${API}/friend-requests/admin`, { headers: getAdminHeaders() }).then((r) => r.json()),
+            fetch(`${API}/hostels`, { headers: getAdminHeaders() }).then((r) => r.json()),
           ]);
           if (appsRes?.success) setApplications(appsRes.data);
           if (stRes?.success) setLiveStats(stRes.data);
@@ -586,19 +605,8 @@ export default function AdminDashboard() {
           }
           if (roomsRes?.success) setRoomIndex(roomsRes.data || []);
           if (matchRes?.success) setMatchingRequests(matchRes.data || []);
+          if (hostelsRes?.success) setHostels(hostelsRes.data || []);
         } catch (_) {}
-        
-        // Reload hostels to see updated capacity
-        try {
-          const hostelsRes = await fetch(`${API}/hostels`);
-          const hostelsData = await hostelsRes.json();
-          if (hostelsData.success) {
-            setHostels(hostelsData.data);
-          }
-        } catch (_) {}
-        
-        // Switch to applications tab to see results
-        setTab("applications");
       } else {
         showToast(data.message || "Allocation failed", "error");
       }
@@ -632,7 +640,7 @@ export default function AdminDashboard() {
         );
         const [appsRes, stRes, boardRes, roomsRes, hmRes, matchRes] = await Promise.all([
           fetch(`${API}/applications`, { headers: getAdminHeaders() }).then((r) => r.json()),
-          fetch(`${API}/stats`).then((r) => r.json()),
+          fetch(`${API}/stats`, { headers: getAdminHeaders() }).then((r) => r.json()),
           fetch(`${API}/stats/allocation-board`, { headers: getAdminHeaders() }).then((r) => r.json()),
           fetch(`${API}/stats/rooms`, { headers: getAdminHeaders() }).then((r) => r.json()),
           fetch(`${API}/stats/heatmap`, { headers: getAdminHeaders() }).then((r) => r.json()),
@@ -677,12 +685,13 @@ export default function AdminDashboard() {
     setHmRoomsLoading(false);
   };
 
-  const openManualAllot = (app) => {
+  const openManualAllot = (app, altHostel = false) => {
     setManualAllotApp(app);
     setManualSelectedRoomId("");
     setManualSelectedBedId("");
     setManualOverride(false);
-    setManualOverrideReason("");
+    setManualAltHostel(Boolean(altHostel));
+    setManualOverrideReason(altHostel ? "Alternate hostel allotment (same seater category)" : "");
     setManualRooms([]);
     setManualRoomsLoading(false);
   };
@@ -749,7 +758,7 @@ export default function AdminDashboard() {
     );
   })();
 
-  const roomsForApp = (app, allowOverride = false) => {
+  const roomsForApp = (app, allowOverride = false, allowAltHostel = false) => {
     const p = app.preferences?.[0] || {};
     const codeKey = (c) => String(c || "").toUpperCase().replace(/-/g, "");
     return roomIndex.filter((r) => {
@@ -757,7 +766,8 @@ export default function AdminDashboard() {
       if (r.wing && r.wing !== (app.gender === "Female" ? "GH" : "BH")) return false;
       if (r.occupancyGender && r.occupancyGender !== app.gender) return false;
       if (!allowOverride) {
-        if (p.hostelCode && codeKey(r.hostelCode) !== codeKey(p.hostelCode)) return false;
+        if (!allowAltHostel && p.hostelCode && codeKey(r.hostelCode) !== codeKey(p.hostelCode)) return false;
+        if (allowAltHostel && p.hostelCode && codeKey(r.hostelCode) === codeKey(p.hostelCode)) return false;
         if (p.roomType && r.roomType !== p.roomType) return false;
         if (p.acPreference && p.acPreference !== "Either" && r.acType !== p.acPreference) return false;
       }
@@ -886,18 +896,25 @@ export default function AdminDashboard() {
           <>
             <button
               type="button"
-              onClick={() => openManualAllot(app)}
+              onClick={() => openManualAllot(app, false)}
               className="text-xs font-bold px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
             >
               Manual Allot
+            </button>
+            <button
+              type="button"
+              onClick={() => openManualAllot(app, true)}
+              className="text-xs font-bold px-3.5 py-2 rounded-xl border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100 transition-colors"
+            >
+              Allot Another Hostel
             </button>
             <button onClick={() => updateAppStatus(app, "ALLOCATED")} className="btn-primary text-xs px-3.5 py-2 rounded-xl">
               Quick Allocate
             </button>
           </>
         )}
-        {app.status !== "REJECTED" && app.status !== "ALLOCATED" && app.status !== "CANCELLED" && (
-          <button onClick={() => updateAppStatus(app, "REJECTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-100 bg-red-50 text-red-600 hover:bg-red-100 transition-colors">
+        {app.status !== "REJECTED" && app.status !== "CANCELLED" && (
+          <button onClick={() => updateAppStatus(app, "REJECTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors">
             Reject
           </button>
         )}
@@ -3139,14 +3156,24 @@ export default function AdminDashboard() {
                 {manualAllotApp.preferences?.[0]?.roomType || "Double"} Seater
               </div>
 
-              <label className="flex items-center gap-2 font-semibold text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={manualOverride}
-                  onChange={(e) => setManualOverride(e.target.checked)}
-                />
-                <span>Allow category/AC override (requires reason)</span>
-              </label>
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-2 font-semibold text-orange-800">
+                  <input
+                    type="checkbox"
+                    checked={manualAltHostel}
+                    onChange={(e) => setManualAltHostel(e.target.checked)}
+                  />
+                  <span>Allot Another Hostel (same seater &amp; AC category)</span>
+                </label>
+                <label className="flex items-center gap-2 font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={manualOverride}
+                    onChange={(e) => setManualOverride(e.target.checked)}
+                  />
+                  <span>Allow category/AC override (requires reason)</span>
+                </label>
+              </div>
               {manualOverride && (
                 <input
                   type="text"
@@ -3158,11 +3185,17 @@ export default function AdminDashboard() {
               )}
 
               {(() => {
-                const compatibleRooms = roomsForApp(manualAllotApp, manualOverride);
+                const exactRooms = roomsForApp(manualAllotApp, manualOverride, manualAltHostel);
+                const fallbackAltRooms = !manualOverride && !manualAltHostel && exactRooms.length === 0
+                  ? roomsForApp(manualAllotApp, false, true)
+                  : [];
+                const compatibleRooms = exactRooms.length > 0 ? exactRooms : fallbackAltRooms;
                 return (
                   <>
                     <div className="text-[11px] font-semibold text-slate-600">
-                      Showing {compatibleRooms.length} vacant room(s) in the same block, seater category and AC type.
+                      {exactRooms.length === 0 && fallbackAltRooms.length > 0
+                        ? `Preferred block (${manualAllotApp.preferences?.[0]?.hostelCode || "Block"}) is full for this category — showing ${compatibleRooms.length} vacant same-category room(s) in alternate hostels.`
+                        : `Showing ${compatibleRooms.length} vacant room(s) ${manualAltHostel ? "in alternate same-wing hostels (same seater & AC)" : "in the same block, seater category and AC type"}.`}
                     </div>
                     {compatibleRooms.length === 0 ? (
                       <p className="text-slate-500 py-4 text-center">No vacant compatible room in this block/category. Enable override or add capacity.</p>
