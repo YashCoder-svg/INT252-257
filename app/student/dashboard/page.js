@@ -1030,7 +1030,7 @@ export default function StudentDashboard() {
                   <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs">
                     <div className="font-bold text-slate-800 mb-0.5">2. Mutual Confirmation</div>
                     <p className="text-slate-500 text-[11px] leading-relaxed">
-                      Each friend must submit their booking referencing your Registration Number ({studentRoll}).
+                      Each friend must submit their booking referencing your Registration Number ({bookingForm.studentRollNumber}).
                     </p>
                   </div>
                   <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs">

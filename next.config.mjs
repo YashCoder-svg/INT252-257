@@ -13,9 +13,9 @@ const nextConfig = {
     formats: ['image/webp'],
   },
 
-  // Environment variables exposed to browser
+  // Environment variables exposed to browser (leave unset in production so same-origin /api is used)
   env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000',
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || '',
   },
 
   // Compression
