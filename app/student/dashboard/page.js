@@ -3784,6 +3784,32 @@ function HostelTourTab({ hostels, studentGender, onSelectHostel }) {
         </div>
       </div>
 
+      <section className="overflow-hidden rounded-2xl border border-[#EADBC5] bg-[#FFFDF9] shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1E7D8] px-4 py-3 sm:px-5">
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-900">Explore the LPU 360° Virtual Tour</h3>
+            <p className="mt-0.5 text-xs text-slate-600">View the campus tour here, or open it in a separate tab.</p>
+          </div>
+          <a
+            href="https://iviewd.com/lpu2/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-800 hover:bg-orange-100"
+          >
+            Open virtual tour
+          </a>
+        </div>
+        <iframe
+          src="https://iviewd.com/lpu2/"
+          title="LPU 360 degree virtual campus tour"
+          loading="lazy"
+          allow="fullscreen; gyroscope; accelerometer; xr-spatial-tracking"
+          allowFullScreen
+          referrerPolicy="strict-origin-https"
+          className="h-[55vh] min-h-[420px] w-full bg-[#F8F0E4] sm:h-[68vh]"
+        />
+      </section>
+
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {visible.map((h) => {
           const img = getHostelImage(h.code);
