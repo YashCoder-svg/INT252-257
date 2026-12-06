@@ -3812,7 +3812,7 @@ function HostelTourTab({ hostels, studentGender, onSelectHostel }) {
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {visible.map((h) => {
-          const img = getHostelImage(h.code);
+          const img = getFallbackImagesForHostel(h);
           return (
             <div key={h._id || h.code} className="glass-card rounded-2xl overflow-hidden flex flex-col">
               <div className="relative h-40 w-full overflow-hidden">
