@@ -4,6 +4,7 @@ const RoomSwap = require("../models/RoomSwap");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
+const Notification = require("../models/Notification");
 
 // @route   GET /api/room-swaps
 // @desc    Get room swap requests (Admin sees all; Student sees only own)
@@ -19,6 +20,7 @@ router.get("/", studentOrAdminMiddleware, async (req, res) => {
     } else {
       if (roll) filter.requestedByRoll = roll;
       if (gender) filter.requestedByGender = gender;
+      if (req.admin?.scopeGender) filter.requestedByGender = req.admin.scopeGender;
     }
     
     const swaps = await RoomSwap.find(filter)
@@ -53,6 +55,7 @@ router.get("/:id", studentOrAdminMiddleware, async (req, res) => {
         message: "Room swap request not found",
       });
     }
+    if (req.admin?.scopeGender && swap.requestedByGender !== req.admin.scopeGender) return res.status(403).json({ success: false, message: "This warden can only manage swaps in their hostel wing." });
 
     if (req.user && !req.admin && String(swap.requestedByRoll) !== String(req.user.rollNumber)) {
       return res.status(403).json({
@@ -179,6 +182,7 @@ router.post("/", authMiddleware, async (req, res) => {
     });
     
     const savedSwap = await newSwap.save();
+    await Notification.create({ recipientRole: "admin", type: "ROOM_SWAP_REQUESTED", title: "New room swap request", message: `${requestedByName} (${requestedByRoll}) requested a room swap.`, metadata: { roomSwapId: String(savedSwap._id), studentRollNumber: requestedByRoll, hostelCode: currentHostel } }).catch(() => {});
     
     res.status(201).json({
       success: true,
@@ -222,6 +226,7 @@ router.put("/:id/status", adminMiddleware, async (req, res) => {
     }
     
     const updatedSwap = await swap.save();
+    await Notification.create({ recipientRole: "student", recipientRoll: updatedSwap.requestedByRoll, type: "ROOM_SWAP_UPDATED", title: `Room swap ${updatedSwap.status.toLowerCase()}`, message: `Your room swap request is now ${updatedSwap.status.toLowerCase()}.${updatedSwap.adminNotes ? ` Warden note: ${updatedSwap.adminNotes}` : ""}`, metadata: { roomSwapId: String(updatedSwap._id), status: updatedSwap.status } }).catch(() => {});
 
     res.json({
       success: true,

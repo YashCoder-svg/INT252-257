@@ -95,6 +95,10 @@ export default function AdminDashboard() {
   useEffect(() => {
     const auth = localStorage.getItem("lpu_admin_authenticated");
     const token = localStorage.getItem("lpu_admin_token");
+    const loginId = String(localStorage.getItem("lpu_admin_id") || "").toLowerCase();
+    const scope = loginId === "warden_bh" ? "Male" : loginId === "warden_gh" ? "Female" : null;
+    setWardenScope(scope);
+    if (scope) setHeatmapWingFilter(scope);
     if (!auth || !token) {
       localStorage.removeItem("lpu_admin_authenticated");
       localStorage.removeItem("lpu_admin_token");
@@ -127,9 +131,11 @@ export default function AdminDashboard() {
   const [smartScopeHostel, setSmartScopeHostel] = useState("ALL");
   const [smartScopeCategory, setSmartScopeCategory] = useState("ALL");
   const [heatmapWingFilter, setHeatmapWingFilter] = useState("ALL");
+  const [wardenScope, setWardenScope] = useState(null);
   const [matchingRequests, setMatchingRequests] = useState([]);
   const [messSubs, setMessSubs] = useState([]);
   const [messSummary, setMessSummary] = useState([]);
+  const [messBlockFilter, setMessBlockFilter] = useState("ALL");
   const [adminNotifs, setAdminNotifs] = useState([]);
   const [adminUnreadNotifs, setAdminUnreadNotifs] = useState(0);
   const [showAdminNotifs, setShowAdminNotifs] = useState(false);
@@ -151,6 +157,8 @@ export default function AdminDashboard() {
   const [hmBlockFilter, setHmBlockFilter] = useState("ALL");
   const [hmFloorFilter, setHmFloorFilter] = useState("ALL");
   const [hmCategoryFilter, setHmCategoryFilter] = useState("ALL");
+  const [hmRoomStatusFilter, setHmRoomStatusFilter] = useState("ALL");
+  const [hmStudentSearch, setHmStudentSearch] = useState("");
   const [hmRooms, setHmRooms]             = useState([]);
   const [hmRoomsLoading, setHmRoomsLoading] = useState(false);
   const [quickAllot, setQuickAllot]       = useState(null);
@@ -261,7 +269,7 @@ export default function AdminDashboard() {
 
     const loadAll = () => {
       Promise.all([
-        fetch(`${API}/hostels`).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/hostels`, { headers }).then((r) => r.json()).catch(() => null),
         fetch(`${API}/applications`, { headers }).then((r) => {
           if (r.status === 401 || r.status === 403) {
             localStorage.removeItem("lpu_admin_authenticated");
@@ -902,7 +910,7 @@ export default function AdminDashboard() {
           </div>
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-50 border border-orange-200/80 text-xs font-semibold text-orange-900">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse inline-block" />
-            Hostel Administrator
+            {wardenScope === "Male" ? "Boys Hostel Warden" : wardenScope === "Female" ? "Girls Hostel Warden" : "Hostel Administrator"}
           </div>
           <Link href="/" className="btn-ghost text-xs px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50">← Home</Link>
           <button
@@ -934,6 +942,7 @@ export default function AdminDashboard() {
                 { id: "smart-allocation", label: "Smart Allocation",        count: null,                icon: "M13 10V3L4 14h7v7l9-11h-7z" },
                 { id: "matching",         label: "Roommate Matching",       count: matchingRequests.length, icon: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" },
                 { id: "floor-heatmap",    label: "Floor Occupancy Heatmap", count: null,                icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" },
+                { id: "tour",             label: "Hostel Tour",             count: null,                icon: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6a2.5 2.5 0 010 5.5z" },
                 { id: "room-swaps",       label: "Room Swaps",              count: roomSwaps.length,    icon: "M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" },
                 { id: "payments",         label: "Fee Payments",            count: payments.length,     icon: "M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" },
                 { id: "mess",             label: "Mess Management",         count: messSubs.length,     icon: "M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z" },
@@ -1169,6 +1178,7 @@ export default function AdminDashboard() {
             { id: "applications",     label: `Applications (${applications.length})` },
             { id: "smart-allocation", label: "Smart Allocation" },
             { id: "floor-heatmap",    label: "Floor Occupancy Heatmap" },
+            { id: "tour",             label: "Hostel Tour" },
             { id: "room-swaps",       label: `Room Swaps (${roomSwaps.length})` },
             { id: "payments",         label: `Fee Payments (${payments.length})` },
           ].map((t) => (
@@ -1698,6 +1708,14 @@ export default function AdminDashboard() {
         )}
 
         {/* ══ TAB 5: FLOOR-WISE OCCUPANCY HEATMAP (WEEK 13) ══ */}
+        {tab === "tour" && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-900">LPU Campus Virtual Tour</h2><p className="text-xs text-slate-500">Open the same interactive campus tour available in the student portal.</p></div><a href="https://iviewd.com/lpu2/" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-bold text-orange-800">Open tour in new tab</a></div>
+            <div className="overflow-hidden rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9]"><iframe src="https://iviewd.com/lpu2/" title="LPU campus virtual tour" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="h-[72vh] min-h-[520px] w-full" /></div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{hostels.map((h) => <article key={h._id || h.code} className="overflow-hidden rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9]"><img src={h.imageUrl || (h.genderAllowed === "Female" ? "/images/lpu/girls-hostel.webp" : "/images/lpu/boys-hostel.webp")} alt={h.name} className="h-36 w-full object-cover" /><div className="p-4"><div className="flex items-center justify-between gap-2"><h3 className="font-extrabold text-slate-900">{h.code} · {h.name}</h3><span className="rounded-full bg-orange-50 px-2 py-1 text-[10px] font-bold text-orange-800">{h.genderAllowed === "Female" ? "Girls · GH" : "Boys · BH"}</span></div><p className="mt-1 text-xs text-slate-500">{h.campusLocation || "LPU Residential Campus"}</p></div></article>)}</div>
+          </div>
+        )}
+
         {tab === "floor-heatmap" && (
           <div>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
@@ -1723,7 +1741,7 @@ export default function AdminDashboard() {
 
             <div className="flex flex-wrap items-center gap-2 mb-4">
               {[
-                { id: "ALL", label: "All Hostels (BH + GH)" },
+                ...(!wardenScope ? [{ id: "ALL", label: "All Hostels (BH + GH)" }] : []),
                 { id: "Male", label: "Boys Hostels (BH)" },
                 { id: "Female", label: "Girls Hostels (GH)" },
               ].map((w) => (
@@ -1756,7 +1774,7 @@ export default function AdminDashboard() {
               >
                 <option value="ALL">All Blocks</option>
                 {hostels
-                  .filter((h) => heatmapWingFilter === "ALL" || h.genderAllowed === heatmapWingFilter)
+                  .filter((h) => (wardenScope || heatmapWingFilter) === "ALL" || h.genderAllowed === (wardenScope || heatmapWingFilter))
                   .map((h) => (
                     <option key={h._id || h.code} value={h.code}>{h.code} · {h.name}</option>
                   ))}
@@ -1824,7 +1842,6 @@ export default function AdminDashboard() {
                         return (
                           <td key={f.floor} className="py-2.5 px-1.5 text-center">
                             <button
-                              disabled={!f.occupiedBeds}
                               type="button"
                               onClick={() => {
                                 setHmBlockFilter(row.code);
@@ -1835,7 +1852,7 @@ export default function AdminDashboard() {
                                   document.getElementById("hm-room-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
                                 }, 80);
                               }}
-                              className={`w-full rounded-lg py-1.5 px-2 transition-transform ${f.occupiedBeds ? "hover:scale-[1.03] cursor-pointer" : "cursor-default opacity-45"} ${cellCls}`}
+                              className={`w-full rounded-lg py-1.5 px-2 transition-transform hover:scale-[1.03] cursor-pointer ${cellCls}`}
                               title={`Inspect ${row.code} Floor ${f.floor} rooms & beds`}
                             >
                               <div>{f.occupiedBeds ? `${f.occupancyPct}% occupied` : "—"}</div>
@@ -1859,7 +1876,7 @@ export default function AdminDashboard() {
                       {hmBlockFilter} — Live Room &amp; Bed Occupancy
                     </h3>
                     <p className="text-xs text-slate-500">
-                      {hmRooms.filter((r) => (r.occupiedBeds || 0) > 0).length} occupied rooms · {hmRooms.reduce((s, r) => s + (r.occupiedBeds || 0), 0)} allotted students. Showing allocated beds only; names, CGPA and room category are read live.
+                      {hmRooms.filter((r) => (r.occupiedBeds || 0) > 0).length} occupied rooms · {hmRooms.reduce((s, r) => s + (r.occupiedBeds || 0), 0)} occupied of {hmRooms.reduce((s, r) => s + (r.totalBeds || 0), 0)} beds. Vacant rooms and bed slots are included.
                     </p>
                   </div>
                   <button
@@ -1871,6 +1888,22 @@ export default function AdminDashboard() {
                   </button>
                 </div>
 
+                <p className="text-xs text-slate-600">{hostels.find((h) => h.code === hmBlockFilter)?.name || hmBlockFilter} · {hmBlockFilter.startsWith("GH") ? "Girls (GH)" : "Boys (BH)"} · {hmFloorFilter === "ALL" ? "All floors" : `Floor ${hmFloorFilter}`} · {hmRooms.length} rooms · {hmRooms.reduce((n, r) => n + (r.occupiedBeds || 0), 0)} occupied / {hmRooms.reduce((n, r) => n + (r.totalBeds || 0), 0)} beds</p>
+                <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">
+                  <span className="rounded-lg border border-[#E5DFD3] bg-white px-2.5 py-1">Wing: {hmBlockFilter.startsWith("GH") ? "GH" : "BH"}</span>
+                  <span className="rounded-lg border border-[#E5DFD3] bg-white px-2.5 py-1">Occupied: {hmRooms.reduce((n, r) => n + (r.occupiedBeds || 0), 0)}</span>
+                  <span className="rounded-lg border border-[#E5DFD3] bg-white px-2.5 py-1">Vacant: {hmRooms.reduce((n, r) => n + Math.max(0, (r.totalBeds || r.capacity || 0) - (r.occupiedBeds || 0)), 0)}</span>
+                </div>
+                <p className="text-[11px] text-slate-500">Categories in occupied beds: {[...new Set(hmRooms.flatMap((r) => (r.beds || []).filter((b) => b.isOccupied).map((b) => b.student?.category || "General")))].map((c) => `${c} (${hmRooms.reduce((n, r) => n + (r.beds || []).filter((b) => b.isOccupied && (b.student?.category || "General") === c).length, 0)})`).join(" · ") || "No occupied categories yet"}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {["ALL", "PARTIAL", "FULL", "VACANT"].map((status) => (
+                    <button key={status} type="button" onClick={() => setHmRoomStatusFilter(status)} className={`rounded-full border px-3 py-1.5 text-[11px] font-bold ${hmRoomStatusFilter === status ? "border-orange-500 bg-orange-500 text-white" : "border-[#E5DFD3] bg-white text-slate-700"}`}>
+                      {status === "ALL" ? "All Rooms" : status === "PARTIAL" ? "Partially Occupied" : status === "FULL" ? "Full Rooms" : "Vacant Rooms"}
+                    </button>
+                  ))}
+                  <input value={hmStudentSearch} onChange={(e) => setHmStudentSearch(e.target.value)} placeholder="Search student, roll, or room" className="min-w-[220px] flex-1 rounded-xl border border-[#E5DFD3] bg-white px-3 py-2 text-xs" />
+                </div>
+
                 {hmRoomsLoading ? (
                   <p className="text-xs text-slate-500 py-6 text-center">Loading live rooms and beds...</p>
                 ) : hmRooms.length === 0 ? (
@@ -1878,7 +1911,14 @@ export default function AdminDashboard() {
                 ) : (
                   <div className="space-y-5">
                     {[1, 2, 3, 4, 5, 6].map((fl) => {
-                      const floorRooms = hmRooms.filter((r) => Number(r.floor) === fl && (r.occupiedBeds || 0) > 0);
+                      const floorRooms = hmRooms.filter((r) => Number(r.floor) === fl).filter((r) => {
+                        const occupied = r.occupiedBeds || 0;
+                        const capacity = r.totalBeds || r.capacity || 0;
+                        const statusMatch = hmRoomStatusFilter === "ALL" || (hmRoomStatusFilter === "PARTIAL" && occupied > 0 && occupied < capacity) || (hmRoomStatusFilter === "FULL" && occupied >= capacity && capacity > 0) || (hmRoomStatusFilter === "VACANT" && occupied === 0);
+                        const q = hmStudentSearch.trim().toLowerCase();
+                        const searchMatch = !q || String(r.roomNumber).toLowerCase().includes(q) || (r.beds || []).some((b) => `${b.student?.name || b.occupiedBy?.name || ""} ${b.student?.rollNo || b.occupiedBy?.rollNumber || ""}`.toLowerCase().includes(q));
+                        return statusMatch && searchMatch;
+                      });
                       if (floorRooms.length === 0) return null;
                       const occBeds = floorRooms.reduce((s, r) => s + (r.occupiedBeds || 0), 0);
                       return (
@@ -1886,7 +1926,7 @@ export default function AdminDashboard() {
                           <div className="flex items-center gap-2 mb-2">
                             <span className="text-xs font-black text-slate-900">Floor {fl}</span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-900">
-                              {floorRooms.length} occupied rooms · {occBeds} allocated students
+                              {floorRooms.length} rooms · {occBeds} occupied beds · {floorRooms.reduce((n, r) => n + Math.max(0, (r.totalBeds || r.capacity || 0) - (r.occupiedBeds || 0)), 0)} vacant
                             </span>
                           </div>
                           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -1900,24 +1940,27 @@ export default function AdminDashboard() {
                                       </div>
                                     </div>
                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                      {rm.occupiedBeds} student{rm.occupiedBeds === 1 ? "" : "s"}
+                                      {(rm.occupiedBeds || 0) === 0 ? "Vacant" : (rm.occupiedBeds || 0) >= (rm.totalBeds || rm.capacity || 0) ? "Full" : "Partial"}
                                     </span>
                                   </div>
                                   <div className="space-y-1.5">
-                                    {(rm.beds || []).filter((b) => b.isOccupied).map((b) => (
+                                    <div className="flex flex-wrap gap-1">{[...new Set((rm.beds || []).filter((bed) => bed.isOccupied).map((bed) => bed.student?.category || "General"))].map((category) => <span key={category} className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[9px] font-bold text-sky-800">{category}</span>)}</div>
+                                    {(rm.beds || []).map((b, bedIndex) => (
                                       <div
                                         key={b._id}
-                                        className="rounded-lg px-2.5 py-1.5 border text-[11px] flex items-center justify-between gap-2 bg-white border-emerald-200"
+                                        className={`rounded-lg px-2.5 py-1.5 border text-[11px] flex items-center justify-between gap-2 ${b.isOccupied ? "bg-emerald-50 border-emerald-200" : "bg-white border-stone-200"}`}
                                       >
                                         <div className="min-w-0">
-                                          <span className="font-bold text-slate-900">Bed #{b.bedNumber}:</span>{" "}
+                                          <span className="font-bold text-slate-900">Bed {b.bedCode || (/^\d+$/.test(String(b.bedNumber)) ? String.fromCharCode(64 + Number(b.bedNumber)) : (b.bedNumber || String.fromCharCode(65 + bedIndex)))}:</span>{" "}
                                           <span className="font-semibold text-slate-800">
-                                            {b.occupiedBy?.name || b.studentName || "Student"}
-                                            {b.occupiedBy?.rollNumber ? ` (${b.occupiedBy.rollNumber})` : ""}
-                                            {b.cgpa !== null && b.cgpa !== undefined ? ` · CGPA ${b.cgpa}` : ""}
+                                            {b.isOccupied ? `${b.student?.name || b.occupiedBy?.name || b.studentName || "Student"} (${b.student?.rollNo || b.occupiedBy?.rollNumber || ""})` : "Vacant"}
+                                            {b.isOccupied && b.student?.cgpa !== null && b.student?.cgpa !== undefined ? ` · CGPA ${b.student.cgpa}` : ""}
+                                            {b.isOccupied && b.student?.branch ? ` · ${b.student.branch}` : ""}
+                                            {b.isOccupied && b.student?.year ? ` · Year ${b.student.year}` : ""}
                                           </span>
+                                          {b.isOccupied && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800">{b.student?.category || "General"}</span>}
                                         </div>
-                                        <button
+                                        {b.isOccupied ? <div className="flex shrink-0 gap-1"><button type="button" onClick={() => { setTab("applications"); setAppStatusFilter("ALL"); setAppSearch(b.student?.rollNo || b.occupiedBy?.rollNumber || ""); document.getElementById("admin-tabs-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="text-[10px] font-bold px-2 py-1 rounded-md bg-sky-50 text-sky-800 border border-sky-200">Application</button><button
                                           type="button"
                                           onClick={async () => {
                                             if (!window.confirm(`Release Bed #${b.bedNumber} from ${b.occupiedBy?.rollNumber}?`)) return;
@@ -1937,8 +1980,8 @@ export default function AdminDashboard() {
                                           }}
                                           className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 shrink-0"
                                         >
-                                          Release
-                                        </button>
+                                          Vacate
+                                        </button></div> : <button type="button" disabled={!b._id} onClick={() => openQuickAllot(rm, b)} className="text-[10px] font-bold px-2 py-1 rounded-md bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100 disabled:opacity-40">Quick Allot</button>}
                                       </div>
                                     ))}
                                   </div>
@@ -2094,12 +2137,14 @@ export default function AdminDashboard() {
                           <button
                             onClick={async () => {
                               try {
-                                await fetch(`${API}/room-swaps/${sw._id}/status`, {
+                                const res = await fetch(`${API}/room-swaps/${sw._id}/status`, {
                                   method: "PUT",
                                   headers: getAdminHeaders(true),
                                   body: JSON.stringify({ status: "APPROVED", adminNotes: "Approved by Chief Warden" }),
                                 });
-                              } catch (_) {}
+                                const data = await res.json().catch(() => ({}));
+                                if (!res.ok || !data.success) return showToast(data.message || "Could not approve swap request.", "error");
+                              } catch (_) { return showToast("Network error while approving swap request.", "error"); }
                               setRoomSwaps((prev) => prev.map((x) => (x._id === sw._id ? { ...x, status: "APPROVED" } : x)));
                               showToast(`Swap request for ${sw.requestedByRoll} APPROVED`);
                             }}
@@ -2110,12 +2155,14 @@ export default function AdminDashboard() {
                           <button
                             onClick={async () => {
                               try {
-                                await fetch(`${API}/room-swaps/${sw._id}/status`, {
+                                const res = await fetch(`${API}/room-swaps/${sw._id}/status`, {
                                   method: "PUT",
                                   headers: getAdminHeaders(true),
                                   body: JSON.stringify({ status: "REJECTED", adminNotes: "Rejected by Chief Warden" }),
                                 });
-                              } catch (_) {}
+                                const data = await res.json().catch(() => ({}));
+                                if (!res.ok || !data.success) return showToast(data.message || "Could not reject swap request.", "error");
+                              } catch (_) { return showToast("Network error while rejecting swap request.", "error"); }
                               setRoomSwaps((prev) => prev.map((x) => (x._id === sw._id ? { ...x, status: "REJECTED" } : x)));
                               showToast(`Swap request REJECTED`, "error");
                             }}
@@ -2439,8 +2486,11 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div>
               <h2 className="text-lg font-extrabold text-slate-900">Mess Plan Subscriptions &amp; Verification</h2>
-              <p className="text-xs text-slate-500">Review student mess selections, plan-wise counts, and activate dining subscriptions.</p>
+              <p className="text-xs text-slate-500">Review requests by hostel block, meal count, plan, and activate the selected dining subscription.</p>
             </div>
+            <label className="block max-w-sm text-xs font-bold text-slate-700">Filter requests by block
+              <select value={messBlockFilter} onChange={(e) => setMessBlockFilter(e.target.value)} className="mt-1 block w-full rounded-xl border border-[#E5DFD3] bg-white px-3 py-2"><option value="ALL">All blocks (BH and GH)</option>{[...new Set(messSubs.map((s) => s.hostelCode).filter(Boolean))].sort().map((code) => <option key={code} value={code}>{code}</option>)}</select>
+            </label>
 
             {messSummary.length > 0 && (
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2460,7 +2510,7 @@ export default function AdminDashboard() {
               </div>
             ) : (
               <div className="space-y-3">
-                {messSubs.map((sub) => (
+                {messSubs.filter((s) => messBlockFilter === "ALL" || s.hostelCode === messBlockFilter).map((sub) => (
                   <div key={sub._id} className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -2474,7 +2524,7 @@ export default function AdminDashboard() {
                         </span>
                       </div>
                       <div className="text-xs text-slate-600 mt-1">
-                        {sub.planName} ({sub.dietType}) · ₹{Number(sub.annualFee).toLocaleString("en-IN")}/yr · {sub.messBlock}
+                        {sub.planName} ({sub.dietType}) · ₹{Number(sub.annualFee).toLocaleString("en-IN")}/yr · {sub.hostelCode || sub.messBlock} · {sub.wing || "BH"} · {sub.mealsPerDay || 4} meals/day ({(sub.mealSelection || []).join(", ") || "all meals"})
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2491,7 +2541,7 @@ export default function AdminDashboard() {
                             if (r.ok && d.success) {
                               setMessSubs((prev) => prev.map((x) => x._id === sub._id ? { ...x, status: "ACTIVE" } : x));
                               showToast(`Activated mess plan for ${sub.studentRollNumber}`);
-                            }
+                            } else showToast(d.message || "Could not activate mess plan.", "error");
                           }}
                           className="text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"
                         >
@@ -2511,7 +2561,7 @@ export default function AdminDashboard() {
                             if (r.ok && d.success) {
                               setMessSubs((prev) => prev.map((x) => x._id === sub._id ? { ...x, status: "CANCELLED" } : x));
                               showToast(`Cancelled mess plan for ${sub.studentRollNumber}`);
-                            }
+                            } else showToast(d.message || "Could not cancel mess plan.", "error");
                           }}
                           className="text-xs font-semibold px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-600"
                         >

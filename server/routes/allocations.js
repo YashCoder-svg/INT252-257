@@ -111,6 +111,7 @@ router.post("/run", adminMiddleware, async (req, res) => {
     const filter = {
       status: { $in: ["SUBMITTED", "UNDER_REVIEW"] }
     };
+    if (req.admin.scopeGender) filter.gender = req.admin.scopeGender;
 
     if (req.body.applicationId !== undefined) {
       if (
@@ -128,6 +129,7 @@ router.post("/run", adminMiddleware, async (req, res) => {
     if (req.body.gender && ["Male", "Female"].includes(req.body.gender)) {
       filter.gender = req.body.gender;
     }
+    if (req.admin.scopeGender) filter.gender = req.admin.scopeGender;
 
     const applications = await Application.find(filter)
       .sort({ cgpa: -1, submittedAt: 1 });
@@ -961,6 +963,7 @@ router.post("/manual", adminMiddleware, async (req, res) => {
     if (!appDoc) {
       return res.status(404).json({ success: false, message: "Application not found." });
     }
+    if (req.admin.scopeGender && appDoc.gender !== req.admin.scopeGender) return res.status(403).json({ success: false, message: "This warden can only allocate applications in their hostel wing." });
     if (appDoc.status === "ALLOCATED") {
       return res.status(409).json({ success: false, message: "Student already has an active room allotment." });
     }
@@ -989,6 +992,7 @@ router.post("/manual", adminMiddleware, async (req, res) => {
     if (!hostel) {
       return res.status(404).json({ success: false, message: "Hostel not found." });
     }
+    if (req.admin.scopeGender && hostel.genderAllowed !== req.admin.scopeGender) return res.status(403).json({ success: false, message: "This warden can only allocate rooms in their hostel wing." });
 
     // Enforce gender wing strictly
     if (hostel.genderAllowed && hostel.genderAllowed !== "Co-Ed" && hostel.genderAllowed !== appDoc.gender) {
@@ -1099,6 +1103,10 @@ router.post("/release", adminMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, message: "bedId is required." });
     }
 
+    const existingBed = await Bed.findById(bedId).lean();
+    const existingRoom = existingBed ? await Room.findById(existingBed.roomId).lean() : null;
+    const existingHostel = existingRoom ? await Hostel.findById(existingRoom.hostelId).lean() : null;
+    if (req.admin.scopeGender && existingHostel?.genderAllowed !== req.admin.scopeGender) return res.status(403).json({ success: false, message: "This warden can only release beds in their hostel wing." });
     const bed = await Bed.findOneAndUpdate(
       { _id: bedId, isOccupied: true },
       { $set: { isOccupied: false }, $unset: { occupiedBy: 1 } },

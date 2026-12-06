@@ -11,6 +11,10 @@ const MessSubscriptionSchema = new mongoose.Schema(
     studentName: { type: String, required: true, trim: true },
     planId: { type: String, required: true },
     planName: { type: String, required: true },
+    hostelCode: { type: String, trim: true, uppercase: true, default: "" },
+    wing: { type: String, enum: ["BH", "GH"], default: "BH" },
+    mealsPerDay: { type: Number, min: 1, max: 4, default: 4 },
+    mealSelection: { type: [String], default: [] },
     dietType: {
       type: String,
       enum: ["Veg", "Non-Veg", "Jain / Special", "High-Protein Gym"],

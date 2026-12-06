@@ -25,7 +25,12 @@ const adminMiddleware = (req, res, next) => {
       });
     }
 
-    req.admin = decoded;
+    const email = String(decoded.email || "").toLowerCase();
+    req.admin = {
+      ...decoded,
+      scopeGender: email === "warden_bh" ? "Male" : email === "warden_gh" ? "Female" : null,
+      isWarden: email === "warden_bh" || email === "warden_gh",
+    };
     return next();
   } catch (error) {
     return res.status(401).json({

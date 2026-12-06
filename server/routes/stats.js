@@ -4,6 +4,7 @@ const Hostel = require("../models/Hostel");
 const Room = require("../models/Room");
 const Bed = require("../models/Bed");
 const Application = require("../models/Application");
+const Student = require("../models/Student");
 const adminMiddleware = require("../middleware/adminMiddleware");
 
 const ROOM_CATEGORIES = ["Single", "Double", "Triple", "Quad"];
@@ -32,23 +33,47 @@ function buildAppByRoll(apps) {
 }
 
 // Attach live occupant information (CGPA, category, source) to rooms/beds.
-function decorateRooms(rooms, bedsByRoom, appByRoll) {
+function normalizeBedCode(value, index = 0) {
+  const raw = String(value ?? "").trim().toUpperCase().replace(/^BED\s*#?/, "");
+  if (/^[A-Z]$/.test(raw)) return raw;
+  const numeric = Number(raw);
+  if (Number.isInteger(numeric) && numeric > 0) return String.fromCharCode(64 + numeric);
+  return String.fromCharCode(65 + index);
+}
+
+function decorateRooms(rooms, bedsByRoom, appByRoll, studentByRoll = {}) {
   return rooms.map((r) => {
     const beds = (bedsByRoom[String(r._id)] || [])
       .sort((a, b) => String(a.bedNumber).localeCompare(String(b.bedNumber), undefined, { numeric: true }))
-      .map((b) => {
+      .map((b, index) => {
         const roll = String(b.occupiedBy?.rollNumber || "").toUpperCase();
         const app = roll ? appByRoll[roll] : null;
+        const student = roll ? studentByRoll[roll] : null;
+        const name = b.occupiedBy?.name || app?.studentName || student?.name || null;
         return {
           ...b,
-          cgpa: app?.cgpa ?? b.occupiedBy?.cgpa ?? null,
+          bedCode: normalizeBedCode(b.bedNumber, index),
+          cgpa: app?.cgpa ?? student?.cgpa ?? b.occupiedBy?.cgpa ?? null,
           applicationId: app?.applicationId || null,
           allotmentSource: app?.allotmentSource || null,
-          studentName: b.occupiedBy?.name || app?.studentName || null,
+          studentName: name,
+          student: b.isOccupied ? {
+            name,
+            rollNo: roll || null,
+            cgpa: app?.cgpa ?? student?.cgpa ?? b.occupiedBy?.cgpa ?? null,
+            category: app?.category || student?.category || "General",
+            branch: app?.department || student?.department || "",
+            year: app?.year || student?.year || null,
+            applicationId: app?.applicationId || null,
+          } : null,
         };
       });
     return {
       ...r,
+      roomNumber: r.roomNumber,
+      seaterType: r.roomType,
+      isAC: r.acType === "AC",
+      capacity: r.totalBeds,
       seaterLabel: SEATER_LABEL[r.roomType] || `${r.totalBeds}-Seater`,
       category: `${r.acType} ${r.roomType}`,
       occupiedBeds: beds.filter((b) => b.isOccupied).length,
@@ -208,11 +233,14 @@ router.get("/", async (req, res) => {
 // vacant compatible rooms are shown side by side for same-room allotment.
 router.get("/allocation-board", adminMiddleware, async (req, res) => {
   try {
+    const hostelsQuery = req.admin.scopeGender ? { genderAllowed: req.admin.scopeGender } : {};
+    const scopedHostels = await Hostel.find(hostelsQuery).lean();
+    const scopedIds = scopedHostels.map((h) => h._id);
     const [hostels, rooms, beds, apps] = await Promise.all([
-      Hostel.find().lean(),
-      Room.find().lean(),
-      Bed.find().lean(),
-      Application.find({ status: { $ne: "CANCELLED" } }).sort({ cgpa: -1, submittedAt: 1 }).lean(),
+      Promise.resolve(scopedHostels),
+      Room.find({ hostelId: { $in: scopedIds } }).lean(),
+      Bed.find({ hostelId: { $in: scopedIds } }).lean(),
+      Application.find({ status: { $ne: "CANCELLED" }, ...(req.admin.scopeGender ? { gender: req.admin.scopeGender } : {}) }).sort({ cgpa: -1, submittedAt: 1 }).lean(),
     ]);
 
     const bedsByRoom = buildBedsByRoom(beds);
@@ -387,9 +415,16 @@ router.get("/rooms", adminMiddleware, async (req, res) => {
     }
     if (onlyVacant === "true") query.availableBeds = { $gt: 0 };
 
+    if (req.admin.scopeGender) {
+      const scopedHostels = await Hostel.find({ genderAllowed: req.admin.scopeGender }).select("_id").lean();
+      query.hostelId = { $in: scopedHostels.map((h) => h._id) };
+    }
     const rooms = await Room.find(query).sort({ hostelId: 1, floor: 1, roomNumber: 1 }).lean();
     const beds = await Bed.find({ roomId: { $in: rooms.map((r) => r._id) } }).lean();
-    const decorated = decorateRooms(rooms, buildBedsByRoom(beds), appByRoll).map((r) => {
+    const rolls = [...new Set(beds.map((b) => String(b.occupiedBy?.rollNumber || "").toUpperCase()).filter(Boolean))];
+    const students = await Student.find({ rollNumber: { $in: rolls } }).lean();
+    const studentByRoll = Object.fromEntries(students.map((s) => [String(s.rollNumber).toUpperCase(), s]));
+    const decorated = decorateRooms(rooms, buildBedsByRoom(beds), appByRoll, studentByRoll).map((r) => {
       const h = hostelById[String(r.hostelId)] || {};
       return {
         ...r,
@@ -410,10 +445,13 @@ router.get("/rooms", adminMiddleware, async (req, res) => {
 // GET /api/stats/heatmap — Floor-wise live occupancy (no synthetic percentages).
 router.get("/heatmap", adminMiddleware, async (req, res) => {
   try {
+    const hostelQuery = req.admin.scopeGender ? { genderAllowed: req.admin.scopeGender } : {};
+    const scopedHostels = await Hostel.find(hostelQuery).sort({ code: 1 }).lean();
+    const hostelIds = scopedHostels.map((h) => h._id);
     const [hostels, rooms, beds] = await Promise.all([
-      Hostel.find().sort({ code: 1 }).lean(),
-      Room.find().lean(),
-      Bed.find().lean(),
+      Promise.resolve(scopedHostels),
+      Room.find({ hostelId: { $in: hostelIds } }).lean(),
+      Bed.find({ hostelId: { $in: hostelIds } }).lean(),
     ]);
     const bedsByRoom = buildBedsByRoom(beds);
 
@@ -470,6 +508,10 @@ router.get("/heatmap/floor-rooms", adminMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, message: "hostelId is required." });
     }
     const query = { hostelId };
+    if (req.admin.scopeGender) {
+      const scopedHostel = await Hostel.findOne({ _id: hostelId, genderAllowed: req.admin.scopeGender }).select("_id").lean();
+      if (!scopedHostel) return res.status(403).json({ success: false, message: "This warden can only view their hostel wing." });
+    }
     if (floor !== undefined && floor !== "" && floor !== "ALL") {
       query.floor = Number(floor);
     }
@@ -482,7 +524,10 @@ router.get("/heatmap/floor-rooms", adminMiddleware, async (req, res) => {
       Application.find({ status: "ALLOCATED" }).lean(),
     ]);
     const beds = await Bed.find({ roomId: { $in: rooms.map((r) => r._id) } }).lean();
-    const decorated = decorateRooms(rooms, buildBedsByRoom(beds), buildAppByRoll(apps));
+    const rolls = [...new Set(beds.map((b) => String(b.occupiedBy?.rollNumber || "").toUpperCase()).filter(Boolean))];
+    const students = await Student.find({ rollNumber: { $in: rolls } }).lean();
+    const studentByRoll = Object.fromEntries(students.map((s) => [String(s.rollNumber).toUpperCase(), s]));
+    const decorated = decorateRooms(rooms, buildBedsByRoom(beds), buildAppByRoll(apps), studentByRoll);
 
     res.json({
       success: true,
@@ -491,6 +536,7 @@ router.get("/heatmap/floor-rooms", adminMiddleware, async (req, res) => {
         ? { _id: hostel._id, code: hostel.code, name: hostel.name, genderAllowed: hostel.genderAllowed, wing: wingOf(hostel.genderAllowed) }
         : null,
       data: decorated,
+      rooms: decorated,
     });
   } catch (err) {
     console.error("[API:Stats:FloorRooms] Error:", err);
@@ -501,7 +547,11 @@ router.get("/heatmap/floor-rooms", adminMiddleware, async (req, res) => {
 // GET /api/stats/export-csv — Exportable CSV Report for Chief Warden
 router.get("/export-csv", adminMiddleware, async (req, res) => {
   try {
-    const applications = await Application.find().sort({ submittedAt: -1 }).lean();
+    let applications = await Application.find().sort({ submittedAt: -1 }).lean();
+    if (req.admin.scopeGender) applications = applications.filter((app) => app.gender === req.admin.scopeGender);
+    const rolls = [...new Set(applications.map((a) => String(a.studentRollNumber || "").toUpperCase()).filter(Boolean))];
+    const students = await Student.find({ rollNumber: { $in: rolls } }).lean();
+    const studentByRoll = Object.fromEntries(students.map((s) => [String(s.rollNumber).toUpperCase(), s]));
     const headers = [
       "Application ID",
       "Roll Number",
@@ -510,6 +560,7 @@ router.get("/export-csv", adminMiddleware, async (req, res) => {
       "Department",
       "Year",
       "CGPA",
+      "Category",
       "Booking Mode",
       "Preferred Hostel",
       "Room Type",
@@ -538,6 +589,7 @@ router.get("/export-csv", adminMiddleware, async (req, res) => {
         app.department || "",
         app.year || "",
         app.cgpa || "",
+        app.category || studentByRoll[String(app.studentRollNumber || "").toUpperCase()]?.category || "General",
         app.bookingMode || "individual",
         pref.hostelCode || pref.hostelName || "",
         pref.roomType || "",

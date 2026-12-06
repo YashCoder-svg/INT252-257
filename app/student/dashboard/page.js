@@ -2144,7 +2144,7 @@ export default function StudentDashboard() {
         {/* ══════════════════════════════════════════
             TAB: MESS SELECTION
         ══════════════════════════════════════════ */}
-        {activeTab === "mess" && <MessTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} />}
+        {activeTab === "mess" && <MessTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} studentGender={studentGender} />}
 
         {/* ══════════════════════════════════════════
             TAB: HOSTEL TOUR
@@ -3627,8 +3627,11 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
 // ═══════════════════════════════════════════════════════════════
 //  MESS SELECTION COMPONENT
 // ═══════════════════════════════════════════════════════════════
-function MessTab({ studentRoll, studentName }) {
+function MessTab({ studentRoll, studentName, studentGender }) {
   const [plans, setPlans] = useState([]);
+  const [hostels, setHostels] = useState([]);
+  const [selectedHostelCode, setSelectedHostelCode] = useState("");
+  const [selectedMeals, setSelectedMeals] = useState(["Breakfast", "Lunch", "Evening Tea", "Dinner"]);
   const [mySub, setMySub] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState("");
@@ -3637,15 +3640,31 @@ function MessTab({ studentRoll, studentName }) {
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch(`${STUDENT_API}/mess/plans`).then((r) => r.json()).catch(() => null),
+      fetch(`${STUDENT_API}/mess/plans?gender=${encodeURIComponent(studentGender || "")}`).then((r) => r.json()).catch(() => null),
       fetch(`${STUDENT_API}/mess/my`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
     ]).then(([p, m]) => {
       if (!active) return;
-      if (p?.success) setPlans(p.data || []);
-      if (m?.success) setMySub(m.data || null);
+      if (p?.success) {
+        setPlans(p.data || []);
+        setHostels(p.hostels || []);
+        setSelectedHostelCode((current) => current || m?.data?.hostelCode || p.hostels?.[0]?.code || "");
+      }
+      if (m?.success) {
+        setMySub(m.data || null);
+        if (m.data?.mealSelection?.length) setSelectedMeals(m.data.mealSelection);
+      }
       setLoading(false);
     });
     return () => { active = false; };
+  }, [studentRoll, studentGender]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      fetch(`${STUDENT_API}/mess/my`, { headers: getStudentHeaders() }).then((r) => r.json()).then((d) => {
+        if (d?.success) setMySub(d.data || null);
+      }).catch(() => {});
+    }, 8000);
+    return () => clearInterval(timer);
   }, [studentRoll]);
 
   const selectPlan = async (planId) => {
@@ -3655,7 +3674,7 @@ function MessTab({ studentRoll, studentName }) {
       const res = await fetch(`${STUDENT_API}/mess/subscribe`, {
         method: "POST",
         headers: getStudentHeaders(true),
-        body: JSON.stringify({ planId, studentName }),
+        body: JSON.stringify({ planId, studentName, hostelCode: selectedHostelCode, mealSelection: selectedMeals }),
       });
       const d = await res.json();
       if (res.ok && d.success) {
@@ -3684,7 +3703,7 @@ function MessTab({ studentRoll, studentName }) {
               ? "bg-emerald-50 border-emerald-200 text-emerald-700"
               : "bg-orange-50 border-orange-200 text-[#EA580C]"
           }`}>
-            Current: {mySub.planName} ({mySub.status})
+            Current: {mySub.planName} · {mySub.hostelCode || mySub.wing || "Hostel"} · {mySub.mealsPerDay || 4} meals/day ({mySub.status})
           </span>
         )}
       </div>
@@ -3694,6 +3713,18 @@ function MessTab({ studentRoll, studentName }) {
           {banner}
         </div>
       )}
+
+      {!loading && <div className="rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9] p-4 grid sm:grid-cols-2 gap-4">
+        <label className="text-xs font-bold text-slate-700">Your eligible hostel mess
+          <select value={selectedHostelCode} onChange={(e) => setSelectedHostelCode(e.target.value)} className="mt-1 block w-full rounded-xl border border-[#E5DFD3] bg-white px-3 py-2">
+            <option value="">Select block</option>{hostels.map((h) => <option key={h._id || h.code} value={h.code}>{h.code} · {h.name}</option>)}
+          </select>
+        </label>
+        <fieldset className="text-xs font-bold text-slate-700"><legend>Meals per day</legend>
+          <div className="mt-2 flex flex-wrap gap-2">{["Breakfast", "Lunch", "Evening Tea", "Dinner"].map((meal) => <label key={meal} className="rounded-lg border border-[#E5DFD3] bg-white px-2.5 py-1.5 font-medium"><input type="checkbox" className="mr-1.5 accent-orange-600" checked={selectedMeals.includes(meal)} onChange={() => setSelectedMeals((prev) => prev.includes(meal) ? prev.filter((m) => m !== meal) : [...prev, meal])} />{meal}</label>)}</div>
+        </fieldset>
+        <p className="sm:col-span-2 text-[11px] text-slate-500">The annual estimate adjusts by the number of meals selected. The admin verifies the final plan and amount.</p>
+      </div>}
 
       {loading ? (
         <div className="glass-card p-8 text-center text-xs text-slate-500">Loading mess plans...</div>
@@ -3719,8 +3750,8 @@ function MessTab({ studentRoll, studentName }) {
                     <div className="text-[11px] text-slate-500">{p.messBlock}</div>
                   </div>
                   <div className="text-right">
-                    <div className="text-lg font-black text-[var(--primary)]">₹{Number(p.annualFee).toLocaleString("en-IN")}</div>
-                    <div className="text-[10px] text-slate-400">per year</div>
+                    <div className="text-lg font-black text-[var(--primary)]">{"\u20B9"}{Math.round(Number(p.annualFee) * selectedMeals.length / 4).toLocaleString("en-IN")}</div>
+                    <div className="text-[10px] text-slate-400">estimated per year</div>
                   </div>
                 </div>
                 <p className="text-xs text-slate-600 mb-3">{p.meals}</p>
@@ -3733,7 +3764,7 @@ function MessTab({ studentRoll, studentName }) {
                 </div>
                 <button
                   type="button"
-                  disabled={savingId === p.id}
+                  disabled={savingId === p.id || !selectedHostelCode || selectedMeals.length === 0}
                   onClick={() => selectPlan(p.id)}
                   className={`w-full py-2.5 rounded-xl text-xs font-extrabold transition-colors ${
                     isSelected

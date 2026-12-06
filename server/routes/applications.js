@@ -22,6 +22,7 @@ router.get("/", studentOrAdminMiddleware, async (req, res) => {
     if (req.user && !req.admin) {
       query.studentRollNumber = req.user.rollNumber;
     }
+    if (req.admin?.scopeGender) query.gender = req.admin.scopeGender;
 
     if (status && status !== "ALL") {
       query.status = status;
@@ -209,6 +210,7 @@ router.post("/", authMiddleware, async (req, res) => {
       year: Number(req.body.year) || student.year,
       gender: student.gender,
       cgpa: req.body.cgpa !== undefined ? Number(req.body.cgpa) : student.cgpa,
+      category: student.category || "General",
       preferences: normalizedPreferences,
       specialAccommodations: specialAccommodations || "",
       bookingMode,
@@ -254,6 +256,7 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
     if (!appDoc) {
       return res.status(404).json({ success: false, message: "Application not found." });
     }
+    if (req.admin?.scopeGender && appDoc.gender !== req.admin.scopeGender) return res.status(403).json({ success: false, message: "This warden can only manage applications in their hostel wing." });
 
     if (status === "ALLOCATED" && appDoc.status !== "ALLOCATED") {
       const pref = (appDoc.preferences && appDoc.preferences[0]) || {};

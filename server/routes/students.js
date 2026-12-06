@@ -7,7 +7,8 @@ const Student = require("../models/Student");
 // GET all registered students (Admin/Warden only — used for live Recent Activity & Directory)
 router.get("/", adminMiddleware, async (req, res) => {
   try {
-    const students = await Student.find()
+    const studentQuery = req.admin.scopeGender ? { gender: req.admin.scopeGender } : {};
+    const students = await Student.find(studentQuery)
       .sort({ createdAt: -1 })
       .limit(50)
       .select("rollNumber name email department gender year cgpa category createdAt");

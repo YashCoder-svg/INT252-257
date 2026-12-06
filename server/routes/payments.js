@@ -165,7 +165,12 @@ router.get("/", adminMiddleware, async (req, res) => {
       query.status = req.query.status;
     }
 
-    const payments = await Payment.find(query).sort({ createdAt: -1 }).lean();
+    let payments = await Payment.find(query).sort({ createdAt: -1 }).lean();
+    if (req.admin.scopeGender) {
+      const students = await require("../models/Student").find({ gender: req.admin.scopeGender }).select("rollNumber").lean();
+      const rolls = new Set(students.map((s) => String(s.rollNumber).toUpperCase()));
+      payments = payments.filter((p) => rolls.has(String(p.studentRollNumber || "").toUpperCase()));
+    }
     const summary = payments.reduce(
       (acc, p) => {
         if (p.status === "PAID" || p.status === "VERIFIED") {
@@ -221,6 +226,10 @@ router.patch("/:paymentId/status", adminMiddleware, async (req, res) => {
       update.paidAt = new Date();
     }
 
+    if (req.admin.scopeGender) {
+      const student = await require("../models/Student").findOne({ rollNumber: (await Payment.findOne({ paymentId: req.params.paymentId }).select("studentRollNumber").lean())?.studentRollNumber }).select("gender").lean();
+      if (!student || student.gender !== req.admin.scopeGender) return res.status(403).json({ success: false, message: "This warden can only manage payments in their hostel wing." });
+    }
     const updated = await Payment.findOneAndUpdate(
       { paymentId: req.params.paymentId },
       { $set: update },

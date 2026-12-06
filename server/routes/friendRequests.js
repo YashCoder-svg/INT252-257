@@ -14,7 +14,12 @@ let groupBookings = [];
 // GET /api/friend-requests/admin — Admin Roommate Matching Management
 router.get("/admin", adminMiddleware, async (req, res) => {
   try {
-    const requests = await FriendRequest.find({}).sort({ createdAt: -1 }).lean();
+    let requests = await FriendRequest.find({}).sort({ createdAt: -1 }).lean();
+    if (req.admin.scopeGender) {
+      const scopedStudents = await Student.find({ gender: req.admin.scopeGender }).select("rollNumber").lean();
+      const scopedRolls = new Set(scopedStudents.map((s) => String(s.rollNumber).toUpperCase()));
+      requests = requests.filter((r) => scopedRolls.has(String(r.fromRollNumber).toUpperCase()) && scopedRolls.has(String(r.toRollNumber).toUpperCase()));
+    }
     const rolls = Array.from(
       new Set(requests.flatMap((r) => [r.fromRollNumber, r.toRollNumber]).filter(Boolean))
     );

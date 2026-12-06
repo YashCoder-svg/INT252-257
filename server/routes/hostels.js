@@ -10,7 +10,24 @@ router.get("/", async (req, res) => {
   try {
     const { gender, search } = req.query;
     const query = {};
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const jwt = require("jsonwebtoken");
+        const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026");
+        if (decoded.email === "warden_bh") query.genderAllowed = "Male";
+        if (decoded.email === "warden_gh") query.genderAllowed = "Female";
+      } catch (_) {}
+    }
     if (gender && gender !== "All") query.genderAllowed = gender;
+    if (authHeader?.startsWith("Bearer ")) {
+      try {
+        const jwt = require("jsonwebtoken");
+        const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026");
+        if (decoded.email === "warden_bh") query.genderAllowed = "Male";
+        if (decoded.email === "warden_gh") query.genderAllowed = "Female";
+      } catch (_) {}
+    }
     if (search) {
       query.$or = [
         { name: { $regex: search, $options: "i" } },

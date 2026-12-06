@@ -39,10 +39,16 @@ router.patch("/my/read-all", authMiddleware, async (req, res) => {
 // GET /api/notifications/admin — Admin notifications
 router.get("/admin", adminMiddleware, async (req, res) => {
   try {
-    const list = await Notification.find({ recipientRole: "admin" })
+    let list = await Notification.find({ recipientRole: "admin" })
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
+    if (req.admin.scopeGender) {
+      const Student = require("../models/Student");
+      const rolls = await Student.find({ gender: req.admin.scopeGender }).distinct("rollNumber");
+      const allowed = new Set(rolls.map((roll) => String(roll).toUpperCase()));
+      list = list.filter((n) => !n.metadata?.studentRollNumber || allowed.has(String(n.metadata.studentRollNumber).toUpperCase()));
+    }
     const unreadCount = list.filter((n) => !n.isRead).length;
     res.json({ success: true, unreadCount, data: list });
   } catch (err) {

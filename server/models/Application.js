@@ -81,6 +81,11 @@ const ApplicationSchema = new mongoose.Schema(
       min: 0,
       max: 10
     },
+    category: {
+      type: String,
+      trim: true,
+      default: "General",
+    },
     preferences: {
       type: [PreferenceSchema],
       required: true,
