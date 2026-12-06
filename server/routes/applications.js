@@ -7,6 +7,7 @@ const Student = require("../models/Student");
 const Hostel = require("../models/Hostel");
 const Room = require("../models/Room");
 const Bed = require("../models/Bed");
+const Notification = require("../models/Notification");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
@@ -218,6 +219,14 @@ router.post("/", authMiddleware, async (req, res) => {
 
     console.log(`[API:Applications] Created application ${applicationId} for ${normalizedRoll}`);
 
+    await Notification.create({
+      recipientRole: "admin",
+      type: "APPLICATION_SUBMITTED",
+      title: `New ${bookingMode === "group" ? "Group" : "Individual"} Application`,
+      message: `${newApp.studentName} (${normalizedRoll}) submitted #${applicationId} for ${normalizedPreferences[0]?.hostelCode || "Hostel"} (${normalizedPreferences[0]?.roomType || "Room"}).`,
+      metadata: { applicationId, studentRollNumber: normalizedRoll },
+    }).catch(() => {});
+
     res.status(201).json({
       success: true,
       message: "Hostel application successfully submitted!",
@@ -353,6 +362,32 @@ router.patch("/:id/status", adminMiddleware, async (req, res) => {
     appDoc.status = status;
     await appDoc.save();
 
+    if (["ALLOCATED", "REJECTED", "UNDER_REVIEW"].includes(status)) {
+      await Notification.create({
+        recipientRole: "student",
+        recipientRoll: appDoc.studentRollNumber,
+        type:
+          status === "ALLOCATED"
+            ? "APPLICATION_ALLOCATED"
+            : status === "REJECTED"
+            ? "APPLICATION_REJECTED"
+            : "INFO",
+        title:
+          status === "ALLOCATED"
+            ? "Room Allotted!"
+            : status === "REJECTED"
+            ? "Application Rejected"
+            : "Application Under Review",
+        message:
+          status === "ALLOCATED"
+            ? `Your application #${appDoc.applicationId} is allotted: ${appDoc.assignedHostelName} · Room ${appDoc.assignedRoomNumber} · Bed #${appDoc.assignedBedNumber}.`
+            : status === "REJECTED"
+            ? `Your application #${appDoc.applicationId} was rejected by Warden.`
+            : `Your application #${appDoc.applicationId} is now under Warden review.`,
+        metadata: { applicationId: appDoc.applicationId, status },
+      }).catch(() => {});
+    }
+
     res.json({
       success: true,
       message: `Status updated to ${status}`,
@@ -474,6 +509,40 @@ router.get("/:id/allotment-pass", studentOrAdminMiddleware, async (req, res) => 
   } catch (err) {
     console.error("[API:Applications:AllotmentPass] Error:", err);
     res.status(500).json({ success: false, message: "Error generating allotment pass." });
+  }
+});
+
+// PATCH /api/applications/:id/cancel — Student cancels their pending application
+router.patch("/:id/cancel", authMiddleware, async (req, res) => {
+  try {
+    const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
+    const paramId = req.params.id;
+    const query = mongoose.Types.ObjectId.isValid(paramId)
+      ? { _id: paramId, studentRollNumber: rollNumber }
+      : { applicationId: paramId, studentRollNumber: rollNumber };
+
+    const appDoc = await Application.findOne(query);
+    if (!appDoc) {
+      return res.status(404).json({ success: false, message: "Application not found." });
+    }
+    if (!["SUBMITTED", "UNDER_REVIEW", "DRAFT"].includes(appDoc.status)) {
+      return res.status(409).json({
+        success: false,
+        message: `Cannot cancel an application with status ${appDoc.status}.`,
+      });
+    }
+
+    appDoc.status = "CANCELLED";
+    await appDoc.save();
+
+    return res.json({
+      success: true,
+      message: `Application ${appDoc.applicationId} cancelled.`,
+      data: appDoc,
+    });
+  } catch (err) {
+    console.error("[API:Applications:Cancel] Error:", err);
+    return res.status(500).json({ success: false, message: "Failed to cancel application." });
   }
 });
 

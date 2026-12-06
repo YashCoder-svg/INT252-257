@@ -131,13 +131,32 @@ const ApplicationSchema = new mongoose.Schema(
       default: "",
       trim: true
     },
+    assignedFloor: {
+      type: Number,
+      default: null
+    },
+    assignedRoomType: {
+      type: String,
+      default: "",
+      trim: true
+    },
+    assignedAcType: {
+      type: String,
+      default: "",
+      trim: true
+    },
+    allotmentSource: {
+      type: String,
+      default: "",
+      trim: true
+    },
     allocatedAt: {
       type: Date,
       default: null
     },
     status: {
       type: String,
-      enum: ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "ALLOCATED", "REJECTED"],
+      enum: ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "ALLOCATED", "REJECTED", "CANCELLED"],
       default: "SUBMITTED"
     },
     submittedAt: {

@@ -4,25 +4,51 @@
    No-slop: no glows, no gradients, no transforms on hover
    ═══════════════════════════════════════════════ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ── Design Tokens ── */
+/* ── Design Tokens (Warm Cream + Light Grey + LPU Orange + Dark Slate) ── */
 :root {
   --primary:       #F97316;
   --primary-dark:  #EA580C;
   --primary-soft:  #FFF3E8;
-  --bg:            #FFFFFF;
-  --bg-alt:        #FAFAF9;
-  --surface:       #FFFFFF;
-  --border:        #E7E5E4;
-  --text:          #1C1917;
+  --secondary:     #1E293B;
+  --accent:        #0F172A;
+  --bg:            #FBF8F3;
+  --bg-alt:        #F3EFE6;
+  --surface:       #FFFDF9;
+  --border:        #E5DFD3;
+  --text:          #1E293B;
   --text-muted:    #57534E;
   --success:       #16A34A;
   --success-soft:  #DCFCE7;
+}
+
+.glass-card {
+  background: rgba(255, 253, 249, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid #E5DFD3;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(30, 41, 59, 0.06);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.smooth-fade-in {
+  animation: smoothFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes smoothFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  color: #1E293B;
 }
 
 @layer base {

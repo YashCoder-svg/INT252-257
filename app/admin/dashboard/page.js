@@ -79,8 +79,9 @@ function StatusBadge({ status }) {
 
 export default function AdminDashboard() {
   const [tab, setTab]                   = useState("hostels");
-  const [hostels, setHostels]           = useState(STATIC_HOSTELS);
-  const [applications, setApplications] = useState(STATIC_APPLICATIONS);
+  const [hostels, setHostels]           = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [liveStats, setLiveStats]       = useState(null);
 
   const [selectedHostel, setSelectedHostel] = useState(null);
   const [hostelRooms, setHostelRooms]       = useState([]);
@@ -117,11 +118,50 @@ export default function AdminDashboard() {
   const [submitting, setSubmitting]       = useState(false);
   const [toast, setToast]                 = useState(null);
   const [appStatusFilter, setAppStatusFilter] = useState("ALL");
+  const [appWingFilter, setAppWingFilter] = useState("ALL");
+  const [appHostelFilter, setAppHostelFilter] = useState("ALL");
+  const [appCategoryFilter, setAppCategoryFilter] = useState("ALL");
+  const [appModeFilter, setAppModeFilter] = useState("ALL");
+  const [groupSameBlockCat, setGroupSameBlockCat] = useState(true);
+  const [smartScopeWing, setSmartScopeWing] = useState("ALL");
+  const [smartScopeHostel, setSmartScopeHostel] = useState("ALL");
+  const [smartScopeCategory, setSmartScopeCategory] = useState("ALL");
+  const [heatmapWingFilter, setHeatmapWingFilter] = useState("ALL");
+  const [matchingRequests, setMatchingRequests] = useState([]);
+  const [messSubs, setMessSubs] = useState([]);
+  const [messSummary, setMessSummary] = useState([]);
+  const [adminNotifs, setAdminNotifs] = useState([]);
+  const [adminUnreadNotifs, setAdminUnreadNotifs] = useState(0);
+  const [showAdminNotifs, setShowAdminNotifs] = useState(false);
+  const [smartReport, setSmartReport] = useState(null);
+  const [manualAllotApp, setManualAllotApp] = useState(null);
+  const [manualRooms, setManualRooms] = useState([]);
+  const [manualRoomsLoading, setManualRoomsLoading] = useState(false);
+  const [manualSelectedRoomId, setManualSelectedRoomId] = useState("");
+  const [manualSelectedBedId, setManualSelectedBedId] = useState("");
+  const [manualOverride, setManualOverride] = useState(false);
+  const [manualOverrideReason, setManualOverrideReason] = useState("");
+  const [heatmapFloorDetail, setHeatmapFloorDetail] = useState(null);
   const [appSearch, setAppSearch]         = useState("");
   const [heatmapData, setHeatmapData]     = useState([]);
+  const [boardData, setBoardData]         = useState([]);
+  const [boardUnassigned, setBoardUnassigned] = useState([]);
+  const [boardTotals, setBoardTotals]     = useState(null);
+  const [roomIndex, setRoomIndex]         = useState([]);
+  const [hmBlockFilter, setHmBlockFilter] = useState("ALL");
+  const [hmFloorFilter, setHmFloorFilter] = useState("ALL");
+  const [hmCategoryFilter, setHmCategoryFilter] = useState("ALL");
+  const [hmRooms, setHmRooms]             = useState([]);
+  const [hmRoomsLoading, setHmRoomsLoading] = useState(false);
+  const [quickAllot, setQuickAllot]       = useState(null);
+  const [quickApplicantId, setQuickApplicantId] = useState("");
   const [roomSwaps, setRoomSwaps]         = useState([]);
   const [healthMetrics, setHealthMetrics] = useState(null);
   const [registeredStudents, setRegisteredStudents] = useState([]);
+  const [payments, setPayments]           = useState([]);
+  const [paymentSummary, setPaymentSummary] = useState({ totalCollected: 0, verifiedCount: 0, awaitingVerificationCount: 0, pendingCount: 0, totalCount: 0 });
+  const [paymentFilter, setPaymentFilter] = useState("ALL");
+  const [paymentSearch, setPaymentSearch] = useState("");
   const [selectedNotification, setSelectedNotification] = useState(null);
 
   const formatTimeAgo = (iso) => {
@@ -234,8 +274,31 @@ export default function AdminDashboard() {
         fetch(`${API}/room-swaps`, { headers }).then((r) => r.json()).catch(() => null),
         fetch(`${API}/health/metrics`).then((r) => r.json()).catch(() => null),
         fetch(`${API}/students`, { headers }).then((r) => r.json()).catch(() => null),
-      ]).then(([hRes, aRes, hmRes, swRes, mRes, stRes]) => {
+        fetch(`${API}/payments`, { headers }).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/friend-requests/admin`, { headers }).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/mess/admin`, { headers }).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/notifications/admin`, { headers }).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/stats`).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/stats/allocation-board`, { headers }).then((r) => r.json()).catch(() => null),
+        fetch(`${API}/stats/rooms`, { headers }).then((r) => r.json()).catch(() => null),
+      ]).then(([hRes, aRes, hmRes, swRes, mRes, stRes, payRes, matchRes, messRes, notifRes, statsRes, boardRes, roomsRes]) => {
         if (cancelled) return;
+        if (statsRes?.success) setLiveStats(statsRes.data);
+        if (boardRes?.success) {
+          setBoardData(boardRes.data || []);
+          setBoardUnassigned(boardRes.unassigned || []);
+          setBoardTotals(boardRes.totals || null);
+        }
+        if (roomsRes?.success) setRoomIndex(roomsRes.data || []);
+        if (matchRes?.success) setMatchingRequests(matchRes.data || []);
+        if (messRes?.success) {
+          setMessSubs(messRes.data || []);
+          setMessSummary(messRes.summary || []);
+        }
+        if (notifRes?.success) {
+          setAdminNotifs(notifRes.data || []);
+          setAdminUnreadNotifs(notifRes.unreadCount || 0);
+        }
         if (hRes?.success && hRes.data?.length > 0) setHostels(hRes.data);
         if (aRes?.success) {
           const nextApps = aRes.data || [];
@@ -257,6 +320,10 @@ export default function AdminDashboard() {
         }
         if (mRes?.success) setHealthMetrics(mRes.data);
         if (stRes?.success && Array.isArray(stRes.data)) setRegisteredStudents(stRes.data);
+        if (payRes?.success) {
+          setPayments(payRes.data || []);
+          if (payRes.summary) setPaymentSummary(payRes.summary);
+        }
       });
     };
 
@@ -458,27 +525,46 @@ export default function AdminDashboard() {
     setSubmitting(true);
     
     try {
+      const payload = {};
+      if (smartScopeWing !== "ALL") payload.gender = smartScopeWing;
+      if (smartScopeHostel !== "ALL") payload.hostelCode = smartScopeHostel;
+      if (smartScopeCategory !== "ALL") payload.roomType = smartScopeCategory;
+
       const res = await fetch(`${API}/allocations/run`, {
         method: "POST",
         headers: getAdminHeaders(true),
-        body: JSON.stringify({})
+        body: JSON.stringify(payload)
       });
       
       const data = await res.json();
       
       if (data.success) {
+        setSmartReport(data.data);
         showToast(
           `Allocation complete! ${data.data.allocated.length} student(s) allocated, ${data.data.notAllocated.length} pending`,
           "success"
         );
         
-        // Reload applications to see updated statuses
+        // Reload applications, hostels, heatmap, board, rooms, matching and live stats immediately
         try {
-          const appsRes = await fetch(`${API}/applications`, { headers: getAdminHeaders() });
-          const appsData = await appsRes.json();
-          if (appsData.success) {
-            setApplications(appsData.data);
+          const [appsRes, stRes, hmRes, boardRes, roomsRes, matchRes] = await Promise.all([
+            fetch(`${API}/applications`, { headers: getAdminHeaders() }).then((r) => r.json()),
+            fetch(`${API}/stats`).then((r) => r.json()),
+            fetch(`${API}/stats/heatmap`, { headers: getAdminHeaders() }).then((r) => r.json()),
+            fetch(`${API}/stats/allocation-board`, { headers: getAdminHeaders() }).then((r) => r.json()),
+            fetch(`${API}/stats/rooms`, { headers: getAdminHeaders() }).then((r) => r.json()),
+            fetch(`${API}/friend-requests/admin`, { headers: getAdminHeaders() }).then((r) => r.json()),
+          ]);
+          if (appsRes?.success) setApplications(appsRes.data);
+          if (stRes?.success) setLiveStats(stRes.data);
+          if (hmRes?.success) setHeatmapData(hmRes.data);
+          if (boardRes?.success) {
+            setBoardData(boardRes.data || []);
+            setBoardUnassigned(boardRes.unassigned || []);
+            setBoardTotals(boardRes.totals || null);
           }
+          if (roomsRes?.success) setRoomIndex(roomsRes.data || []);
+          if (matchRes?.success) setMatchingRequests(matchRes.data || []);
         } catch (_) {}
         
         // Reload hostels to see updated capacity
@@ -503,20 +589,247 @@ export default function AdminDashboard() {
     setSubmitting(false);
   };
 
+  // Run smart allocation for one live same-block / same-category group.
+  const handleRunSmartGroup = async (group) => {
+    if (submitting || !group) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`${API}/allocations/run`, {
+        method: "POST",
+        headers: getAdminHeaders(true),
+        body: JSON.stringify({
+          gender: group.gender,
+          hostelCode: group.blockCode,
+          roomType: group.category,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSmartReport(data.data);
+        showToast(
+          `${group.blockCode} ${group.category}: ${data.data.allocated.length} allotted, ${data.data.notAllocated.length} waitlisted`
+        );
+        const [appsRes, stRes, boardRes, roomsRes, hmRes, matchRes] = await Promise.all([
+          fetch(`${API}/applications`, { headers: getAdminHeaders() }).then((r) => r.json()),
+          fetch(`${API}/stats`).then((r) => r.json()),
+          fetch(`${API}/stats/allocation-board`, { headers: getAdminHeaders() }).then((r) => r.json()),
+          fetch(`${API}/stats/rooms`, { headers: getAdminHeaders() }).then((r) => r.json()),
+          fetch(`${API}/stats/heatmap`, { headers: getAdminHeaders() }).then((r) => r.json()),
+          fetch(`${API}/friend-requests/admin`, { headers: getAdminHeaders() }).then((r) => r.json()),
+        ]);
+        if (appsRes?.success) setApplications(appsRes.data);
+        if (stRes?.success) setLiveStats(stRes.data);
+        if (boardRes?.success) {
+          setBoardData(boardRes.data || []);
+          setBoardUnassigned(boardRes.unassigned || []);
+          setBoardTotals(boardRes.totals || null);
+        }
+        if (roomsRes?.success) setRoomIndex(roomsRes.data || []);
+        if (hmRes?.success) setHeatmapData(hmRes.data);
+        if (matchRes?.success) setMatchingRequests(matchRes.data || []);
+        if (hmBlockFilter !== "ALL") loadHeatmapRooms(hmBlockFilter);
+      } else {
+        showToast(data.message || "Group allocation failed.", "error");
+      }
+    } catch (_) {
+      showToast("Failed to run group allocation.", "error");
+    }
+    setSubmitting(false);
+  };
+
+  const loadHeatmapRooms = async (blockCode, floor = "ALL", category = "ALL") => {
+    const hostel = hostels.find((h) => h.code === blockCode);
+    if (!hostel?._id) {
+      setHmRooms([]);
+      return;
+    }
+    setHmRoomsLoading(true);
+    try {
+      const qs = new URLSearchParams({ hostelId: hostel._id, floor: String(floor) });
+      if (category !== "ALL") qs.set("roomType", category);
+      const r = await fetch(`${API}/stats/heatmap/floor-rooms?${qs.toString()}`, { headers: getAdminHeaders() });
+      const d = await r.json().catch(() => ({}));
+      setHmRooms(d.data || []);
+    } catch (_) {
+      setHmRooms([]);
+    }
+    setHmRoomsLoading(false);
+  };
+
+  const openManualAllot = (app) => {
+    setManualAllotApp(app);
+    setManualSelectedRoomId("");
+    setManualSelectedBedId("");
+    setManualOverride(false);
+    setManualOverrideReason("");
+    setManualRooms([]);
+    setManualRoomsLoading(false);
+  };
+
+  const openQuickAllot = (room, bed) => {
+    setQuickApplicantId("");
+    setQuickAllot({ room, bed });
+  };
+
+
   const filteredApps = applications.filter((app) => {
     if (appStatusFilter !== "ALL" && app.status !== appStatusFilter) return false;
+    if (appWingFilter !== "ALL" && app.gender !== appWingFilter) return false;
+    if (appModeFilter !== "ALL" && (app.bookingMode || "individual") !== appModeFilter) return false;
+    const pref = app.preferences?.[0] || {};
+    if (appHostelFilter !== "ALL" && pref.hostelCode !== appHostelFilter && app.assignedHostelName !== appHostelFilter) return false;
+    if (appCategoryFilter !== "ALL" && pref.roomType !== appCategoryFilter) return false;
     if (appSearch) {
       const q = appSearch.toLowerCase();
       return app.studentName?.toLowerCase().includes(q) || app.studentRollNumber?.toLowerCase().includes(q) || app.applicationId?.toLowerCase().includes(q);
     }
     return true;
+  }).sort((a, b) => {
+    if (groupSameBlockCat) {
+      const keyA = `${a.gender || ""}-${a.preferences?.[0]?.hostelCode || "ZZZ"}-${a.preferences?.[0]?.roomType || ""}`;
+      const keyB = `${b.gender || ""}-${b.preferences?.[0]?.hostelCode || "ZZZ"}-${b.preferences?.[0]?.roomType || ""}`;
+      if (keyA !== keyB) return keyA.localeCompare(keyB);
+    }
+    return (b.cgpa || 0) - (a.cgpa || 0);
   });
 
-  const vacantBeds   = hostels.reduce((s, h) => s + (h.availableBeds || h.availableCapacity || 0), 0);
-  const totalRoomsN  = hostels.reduce((s, h) => s + (h.totalRooms || 0), 0);
+  const appKey = (app) => {
+    const p = app.preferences?.[0] || {};
+    const code = String(p.hostelCode || p.hostelName || "").toUpperCase().replace(/-/g, "");
+    const wing = app.gender === "Female" ? "GH" : "BH";
+    return `${wing}|${code}|${p.roomType || "Double"}|${p.acPreference || "Either"}`;
+  };
+
+  const boardByKey = {};
+  boardData.forEach((g) => { boardByKey[g.key] = g; });
+
+  const groupedApps = (() => {
+    const groups = {};
+    filteredApps.forEach((app) => {
+      const key = appKey(app);
+      if (!groups[key]) {
+        const board = boardByKey[key] || null;
+        groups[key] = {
+          key,
+          board,
+          wing: app.gender === "Female" ? "GH" : "BH",
+          gender: app.gender,
+          blockCode: app.preferences?.[0]?.hostelCode || app.preferences?.[0]?.hostelName || "Unassigned",
+          category: app.preferences?.[0]?.roomType || "Double",
+          acPreference: app.preferences?.[0]?.acPreference || "Either",
+          apps: [],
+        };
+      }
+      groups[key].apps.push(app);
+    });
+    return Object.values(groups).sort(
+      (a, b) => a.wing.localeCompare(b.wing) || a.blockCode.localeCompare(b.blockCode) || a.category.localeCompare(b.category)
+    );
+  })();
+
+  const roomsForApp = (app, allowOverride = false) => {
+    const p = app.preferences?.[0] || {};
+    const codeKey = (c) => String(c || "").toUpperCase().replace(/-/g, "");
+    return roomIndex.filter((r) => {
+      if ((r.availableBeds || 0) <= 0) return false;
+      if (r.wing && r.wing !== (app.gender === "Female" ? "GH" : "BH")) return false;
+      if (r.occupancyGender && r.occupancyGender !== app.gender) return false;
+      if (!allowOverride) {
+        if (p.hostelCode && codeKey(r.hostelCode) !== codeKey(p.hostelCode)) return false;
+        if (p.roomType && r.roomType !== p.roomType) return false;
+        if (p.acPreference && p.acPreference !== "Either" && r.acType !== p.acPreference) return false;
+      }
+      return true;
+    }).sort((a, b) => String(a.hostelCode).localeCompare(String(b.hostelCode)) || a.floor - b.floor || String(a.roomNumber).localeCompare(String(b.roomNumber)));
+  };
+
+  const renderApplicationCard = (app) => (
+    <div key={app._id} className="bg-white border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2.5 mb-2 flex-wrap">
+          <span className="font-mono font-black text-base text-stone-900">{app.applicationId}</span>
+          <StatusBadge status={app.status} />
+          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+            app.gender === "Female"
+              ? "bg-orange-50 text-orange-800 border-orange-200"
+              : "bg-stone-100 text-slate-700 border-stone-200"
+          }`}>
+            {app.gender === "Female" ? "Girls (GH)" : "Boys (BH)"}
+          </span>
+          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+            app.bookingMode === "group"
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              : "bg-slate-50 text-slate-700 border-slate-200"
+          }`}>
+            {app.bookingMode === "group" ? `Group${app.friendRollNumbers?.length ? ` · ${app.friendRollNumbers.join(", ")}` : ""}` : "Individual"}
+          </span>
+          {Number(app.cgpa) >= 8.5 && (
+            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              ★ Merit CGPA {app.cgpa}
+            </span>
+          )}
+        </div>
+        {app.status === "ALLOCATED" && (
+          <div className="mb-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 inline-block">
+            ✓ Allotted: {app.assignedHostelName || app.preferences?.[0]?.hostelCode} · Floor {app.assignedFloor ?? String(app.assignedRoomNumber || "1").charAt(0)} · Room {app.assignedRoomNumber} · Bed #{app.assignedBedNumber}
+            {app.assignedRoomType ? ` · ${app.assignedAcType || ""} ${app.assignedRoomType}` : ""}
+            {app.allotmentSource ? ` · ${app.allotmentSource}` : ""}
+          </div>
+        )}
+        <p className="text-sm text-stone-600">
+          Applicant: <strong className="text-stone-900">{app.studentName}</strong>{" "}
+          (Roll: {app.studentRollNumber}) · {app.department} · Year {app.year} · CGPA:{" "}
+          <strong className="text-[var(--success)]">{app.cgpa}</strong>
+        </p>
+        {app.preferences && app.preferences.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {app.preferences.map((p, idx) => (
+              <span key={idx} className="chip">
+                Target: <strong>{p.hostelCode || p.hostelName}</strong> ({p.roomType || "Room"} · {p.acPreference || "AC"})
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+        {app.status !== "UNDER_REVIEW" && app.status !== "ALLOCATED" && app.status !== "REJECTED" && (
+          <button onClick={() => updateAppStatus(app, "UNDER_REVIEW")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors">
+            Review
+          </button>
+        )}
+        {app.status !== "ALLOCATED" && app.status !== "REJECTED" && app.status !== "CANCELLED" && (
+          <>
+            <button
+              type="button"
+              onClick={() => openManualAllot(app)}
+              className="text-xs font-bold px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
+            >
+              Manual Allot
+            </button>
+            <button onClick={() => updateAppStatus(app, "ALLOCATED")} className="btn-primary text-xs px-3.5 py-2 rounded-xl">
+              Quick Allocate
+            </button>
+          </>
+        )}
+        {app.status !== "REJECTED" && app.status !== "ALLOCATED" && app.status !== "CANCELLED" && (
+          <button onClick={() => updateAppStatus(app, "REJECTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-100 bg-red-50 text-red-600 hover:bg-red-100 transition-colors">
+            Reject
+          </button>
+        )}
+        {(app.status === "ALLOCATED" || app.status === "REJECTED") && (
+          <button onClick={() => updateAppStatus(app, "SUBMITTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 transition-colors">
+            Reopen
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  const vacantBeds = liveStats?.availableBeds ?? hostels.reduce((s, h) => s + (h.availableBeds || h.availableCapacity || 0), 0);
+  const totalRoomsN = liveStats?.totalRooms ?? hostels.reduce((s, h) => s + (h.totalRooms || 0), 0);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#EEF3F9] via-[#F4F7FB] to-[#E8EFFA] text-slate-900">
+    <div className="min-h-screen bg-[#FBF8F3] text-slate-900">
 
       {/* Toast */}
       {toast && (
@@ -532,6 +845,61 @@ export default function AdminDashboard() {
           <LpuLogo size={38} showText={true} subtitle="Warden Office · Admin Panel" />
         </Link>
         <div className="flex items-center gap-3">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowAdminNotifs((v) => !v)}
+              className="relative inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg border border-[#E5DFD3] bg-[#FFFDF9] text-slate-800 hover:border-orange-300 transition-colors"
+            >
+              <span>🔔</span>
+              <span className="hidden sm:inline">Alerts</span>
+              {adminUnreadNotifs > 0 && (
+                <span className="px-1.5 py-0.5 text-[10px] font-black rounded-full bg-[var(--primary)] text-white">
+                  {adminUnreadNotifs}
+                </span>
+              )}
+            </button>
+            {showAdminNotifs && (
+              <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-[#E5DFD3] bg-[#FFFDF9] shadow-xl p-3 z-50">
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#E5DFD3]">
+                  <span className="text-xs font-extrabold text-slate-900">Warden Alerts</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch(`${API}/notifications/admin/read-all`, {
+                        method: "PATCH",
+                        headers: getAdminHeaders(),
+                      }).catch(() => {});
+                      setAdminUnreadNotifs(0);
+                      setAdminNotifs((prev) => prev.map((n) => ({ ...n, isRead: true })));
+                    }}
+                    className="text-[11px] font-bold text-[var(--primary)] hover:underline"
+                  >
+                    Mark all read
+                  </button>
+                </div>
+                <div className="max-h-64 overflow-y-auto space-y-2">
+                  {adminNotifs.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-4 text-center">No alerts yet.</p>
+                  ) : (
+                    adminNotifs.slice(0, 12).map((n) => (
+                      <div
+                        key={n._id}
+                        className={`rounded-xl p-2.5 border text-xs ${
+                          n.isRead
+                            ? "bg-[#FBF8F3] border-[#E5DFD3] text-slate-600"
+                            : "bg-orange-50/80 border-orange-200 text-slate-900"
+                        }`}
+                      >
+                        <div className="font-bold">{n.title}</div>
+                        <div className="text-[11px] mt-0.5">{n.message}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-50 border border-orange-200/80 text-xs font-semibold text-orange-900">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse inline-block" />
             Hostel Administrator
@@ -564,8 +932,11 @@ export default function AdminDashboard() {
                 { id: "rooms",            label: "Room Management",         count: null,                icon: "M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" },
                 { id: "applications",     label: "Applications",            count: applications.length, icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" },
                 { id: "smart-allocation", label: "Smart Allocation",        count: null,                icon: "M13 10V3L4 14h7v7l9-11h-7z" },
+                { id: "matching",         label: "Roommate Matching",       count: matchingRequests.length, icon: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" },
                 { id: "floor-heatmap",    label: "Floor Occupancy Heatmap", count: null,                icon: "M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" },
                 { id: "room-swaps",       label: "Room Swaps",              count: roomSwaps.length,    icon: "M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" },
+                { id: "payments",         label: "Fee Payments",            count: payments.length,     icon: "M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" },
+                { id: "mess",             label: "Mess Management",         count: messSubs.length,     icon: "M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z" },
               ].map((t) => {
                 const active = tab === t.id;
                 return (
@@ -609,36 +980,38 @@ export default function AdminDashboard() {
         {/* Metric Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           {[
-            { label: "Active Hostels",  value: hostels.length,              sub: `${hostels.length} Blocks Configured`, accent: "text-[var(--primary)]", borderTop: "border-t-orange-500" },
-            { label: "Total Rooms",     value: totalRoomsN || 1080,         sub: "Across all floors",                   accent: "text-blue-600",         borderTop: "border-t-blue-500"   },
-            { label: "Vacant Beds",     value: vacantBeds.toLocaleString(), sub: "Available inventory",                 accent: "text-[var(--success)]", borderTop: "border-t-emerald-500" },
-            { label: "Student Queue",   value: applications.length,         sub: "Fall 2026 submissions",               accent: "text-amber-600",        borderTop: "border-t-amber-500"  },
+            { label: "Active Hostels",  value: liveStats?.totalHostels ?? hostels.length, sub: `${hostels.filter((h) => h.genderAllowed === "Male").length} BH · ${hostels.filter((h) => h.genderAllowed === "Female").length} GH`, accent: "text-[var(--primary)]", borderTop: "border-t-orange-500" },
+            { label: "Total Rooms",     value: totalRoomsN.toLocaleString(),              sub: `${(liveStats?.totalBeds ?? 0).toLocaleString()} total beds`, accent: "text-slate-700", borderTop: "border-t-slate-500" },
+            { label: "Vacant Beds",     value: vacantBeds.toLocaleString(),               sub: `${(liveStats?.occupiedBeds ?? 0).toLocaleString()} occupied live`, accent: "text-[var(--success)]", borderTop: "border-t-emerald-500" },
+            { label: "Student Queue",   value: applications.length,                       sub: `${applications.filter((a) => ["SUBMITTED", "UNDER_REVIEW"].includes(a.status)).length} pending review`, accent: "text-amber-600", borderTop: "border-t-amber-500" },
           ].map((m, i) => (
-            <div key={i} className={`bg-white/95 rounded-2xl p-5 border border-slate-200/80 border-t-[3px] ${m.borderTop} shadow-sm hover:shadow-md transition-all`}>
+            <div key={i} className={`bg-[#FFFDF9] rounded-2xl p-5 border border-[#E5DFD3] border-t-[3px] ${m.borderTop} shadow-sm hover:shadow-md transition-all`}>
               <div className="text-[28px] font-black text-slate-900 leading-none">{m.value}</div>
               <div className={`text-xs font-bold mt-1.5 ${m.accent}`}>{m.label}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">{m.sub}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">{m.sub}</div>
             </div>
           ))}
         </div>
 
-        {/* Analytics Row */}
+        {/* Analytics Row (100% Live DB Data) */}
         <div className="grid md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm">
+          <div className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-stone-900 text-sm">Allocation Progress</h3>
-              <span className="text-xs text-[var(--success)] font-semibold">+23% this week</span>
+              <h3 className="font-bold text-slate-900 text-sm">Live Bed Occupancy</h3>
+              <span className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold">
+                {liveStats?.occupancyRate ?? 0}% Overall
+              </span>
             </div>
             <div className="space-y-3">
               {[
-                { label: "Boys Hostels (BH)",  value: 78, color: "bg-[var(--primary)]" },
-                { label: "Girls Hostels (GH)", value: 65, color: "bg-stone-500" },
-                { label: "AC Rooms",           value: 82, color: "bg-orange-400" },
+                { label: `Boys Hostels (BH · ${liveStats?.bh?.occupiedBeds ?? 0}/${liveStats?.bh?.totalBeds ?? 0})`,  value: liveStats?.bh?.occupancyPct ?? 0, color: "bg-[var(--primary)]" },
+                { label: `Girls Hostels (GH · ${liveStats?.gh?.occupiedBeds ?? 0}/${liveStats?.gh?.totalBeds ?? 0})`, value: liveStats?.gh?.occupancyPct ?? 0, color: "bg-emerald-600" },
+                { label: `AC Rooms (${liveStats?.ac?.occupiedBeds ?? 0}/${liveStats?.ac?.totalBeds ?? 0})`,           value: liveStats?.ac?.occupancyPct ?? 0, color: "bg-orange-400" },
               ].map((item, i) => (
                 <div key={i}>
                   <div className="flex justify-between text-xs mb-1">
-                    <span className="text-stone-600">{item.label}</span>
-                    <span className="font-bold text-stone-900">{item.value}%</span>
+                    <span className="text-slate-600">{item.label}</span>
+                    <span className="font-bold text-slate-900">{item.value}%</span>
                   </div>
                   <div className="progress-bar-track">
                     <div className={`h-full ${item.color} rounded-full transition-all duration-500`} style={{ width: `${item.value}%` }} />
@@ -797,6 +1170,7 @@ export default function AdminDashboard() {
             { id: "smart-allocation", label: "Smart Allocation" },
             { id: "floor-heatmap",    label: "Floor Occupancy Heatmap" },
             { id: "room-swaps",       label: `Room Swaps (${roomSwaps.length})` },
+            { id: "payments",         label: `Fee Payments (${payments.length})` },
           ].map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)} className={`admin-tab ${tab === t.id ? "active" : ""}`}>
               {t.label}
@@ -1008,14 +1382,84 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            <div className="relative w-full sm:w-72 mb-6">
-              <input
-                type="text"
-                placeholder="Search by name, roll no…"
-                value={appSearch}
-                onChange={(e) => setAppSearch(e.target.value)}
-                className="input-light pl-4"
-              />
+            <div className="flex flex-wrap items-center gap-3 mb-6">
+              <div className="relative w-full sm:w-64">
+                <input
+                  type="text"
+                  placeholder="Search by name, roll no, ID…"
+                  value={appSearch}
+                  onChange={(e) => setAppSearch(e.target.value)}
+                  className="input-light pl-4"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: "ALL", label: "All Wings" },
+                  { id: "Male", label: "Boys Hostels (BH)" },
+                  { id: "Female", label: "Girls Hostels (GH)" },
+                ].map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    onClick={() => setAppWingFilter(w.id)}
+                    className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
+                      appWingFilter === w.id
+                        ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                        : "bg-[#FFFDF9] text-slate-700 border-[#E5DFD3]"
+                    }`}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+              <select
+                value={appHostelFilter}
+                onChange={(e) => setAppHostelFilter(e.target.value)}
+                className="text-xs font-semibold px-3 py-2 rounded-xl border border-[#E5DFD3] bg-[#FFFDF9] text-slate-700"
+              >
+                <option value="ALL">All Hostels</option>
+                {hostels.map((h) => (
+                  <option key={h._id || h.code} value={h.code}>{h.code} · {h.name}</option>
+                ))}
+              </select>
+              <select
+                value={appCategoryFilter}
+                onChange={(e) => setAppCategoryFilter(e.target.value)}
+                className="text-xs font-semibold px-3 py-2 rounded-xl border border-[#E5DFD3] bg-[#FFFDF9] text-slate-700"
+              >
+                <option value="ALL">All Categories</option>
+                {["Single", "Double", "Triple", "Quad"].map((c) => (
+                  <option key={c} value={c}>{c} Seater</option>
+                ))}
+              </select>
+              <div className="flex items-center gap-1.5">
+                {[
+                  { id: "ALL", label: "All Modes" },
+                  { id: "individual", label: "Individual" },
+                  { id: "group", label: "Group" },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setAppModeFilter(m.id)}
+                    className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
+                      appModeFilter === m.id
+                        ? "bg-slate-800 text-white border-slate-800"
+                        : "bg-[#FFFDF9] text-slate-700 border-[#E5DFD3]"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-[#FFFDF9] border border-[#E5DFD3] px-3 py-1.5 rounded-xl cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={groupSameBlockCat}
+                  onChange={(e) => setGroupSameBlockCat(e.target.checked)}
+                />
+                <span>Group Same Block &amp; Category (CGPA ↓)</span>
+              </label>
             </div>
 
             {filteredApps.length === 0 ? (
@@ -1023,59 +1467,71 @@ export default function AdminDashboard() {
                 <h3 className="text-base font-bold text-stone-800">No Applications Found</h3>
                 <p className="text-sm text-stone-500 mt-1">No applications match the current filter.</p>
               </div>
-            ) : (
-              <div className="space-y-4">
-                {filteredApps.map((app) => (
-                  <div key={app._id} className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-3 mb-2 flex-wrap">
-                        <span className="font-mono font-black text-base text-stone-900">{app.applicationId}</span>
-                        <StatusBadge status={app.status} />
-                        {app.bookingMode === "group" && (
-                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                            Group Booking{app.friendRollNumbers?.length ? ` · Friends: ${app.friendRollNumbers.join(", ")}` : ""}
+            ) : groupSameBlockCat ? (
+              <div className="space-y-5">
+                {groupedApps.map((group) => {
+                  const board = group.board;
+                  const pendingCount = group.apps.filter((a) => ["SUBMITTED", "UNDER_REVIEW"].includes(a.status)).length;
+                  const meritCount = group.apps.filter((a) => Number(a.cgpa) >= 8.5).length;
+                  return (
+                    <div key={group.key} className="bg-white border border-[var(--border)] rounded-2xl overflow-hidden shadow-sm">
+                      <div className="px-5 py-4 bg-[#FBF8F3] border-b border-[#E5DFD3] flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <span className="text-sm font-black text-slate-900">
+                            {group.blockCode} · {group.category} Seater · {group.acPreference}
                           </span>
-                        )}
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            group.wing === "GH" ? "bg-orange-50 text-orange-800 border-orange-200" : "bg-slate-100 text-slate-700 border-slate-200"
+                          }`}>
+                            {group.wing === "GH" ? "Girls (GH)" : "Boys (BH)"}
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                            {pendingCount} pending
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            {board?.vacantBedCount ?? roomIndex.filter((r) => r.hostelCode === group.blockCode && r.roomType === group.category && (!r.occupancyGender || r.occupancyGender === group.gender) && (r.availableBeds || 0) > 0).reduce((s, r) => s + (r.vacantBedCount || 0), 0)} vacant beds
+                          </span>
+                          {meritCount > 0 && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              ★ {meritCount} merit CGPA ≥ 8.5
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={submitting || !board?.canFillRoom}
+                          onClick={() => handleRunSmartGroup(group)}
+                          className="btn-primary text-xs px-3.5 py-2 rounded-xl disabled:opacity-50"
+                        >
+                          Smart Allot Same Block &amp; Room
+                        </button>
                       </div>
-                      <p className="text-sm text-stone-600">
-                        Applicant: <strong className="text-stone-900">{app.studentName}</strong>{" "}
-                        (Roll: {app.studentRollNumber}) · {app.department} · Year {app.year} · CGPA:{" "}
-                        <strong className="text-[var(--success)]">{app.cgpa}</strong>
-                      </p>
-                      {app.preferences && app.preferences.length > 0 && (
-                        <div className="flex flex-wrap gap-2 mt-3">
-                          {app.preferences.map((p, idx) => (
-                            <span key={idx} className="chip">
-                              Target: <strong>{p.hostelCode || p.hostelName}</strong> ({p.roomType || "Room"} · {p.acPreference || "AC"})
+                      {board?.vacantRooms?.length > 0 && (
+                        <div className="px-5 py-2.5 border-b border-[#E5DFD3] text-[11px] text-slate-600 bg-[#FFFDF9]">
+                          <strong className="text-emerald-700">Vacant compatible rooms:</strong>{" "}
+                          {board.vacantRooms.slice(0, 6).map((r) => (
+                            <span key={r._id} className="inline-block mr-2 mb-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">
+                              Room {r.roomNumber} (F{r.floor}) · {r.availableBeds} free
                             </span>
                           ))}
+                          {board.vacantRooms.length > 6 && <span>+{board.vacantRooms.length - 6} more rooms</span>}
                         </div>
                       )}
+                      <div className="p-4 space-y-3">
+                        {group.apps.map(renderApplicationCard)}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-                      {app.status !== "UNDER_REVIEW" && app.status !== "ALLOCATED" && app.status !== "REJECTED" && (
-                        <button onClick={() => updateAppStatus(app, "UNDER_REVIEW")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors">
-                          Review
-                        </button>
-                      )}
-                      {app.status !== "ALLOCATED" && app.status !== "REJECTED" && (
-                        <button onClick={() => updateAppStatus(app, "ALLOCATED")} className="btn-primary text-xs px-3.5 py-2 rounded-xl">
-                          Allocate
-                        </button>
-                      )}
-                      {app.status !== "REJECTED" && app.status !== "ALLOCATED" && (
-                        <button onClick={() => updateAppStatus(app, "REJECTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-100 bg-red-50 text-red-600 hover:bg-red-100 transition-colors">
-                          Reject
-                        </button>
-                      )}
-                      {(app.status === "ALLOCATED" || app.status === "REJECTED") && (
-                        <button onClick={() => updateAppStatus(app, "SUBMITTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 transition-colors">
-                          Reopen
-                        </button>
-                      )}
-                    </div>
+                  );
+                })}
+                {boardUnassigned.length > 0 && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900">
+                    {boardUnassigned.length} pending application(s) have no block/seater preference and cannot be auto-grouped. Use Manual Allot.
                   </div>
-                ))}
+                )}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {filteredApps.map(renderApplicationCard)}
               </div>
             )}
           </div>
@@ -1103,28 +1559,140 @@ export default function AdminDashboard() {
               ))}
             </div>
 
-            <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm mb-6">
-              <h3 className="font-bold text-stone-900 mb-4">Current Allocation Status</h3>
-              <div className="grid md:grid-cols-4 gap-4 mb-6">
-                {[
-                  { label: "Pending",   value: applications.filter(a => a.status === "SUBMITTED").length,    color: "text-amber-600"  },
-                  { label: "In Review", value: applications.filter(a => a.status === "UNDER_REVIEW").length, color: "text-blue-600"   },
-                  { label: "Allocated", value: applications.filter(a => a.status === "ALLOCATED").length,    color: "text-green-600"  },
-                  { label: "Rejected",  value: applications.filter(a => a.status === "REJECTED").length,     color: "text-red-600"    },
-                ].map((stat, i) => (
-                  <div key={i} className="bg-[var(--bg-alt)] rounded-xl p-4 text-center">
-                    <div className={`text-3xl font-black ${stat.color}`}>{stat.value}</div>
-                    <div className="text-xs text-stone-500 mt-1">{stat.label}</div>
-                  </div>
-                ))}
+            <div className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-6 shadow-sm mb-6 space-y-5">
+              {(() => {
+                const appsMeta = liveStats?.applications || {};
+                const progress = liveStats?.allocationProgress || {};
+                const overallPct = Number(progress.overall ?? liveStats?.occupancyRate ?? 0);
+                const pendingN = appsMeta.pending ?? applications.filter((a) => ["SUBMITTED", "UNDER_REVIEW"].includes(a.status)).length;
+                const pendingIndividual = appsMeta.pendingIndividual ?? applications.filter((a) => ["SUBMITTED", "UNDER_REVIEW"].includes(a.status) && (a.bookingMode || "individual") === "individual").length;
+                const pendingGroup = appsMeta.pendingGroup ?? applications.filter((a) => ["SUBMITTED", "UNDER_REVIEW"].includes(a.status) && a.bookingMode === "group").length;
+                const allottedStudents = appsMeta.allottedStudents ?? applications.filter((a) => a.status === "ALLOCATED").length;
+                const vacantNow = liveStats?.availableBeds ?? 0;
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-extrabold text-slate-900">Live Allocation Progress</h3>
+                        <p className="text-xs text-slate-500">Calculated live from occupied beds ÷ total beds — no hardcoded value.</p>
+                      </div>
+                      <span className="text-sm font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                        {overallPct}% Beds Allocated ({liveStats?.occupiedBeds ?? 0}/{liveStats?.totalBeds ?? 0})
+                      </span>
+                    </div>
+                    <div className="space-y-2.5">
+                      {[
+                        { label: `Overall · ${liveStats?.occupiedBeds ?? 0}/${liveStats?.totalBeds ?? 0} beds`, pct: overallPct, cls: "from-[#EA580C] to-[#F97316]" },
+                        { label: `Boys Hostels BH · ${liveStats?.bh?.occupiedBeds ?? 0}/${liveStats?.bh?.totalBeds ?? 0} beds`, pct: Number(progress.bh ?? liveStats?.bh?.occupancyPct ?? 0), cls: "from-orange-500 to-amber-500" },
+                        { label: `Girls Hostels GH · ${liveStats?.gh?.occupiedBeds ?? 0}/${liveStats?.gh?.totalBeds ?? 0} beds`, pct: Number(progress.gh ?? liveStats?.gh?.occupancyPct ?? 0), cls: "from-emerald-600 to-emerald-500" },
+                      ].map((row) => (
+                        <div key={row.label}>
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                            <span>{row.label}</span>
+                            <span className="font-black text-slate-900">{row.pct}%</span>
+                          </div>
+                          <div className="w-full h-2.5 rounded-full bg-[#F3EFE6] overflow-hidden border border-[#E5DFD3]">
+                            <div className={`h-full bg-gradient-to-r ${row.cls} transition-all duration-500`} style={{ width: `${Math.min(100, row.pct)}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                      {[
+                        { label: "Pending Queue", value: pendingN, color: "text-amber-700", bg: "bg-amber-50/70 border-amber-200" },
+                        { label: "Individual Pending", value: pendingIndividual, color: "text-[#EA580C]", bg: "bg-orange-50/70 border-orange-200" },
+                        { label: "Group Pending", value: pendingGroup, color: "text-stone-700", bg: "bg-stone-50 border-stone-200" },
+                        { label: "Allotted Students", value: allottedStudents, color: "text-emerald-700", bg: "bg-emerald-50/70 border-emerald-200" },
+                        { label: "Vacant Beds", value: vacantNow, color: "text-slate-700", bg: "bg-white border-[#E5DFD3]" },
+                      ].map((stat, i) => (
+                        <div key={i} className={`rounded-xl p-3.5 text-center border ${stat.bg}`}>
+                          <div className={`text-2xl font-black ${stat.color}`}>{stat.value}</div>
+                          <div className="text-[11px] font-bold text-slate-600 mt-1">{stat.label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                );
+              })()}
+              <div className="grid sm:grid-cols-3 gap-3 pt-1">
+                <select
+                  value={smartScopeWing}
+                  onChange={(e) => setSmartScopeWing(e.target.value)}
+                  className="text-xs font-semibold px-3 py-2.5 rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] text-slate-700"
+                >
+                  <option value="ALL">All Wings (Boys BH + Girls GH)</option>
+                  <option value="Male">Boys Wing Only (BH)</option>
+                  <option value="Female">Girls Wing Only (GH)</option>
+                </select>
+                <select
+                  value={smartScopeHostel}
+                  onChange={(e) => setSmartScopeHostel(e.target.value)}
+                  className="text-xs font-semibold px-3 py-2.5 rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] text-slate-700"
+                >
+                  <option value="ALL">All Hostel Blocks</option>
+                  {hostels
+                    .filter((h) => smartScopeWing === "ALL" || h.genderAllowed === smartScopeWing)
+                    .map((h) => (
+                      <option key={h._id || h.code} value={h.code}>{h.code} · {h.name}</option>
+                    ))}
+                </select>
+                <select
+                  value={smartScopeCategory}
+                  onChange={(e) => setSmartScopeCategory(e.target.value)}
+                  className="text-xs font-semibold px-3 py-2.5 rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] text-slate-700"
+                >
+                  <option value="ALL">All Seater Categories</option>
+                  {["Single", "Double", "Triple", "Quad"].map((c) => (
+                    <option key={c} value={c}>{c} Seater</option>
+                  ))}
+                </select>
               </div>
               <button
                 onClick={handleRunSmartAllocation}
                 disabled={submitting}
-                className="btn-primary w-full py-3.5 rounded-[10px] text-sm disabled:opacity-60"
+                className="btn-primary w-full py-3.5 rounded-xl text-sm font-extrabold disabled:opacity-60"
               >
                 {submitting ? "Running Allocation..." : "Run Smart Allocation Algorithm →"}
               </button>
+
+              {smartReport && (
+                <div className="pt-4 border-t border-[#E5DFD3] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-extrabold text-slate-900">Last Smart Allocation Audit Report</h4>
+                    <span className="text-xs font-bold text-emerald-700">
+                      ✓ {smartReport.allocated?.length || 0} Allotted · {smartReport.notAllocated?.length || 0} Waitlisted
+                    </span>
+                  </div>
+                  {smartReport.allocated?.length > 0 && (
+                    <div className="grid sm:grid-cols-2 gap-2 text-xs">
+                      {smartReport.allocated.map((item, idx) => (
+                        <div key={idx} className="rounded-xl p-3 bg-emerald-50/70 border border-emerald-200 text-emerald-950">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold">{item.studentName} ({item.studentRollNumber})</span>
+                            {item.cgpa && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-emerald-800">CGPA {item.cgpa}</span>}
+                          </div>
+                          <div className="text-[11px] mt-0.5">
+                            → {item.hostelCode || ""} {item.hostelName} · Floor {item.floor || 1} · Room {item.roomNumber} · Bed #{item.bedNumber} ({item.acType || ""} {item.roomType || ""})
+                          </div>
+                          {item.allotmentMethod && (
+                            <div className="text-[10px] text-emerald-700 font-bold mt-0.5">{item.allotmentMethod}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {smartReport.notAllocated?.length > 0 && (
+                    <div className="grid sm:grid-cols-2 gap-2 text-xs">
+                      {smartReport.notAllocated.map((item, idx) => (
+                        <div key={idx} className="rounded-xl p-3 bg-amber-50/80 border border-amber-200 text-amber-950">
+                          <div className="font-extrabold">{item.studentName} ({item.studentRollNumber})</div>
+                          <div className="text-[11px] mt-0.5">{item.reason}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1153,6 +1721,73 @@ export default function AdminDashboard() {
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              {[
+                { id: "ALL", label: "All Hostels (BH + GH)" },
+                { id: "Male", label: "Boys Hostels (BH)" },
+                { id: "Female", label: "Girls Hostels (GH)" },
+              ].map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => setHeatmapWingFilter(w.id)}
+                  className={`text-xs font-bold px-3.5 py-2 rounded-xl border transition-colors ${
+                    heatmapWingFilter === w.id
+                      ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                      : "bg-[#FFFDF9] text-slate-700 border-[#E5DFD3]"
+                  }`}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              <select
+                value={hmBlockFilter}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setHmBlockFilter(v);
+                  setHmFloorFilter("ALL");
+                  if (v !== "ALL") loadHeatmapRooms(v, "ALL", hmCategoryFilter);
+                  else setHmRooms([]);
+                }}
+                className="text-xs font-semibold px-3 py-2 rounded-xl border border-[#E5DFD3] bg-[#FFFDF9] text-slate-700"
+              >
+                <option value="ALL">All Blocks</option>
+                {hostels
+                  .filter((h) => heatmapWingFilter === "ALL" || h.genderAllowed === heatmapWingFilter)
+                  .map((h) => (
+                    <option key={h._id || h.code} value={h.code}>{h.code} · {h.name}</option>
+                  ))}
+              </select>
+              <select
+                value={hmFloorFilter}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setHmFloorFilter(v);
+                  if (hmBlockFilter !== "ALL") loadHeatmapRooms(hmBlockFilter, v, hmCategoryFilter);
+                }}
+                className="text-xs font-semibold px-3 py-2 rounded-xl border border-[#E5DFD3] bg-[#FFFDF9] text-slate-700"
+              >
+                <option value="ALL">All Floors</option>
+                {[1, 2, 3, 4, 5, 6].map((f) => <option key={f} value={f}>Floor {f}</option>)}
+              </select>
+              <select
+                value={hmCategoryFilter}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setHmCategoryFilter(v);
+                  if (hmBlockFilter !== "ALL") loadHeatmapRooms(hmBlockFilter, hmFloorFilter, v);
+                }}
+                className="text-xs font-semibold px-3 py-2 rounded-xl border border-[#E5DFD3] bg-[#FFFDF9] text-slate-700"
+              >
+                <option value="ALL">All Seater Categories</option>
+                {["Single", "Double", "Triple", "Quad"].map((c) => <option key={c} value={c}>{c} Seater</option>)}
+              </select>
+              <span className="text-[11px] text-slate-500">Select a block or click any floor cell to inspect live rooms, students, CGPA and categories.</span>
+            </div>
+
             <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[760px]">
                 <thead>
@@ -1174,20 +1809,21 @@ export default function AdminDashboard() {
                     : hostels.map((h) => {
                         const totalCap = h.totalCapacity || h.totalBeds || 360;
                         const availCap = h.availableCapacity ?? h.availableBeds ?? 90;
-                        const basePct = Math.round(((totalCap - availCap) / totalCap) * 100);
+                        const basePct = totalCap > 0 ? Math.round(((totalCap - availCap) / totalCap) * 100) : 0;
                         return {
+                          hostelId: h._id,
                           code: h.code,
                           name: h.name,
                           genderAllowed: h.genderAllowed,
                           overallOccupancyPct: basePct,
                           floors: [1, 2, 3, 4, 5, 6].map((f) => ({
                             floor: f,
-                            occupancyPct: Math.min(98, Math.max(35, basePct + ((f * 5) % 15) - 6)),
-                            vacantBeds: Math.max(1, Math.round(availCap / 6)),
+                            occupancyPct: basePct,
+                            vacantBeds: Math.max(0, Math.round(availCap / 6)),
                           })),
                         };
                       })
-                  ).map((row) => (
+                  ).filter((row) => heatmapWingFilter === "ALL" || row.genderAllowed === heatmapWingFilter).map((row) => (
                     <tr key={row.code} className="hover:bg-stone-50">
                       <td className="py-3 px-3 font-bold text-stone-900">
                         {row.code} · <span className="font-normal text-stone-600">{row.name}</span>
@@ -1206,10 +1842,23 @@ export default function AdminDashboard() {
                             : "bg-emerald-100 text-emerald-900 font-semibold border border-emerald-200";
                         return (
                           <td key={f.floor} className="py-2.5 px-1.5 text-center">
-                            <div className={`rounded-lg py-1.5 px-2 ${cellCls}`}>
-                              <div>{f.occupancyPct}%</div>
-                              <div className="text-[10px] opacity-85">{f.vacantBeds} free</div>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHmBlockFilter(row.code);
+                                setHmFloorFilter(String(f.floor));
+                                setHeatmapFloorDetail(null);
+                                loadHeatmapRooms(row.code, String(f.floor), hmCategoryFilter);
+                                setTimeout(() => {
+                                  document.getElementById("hm-room-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                }, 80);
+                              }}
+                              className={`w-full rounded-lg py-1.5 px-2 transition-transform hover:scale-[1.03] cursor-pointer ${cellCls}`}
+                              title={`Inspect ${row.code} Floor ${f.floor} rooms & beds`}
+                            >
+                              <div>{f.occupancyPct}% occupied</div>
+                              <div className="text-[10px] opacity-85">{f.occupiedBeds}/{f.totalBeds} allotted</div>
+                            </button>
                           </td>
                         );
                       })}
@@ -1219,6 +1868,214 @@ export default function AdminDashboard() {
                 </tbody>
               </table>
             </div>
+
+            {hmBlockFilter !== "ALL" && (
+              <div className="mt-6 bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-5 shadow-sm space-y-4" id="hm-room-grid">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5DFD3]">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900">
+                      {hmBlockFilter} — Live Room &amp; Bed Occupancy
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {hmRooms.length} rooms · {hmRooms.reduce((s, r) => s + (r.occupiedBeds || 0), 0)} allotted students. Occupant names, CGPA and room category are read live.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => loadHeatmapRooms(hmBlockFilter, hmFloorFilter, hmCategoryFilter)}
+                    className="text-xs font-bold px-3 py-1.5 rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] text-slate-700"
+                  >
+                    Refresh Live Rooms
+                  </button>
+                </div>
+
+                {hmRoomsLoading ? (
+                  <p className="text-xs text-slate-500 py-6 text-center">Loading live rooms and beds...</p>
+                ) : hmRooms.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-6 text-center">No rooms matched this block / floor / category.</p>
+                ) : (
+                  <div className="space-y-5">
+                    {[1, 2, 3, 4, 5, 6].map((fl) => {
+                      const floorRooms = hmRooms.filter((r) => Number(r.floor) === fl);
+                      if (floorRooms.length === 0) return null;
+                      const occBeds = floorRooms.reduce((s, r) => s + (r.occupiedBeds || 0), 0);
+                      const allBeds = floorRooms.reduce((s, r) => s + (r.totalBeds || 0), 0);
+                      return (
+                        <div key={fl}>
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="text-xs font-black text-slate-900">Floor {fl}</span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-900">
+                              {floorRooms.length} rooms · {occBeds}/{allBeds} beds occupied
+                            </span>
+                          </div>
+                          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                            {floorRooms.map((rm) => (
+                                <div key={rm._id} className="rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] p-3.5 space-y-2">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div>
+                                      <div className="font-extrabold text-sm text-slate-900">Room {rm.roomNumber}</div>
+                                      <div className="text-[10px] font-bold text-slate-500">
+                                        {rm.acType} · {rm.seaterLabel || `${rm.roomType} Seater`} · {rm.occupiedBeds}/{rm.totalBeds} allotted
+                                      </div>
+                                    </div>
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                      {rm.occupiedBeds} student{rm.occupiedBeds === 1 ? "" : "s"}
+                                    </span>
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    {(rm.beds || []).filter((b) => b.isOccupied).map((b) => (
+                                      <div
+                                        key={b._id}
+                                        className="rounded-lg px-2.5 py-1.5 border text-[11px] flex items-center justify-between gap-2 bg-white border-emerald-200"
+                                      >
+                                        <div className="min-w-0">
+                                          <span className="font-bold text-slate-900">Bed #{b.bedNumber}:</span>{" "}
+                                          <span className="font-semibold text-slate-800">
+                                            {b.occupiedBy?.name || b.studentName || "Student"}
+                                            {b.occupiedBy?.rollNumber ? ` (${b.occupiedBy.rollNumber})` : ""}
+                                            {b.cgpa !== null && b.cgpa !== undefined ? ` · CGPA ${b.cgpa}` : ""}
+                                          </span>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={async () => {
+                                            if (!window.confirm(`Release Bed #${b.bedNumber} from ${b.occupiedBy?.rollNumber}?`)) return;
+                                            const res = await fetch(`${API}/allocations/release`, {
+                                              method: "POST",
+                                              headers: getAdminHeaders(true),
+                                              body: JSON.stringify({ bedId: b._id, reason: "Released by Warden from Heatmap" }),
+                                            });
+                                            const d = await res.json().catch(() => ({}));
+                                            if (res.ok && d.success) {
+                                              showToast(d.message || "Bed released.");
+                                              loadHeatmapRooms(hmBlockFilter, hmFloorFilter, hmCategoryFilter);
+                                              fetch(`${API}/applications`, { headers: getAdminHeaders() }).then((r) => r.json()).then((x) => x?.success && setApplications(x.data)).catch(() => {});
+                                            } else {
+                                              showToast(d.message || "Could not release bed.", "error");
+                                            }
+                                          }}
+                                          className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 shrink-0"
+                                        >
+                                          Release
+                                        </button>
+                                      </div>
+                                    ))}
+                                    {(rm.beds || []).filter((b) => b.isOccupied).length === 0 && (
+                                      <div className="rounded-lg px-2.5 py-2 border border-[#E5DFD3] bg-[#FFFDF9] text-[11px] text-slate-500">
+                                        No students allotted yet
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {heatmapFloorDetail && (
+              <div className="mt-6 bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-6 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5DFD3]">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900">
+                      {heatmapFloorDetail.code} ({heatmapFloorDetail.name}) — Floor {heatmapFloorDetail.floor} Room &amp; Bed Inspector
+                    </h3>
+                    <p className="text-xs text-slate-500">Live bed-level occupants from MongoDB. Release an occupied bed or inspect vacancies.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHeatmapFloorDetail(null)}
+                    className="text-xs font-bold px-3 py-1.5 rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] text-slate-700"
+                  >
+                    Close Inspector
+                  </button>
+                </div>
+
+                {heatmapFloorDetail.loading ? (
+                  <p className="text-xs text-slate-500 py-6 text-center">Loading live room &amp; bed records...</p>
+                ) : heatmapFloorDetail.rooms.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-6 text-center">No rooms configured on Floor {heatmapFloorDetail.floor} yet.</p>
+                ) : (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {heatmapFloorDetail.rooms.map((rm) => (
+                      <div key={rm._id} className="rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] p-4 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-sm text-slate-900">Room {rm.roomNumber}</span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-900">
+                            {rm.acType} {rm.roomType} · {rm.availableBeds}/{rm.totalBeds} free
+                          </span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {(rm.beds || []).map((b) => (
+                            <div
+                              key={b._id}
+                              className={`rounded-lg px-2.5 py-2 border text-xs flex items-center justify-between gap-2 ${
+                                b.isOccupied
+                                  ? "bg-emerald-50/80 border-emerald-200 text-emerald-950"
+                                  : "bg-[#FFFDF9] border-[#E5DFD3] text-slate-600"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <span className="font-bold">Bed #{b.bedNumber}:</span>{" "}
+                                {b.isOccupied ? (
+                                  <span className="truncate font-semibold">
+                                    {b.occupiedBy?.name || "Student"} ({b.occupiedBy?.rollNumber})
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400">Vacant</span>
+                                )}
+                              </div>
+                              {b.isOccupied && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (!window.confirm(`Release Bed #${b.bedNumber} from ${b.occupiedBy?.rollNumber}?`)) return;
+                                    const res = await fetch(`${API}/allocations/release`, {
+                                      method: "POST",
+                                      headers: getAdminHeaders(true),
+                                      body: JSON.stringify({ bedId: b._id, reason: "Released by Warden from Heatmap" }),
+                                    });
+                                    const d = await res.json().catch(() => ({}));
+                                    if (res.ok && d.success) {
+                                      showToast(d.message || "Bed released.");
+                                      setHeatmapFloorDetail((prev) =>
+                                        prev
+                                          ? {
+                                              ...prev,
+                                              rooms: prev.rooms.map((r) =>
+                                                r._id === rm._id
+                                                  ? {
+                                                      ...r,
+                                                      availableBeds: (r.availableBeds || 0) + 1,
+                                                      beds: r.beds.map((bd) => (bd._id === b._id ? { ...bd, isOccupied: false, occupiedBy: null } : bd)),
+                                                    }
+                                                  : r
+                                              ),
+                                            }
+                                          : null
+                                      );
+                                    } else {
+                                      showToast(d.message || "Could not release bed.", "error");
+                                    }
+                                  }}
+                                  className="text-[10px] font-bold px-2 py-1 rounded-md bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 shrink-0"
+                                >
+                                  Release
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -1301,6 +2158,652 @@ export default function AdminDashboard() {
             )}
           </div>
         )}
+
+        {/* ══ TAB 7: FEE PAYMENTS MANAGEMENT ══ */}
+        {tab === "payments" && (
+          <div>
+            <div className="mb-6">
+              <h2 className="text-lg font-bold text-stone-900">Hostel Fee Payments &amp; Verification</h2>
+              <p className="text-xs text-stone-500 mt-0.5">
+                Track student hostel &amp; mess fee transactions, verify payments, and review revenue totals.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+              {[
+                { label: "Total Collected", value: `₹${Number(paymentSummary.totalCollected || 0).toLocaleString("en-IN")}`, color: "text-emerald-600" },
+                { label: "Verified", value: paymentSummary.verifiedCount || 0, color: "text-green-600" },
+                { label: "Awaiting Verification", value: paymentSummary.awaitingVerificationCount || 0, color: "text-blue-600" },
+                { label: "Total Transactions", value: payments.length, color: "text-stone-900" },
+              ].map((st, idx) => (
+                <div key={idx} className="bg-white border border-[var(--border)] rounded-2xl p-4 shadow-sm">
+                  <div className={`text-2xl font-black ${st.color}`}>{st.value}</div>
+                  <div className="text-xs text-stone-500 mt-1">{st.label}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {["ALL", "PAID", "VERIFIED", "PENDING", "FAILED"].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setPaymentFilter(s)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                      paymentFilter === s ? "bg-[var(--primary)] text-white" : "bg-white border border-stone-200 text-stone-600 hover:bg-stone-50"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={paymentSearch}
+                onChange={(e) => setPaymentSearch(e.target.value)}
+                placeholder="Search roll no, name, or payment ID..."
+                className="px-3.5 py-2 rounded-xl border border-stone-200 text-xs bg-white sm:w-64"
+              />
+            </div>
+
+            {(() => {
+              const filtered = payments.filter((p) => {
+                if (paymentFilter !== "ALL" && p.status !== paymentFilter) return false;
+                if (paymentSearch.trim()) {
+                  const q = paymentSearch.trim().toLowerCase();
+                  return (
+                    (p.paymentId || "").toLowerCase().includes(q) ||
+                    (p.studentRollNumber || "").toLowerCase().includes(q) ||
+                    (p.studentName || "").toLowerCase().includes(q) ||
+                    (p.applicationId || "").toLowerCase().includes(q)
+                  );
+                }
+                return true;
+              });
+
+              if (filtered.length === 0) {
+                return (
+                  <div className="bg-white border border-[var(--border)] rounded-2xl p-12 text-center text-stone-500">
+                    <p className="font-bold text-stone-800">No Payment Records Found</p>
+                    <p className="text-xs mt-1">Student fee payments submitted from the Student Portal will appear here.</p>
+                  </div>
+                );
+              }
+
+              const updatePaymentStatus = async (paymentId, status) => {
+                try {
+                  const res = await fetch(`${API}/payments/${paymentId}/status`, {
+                    method: "PATCH",
+                    headers: getAdminHeaders(true),
+                    body: JSON.stringify({ status }),
+                  });
+                  const data = await res.json();
+                  if (data.success) {
+                    setPayments((prev) => prev.map((x) => (x.paymentId === paymentId ? data.data : x)));
+                    showToast(`Payment ${paymentId} marked as ${status}`, "success");
+                  } else {
+                    showToast(data.message || "Failed to update payment", "error");
+                  }
+                } catch (_) {
+                  showToast("Failed to update payment status", "error");
+                }
+              };
+
+              return (
+                <div className="space-y-3">
+                  {filtered.map((p) => (
+                    <div key={p.paymentId} className="bg-white border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2.5 flex-wrap mb-1">
+                          <span className="font-mono font-bold text-stone-900">{p.paymentId}</span>
+                          <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${
+                            p.status === "VERIFIED" ? "bg-emerald-100 text-emerald-800" :
+                            p.status === "PAID" ? "bg-blue-100 text-blue-800" :
+                            p.status === "FAILED" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"
+                          }`}>{p.status}</span>
+                          <span className="text-xs font-bold text-stone-700">₹{Number(p.totalAmount || 0).toLocaleString("en-IN")}</span>
+                        </div>
+                        <p className="text-xs text-stone-600">
+                          <strong>{p.studentName}</strong> ({p.studentRollNumber}) · {p.applicationId || "General"} · {p.hostelName || "LPU Hostel"}
+                        </p>
+                        <p className="text-[11px] text-stone-400 mt-1">
+                          Method: {p.paymentMethod} · Ref: {p.transactionRef || "—"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {p.status !== "VERIFIED" && (
+                          <button
+                            type="button"
+                            onClick={() => updatePaymentStatus(p.paymentId, "VERIFIED")}
+                            className="text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"
+                          >
+                            Verify Payment
+                          </button>
+                        )}
+                        {p.status === "PENDING" && (
+                          <button
+                            type="button"
+                            onClick={() => updatePaymentStatus(p.paymentId, "PAID")}
+                            className="text-xs font-bold px-3.5 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700"
+                          >
+                            Mark Paid
+                          </button>
+                        )}
+                        {p.status !== "FAILED" && p.status !== "VERIFIED" && (
+                          <button
+                            type="button"
+                            onClick={() => updatePaymentStatus(p.paymentId, "FAILED")}
+                            className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-red-600"
+                          >
+                            Mark Failed
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* ══ TAB: ROOMMATE MATCHING MANAGEMENT ══ */}
+        {tab === "matching" && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">Roommate Matching Management</h2>
+                <p className="text-xs text-slate-500">
+                  View matching requests, lifestyle preferences, linked applications, and allot mutually accepted pairs to the same room.
+                </p>
+              </div>
+              <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-orange-50 border border-orange-200 text-[#EA580C]">
+                {matchingRequests.length} Total Requests
+              </span>
+            </div>
+
+            {matchingRequests.length === 0 ? (
+              <div className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-12 text-center">
+                <h3 className="text-base font-bold text-slate-800">No Roommate Matching Requests Yet</h3>
+                <p className="text-xs text-slate-500 mt-1">Requests sent by students in Matchmaker will appear here with linked applications.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {matchingRequests.map((mr) => {
+                  const live = mr.liveAllocation || {};
+                  const effectiveStatus = mr.liveStatus || mr.status;
+                  const canAllotTogether =
+                    !live.bothAllotted &&
+                    ["accepted", "pending"].includes(effectiveStatus) &&
+                    mr.fromApplication &&
+                    mr.toApplication &&
+                    mr.fromApplication.status !== "ALLOCATED" &&
+                    mr.toApplication.status !== "ALLOCATED";
+                  return (
+                    <div key={mr._id} className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-5 shadow-xs space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <span className="font-mono text-xs font-black text-slate-900">{mr.pairingToken}</span>
+                          <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+                            effectiveStatus === "allocated"
+                              ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                              : effectiveStatus === "allotted-separately"
+                              ? "bg-amber-100 text-amber-800 border-amber-300"
+                              : effectiveStatus === "accepted"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : effectiveStatus === "rejected"
+                              ? "bg-red-50 text-red-700 border-red-200"
+                              : "bg-amber-50 text-amber-800 border-amber-200"
+                          }`}>
+                            {effectiveStatus === "allocated"
+                              ? "ALLOTTED TOGETHER"
+                              : effectiveStatus === "allotted-separately"
+                              ? "ALLOTTED SEPARATELY"
+                              : String(effectiveStatus).toUpperCase()}
+                          </span>
+                          <span className="text-xs font-bold text-[#EA580C]">{mr.compatibilityScore || 88}% Match</span>
+                        </div>
+                        {effectiveStatus === "allocated" ? (
+                          <span className="text-xs font-bold text-emerald-700">
+                            ✓ {live.hostelName} · Room {live.roomNumber} · {live.acType} {live.category} Seater
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={!canAllotTogether}
+                              onClick={async () => {
+                                const res = await fetch(`${API}/allocations/allocate-pair`, {
+                                  method: "POST",
+                                  headers: getAdminHeaders(true),
+                                  body: JSON.stringify({
+                                    friendRequestId: mr._id,
+                                    rollA: mr.fromRollNumber,
+                                    rollB: mr.toRollNumber,
+                                    allowFallback: true,
+                                  }),
+                                });
+                                const d = await res.json().catch(() => ({}));
+                                if (res.ok && d.success) {
+                                  showToast(d.message || "Pair allotted to same room!");
+                                  setMatchingRequests((prev) =>
+                                    prev.map((x) =>
+                                      x._id === mr._id
+                                        ? {
+                                            ...x,
+                                            status: "allocated",
+                                            allocatedHostelName: d.data?.hostelName,
+                                            allocatedRoomNumber: d.data?.roomNumber,
+                                          }
+                                        : x
+                                    )
+                                  );
+                                } else {
+                                  showToast(d.message || "Could not allot pair.", "error");
+                                }
+                              }}
+                              className="btn-primary text-xs px-3.5 py-2 rounded-xl disabled:opacity-50"
+                            >
+                              Allot Both to Same Room
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="grid md:grid-cols-2 gap-3 text-xs">
+                        {[
+                          { role: "Sender", roll: mr.fromRollNumber, name: mr.fromName, prof: mr.fromProfile, app: mr.fromApplication },
+                          { role: "Partner", roll: mr.toRollNumber, name: mr.toName, prof: mr.toProfile, app: mr.toApplication },
+                        ].map((side) => (
+                          <div key={side.roll} className="rounded-xl border border-[#E5DFD3] bg-[#FBF8F3] p-3">
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="font-extrabold text-slate-900">{side.name} ({side.roll})</span>
+                              <span className="text-[10px] font-bold uppercase text-slate-500">{side.role}</span>
+                            </div>
+                            {side.prof && (
+                              <div className="text-[11px] text-slate-600">
+                                Sleep: {side.prof.sleepSchedule} · Study: {side.prof.studyHabits} · Clean: {side.prof.cleanliness}
+                              </div>
+                            )}
+                            <div className="text-[11px] mt-1 font-semibold text-slate-700">
+                              Application:{" "}
+                              {side.app ? (
+                                <span className="text-emerald-700">
+                                  #{side.app.applicationId} ({side.app.status} · {side.app.preferences?.[0]?.hostelCode || "Any"} {side.app.preferences?.[0]?.roomType || ""})
+                                </span>
+                              ) : (
+                                <span className="text-amber-700">Not submitted yet</span>
+                              )}
+                            </div>
+                            {(() => {
+                              const liveSide = side.role === "Sender" ? live.from : live.to;
+                              if (!liveSide) return null;
+                              return (
+                                <div className={`mt-1 rounded-md px-2 py-1 text-[10px] font-bold ${
+                                  liveSide.status === "ALLOCATED" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"
+                                }`}>
+                                  {liveSide.status === "ALLOCATED"
+                                    ? `Allotted: ${liveSide.hostelName} · Floor ${liveSide.floor ?? "-"} · Room ${liveSide.roomNumber} · Bed #${liveSide.bedNumber} · ${liveSide.acType} ${liveSide.category}${liveSide.allotmentSource ? ` · ${liveSide.allotmentSource}` : ""}`
+                                    : "Live status: waiting for room allotment"}
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ══ TAB: MESS MANAGEMENT ══ */}
+        {tab === "mess" && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">Mess Plan Subscriptions &amp; Verification</h2>
+              <p className="text-xs text-slate-500">Review student mess selections, plan-wise counts, and activate dining subscriptions.</p>
+            </div>
+
+            {messSummary.length > 0 && (
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {messSummary.map((ms) => (
+                  <div key={ms.planId} className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-4">
+                    <div className="text-xs font-extrabold text-slate-900 truncate">{ms.planName}</div>
+                    <div className="text-2xl font-black text-[var(--primary)] mt-1">{ms.count}</div>
+                    <div className="text-[11px] text-emerald-700 font-semibold">{ms.activeCount} active</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {messSubs.length === 0 ? (
+              <div className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-12 text-center text-xs text-slate-500">
+                No mess subscriptions submitted yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {messSubs.map((sub) => (
+                  <div key={sub._id} className="bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-extrabold text-sm text-slate-900">{sub.studentName}</span>
+                        <span className="font-mono text-xs text-slate-500">({sub.studentRollNumber})</span>
+                        <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                          sub.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800" :
+                          sub.status === "CANCELLED" ? "bg-red-50 text-red-700" : "bg-amber-100 text-amber-800"
+                        }`}>
+                          {sub.status}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-600 mt-1">
+                        {sub.planName} ({sub.dietType}) · ₹{Number(sub.annualFee).toLocaleString("en-IN")}/yr · {sub.messBlock}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {sub.status !== "ACTIVE" && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const r = await fetch(`${API}/mess/admin/${sub._id}/status`, {
+                              method: "PATCH",
+                              headers: getAdminHeaders(true),
+                              body: JSON.stringify({ status: "ACTIVE" }),
+                            });
+                            const d = await r.json().catch(() => ({}));
+                            if (r.ok && d.success) {
+                              setMessSubs((prev) => prev.map((x) => x._id === sub._id ? { ...x, status: "ACTIVE" } : x));
+                              showToast(`Activated mess plan for ${sub.studentRollNumber}`);
+                            }
+                          }}
+                          className="text-xs font-bold px-3.5 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"
+                        >
+                          Verify &amp; Activate
+                        </button>
+                      )}
+                      {sub.status !== "CANCELLED" && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const r = await fetch(`${API}/mess/admin/${sub._id}/status`, {
+                              method: "PATCH",
+                              headers: getAdminHeaders(true),
+                              body: JSON.stringify({ status: "CANCELLED" }),
+                            });
+                            const d = await r.json().catch(() => ({}));
+                            if (r.ok && d.success) {
+                              setMessSubs((prev) => prev.map((x) => x._id === sub._id ? { ...x, status: "CANCELLED" } : x));
+                              showToast(`Cancelled mess plan for ${sub.studentRollNumber}`);
+                            }
+                          }}
+                          className="text-xs font-semibold px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-600"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+      {/* ══ MODAL: QUICK ALLOT FROM HEATMAP VACANT BED ══ */}
+      {quickAllot && (
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setQuickAllot(null)}>
+          <div className="modal-card w-full max-w-lg bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5DFD3] bg-[#FBF8F3]">
+              <div>
+                <h3 className="text-base font-black text-slate-900">Quick Allot Vacant Bed</h3>
+                <p className="text-xs text-slate-500">
+                  {quickAllot.room.hostelCode} · Room {quickAllot.room.roomNumber} · Bed #{quickAllot.bed.bedNumber} · {quickAllot.room.acType} {quickAllot.room.seaterLabel || quickAllot.room.roomType}
+                </p>
+              </div>
+              <button onClick={() => setQuickAllot(null)} className="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
+            </div>
+            <div className="p-6 space-y-3 text-xs max-h-[70vh] overflow-y-auto">
+              {(() => {
+                const wingGender = quickAllot.room.genderAllowed || (quickAllot.room.wing === "GH" ? "Female" : "Male");
+                const candidates = applications
+                  .filter((a) => ["SUBMITTED", "UNDER_REVIEW"].includes(a.status))
+                  .filter((a) => (a.gender || "") === wingGender || (!a.gender && wingGender))
+                  .filter((a) => {
+                    const p = a.preferences?.[0] || {};
+                    const sameBlock = !p.hostelCode || String(p.hostelCode).toUpperCase().replace(/-/g, "") === String(quickAllot.room.hostelCode).toUpperCase().replace(/-/g, "");
+                    const sameCat = !p.roomType || p.roomType === quickAllot.room.roomType;
+                    return sameBlock && sameCat;
+                  })
+                  .sort((a, b) => (b.cgpa || 0) - (a.cgpa || 0));
+                if (candidates.length === 0) {
+                  return <p className="text-slate-500 py-4 text-center">No pending application matches this block and category.</p>;
+                }
+                return candidates.slice(0, 25).map((a) => {
+                  const picked = quickApplicantId === a.applicationId;
+                  return (
+                    <button
+                      key={a._id}
+                      type="button"
+                      onClick={() => setQuickApplicantId(a.applicationId)}
+                      className={`w-full text-left rounded-xl border p-3 transition-all ${
+                        picked ? "border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-200" : "border-[#E5DFD3] bg-[#FBF8F3] hover:border-orange-300"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold text-slate-900">{a.studentName} ({a.studentRollNumber})</span>
+                        <span className="font-bold text-emerald-700">CGPA {a.cgpa}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-600 mt-1">
+                        #{a.applicationId} · {a.bookingMode === "group" ? "Group" : "Individual"} · {a.preferences?.[0]?.hostelCode} {a.preferences?.[0]?.roomType} {a.preferences?.[0]?.acPreference}
+                      </div>
+                    </button>
+                  );
+                });
+              })()}
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#E5DFD3]">
+                <button type="button" onClick={() => setQuickAllot(null)} className="px-4 py-2 rounded-xl border border-[#E5DFD3] font-bold text-slate-700">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!quickApplicantId}
+                  onClick={async () => {
+                    const res = await fetch(`${API}/allocations/manual`, {
+                      method: "POST",
+                      headers: getAdminHeaders(true),
+                      body: JSON.stringify({
+                        applicationId: quickApplicantId,
+                        roomId: quickAllot.room._id,
+                        bedId: quickAllot.bed._id,
+                      }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    if (res.ok && d.success) {
+                      showToast(d.message || "Bed allotted.");
+                      setQuickAllot(null);
+                      Promise.all([
+                        fetch(`${API}/applications`, { headers: getAdminHeaders() }).then((r) => r.json()).catch(() => null),
+                        fetch(`${API}/stats/allocation-board`, { headers: getAdminHeaders() }).then((r) => r.json()).catch(() => null),
+                        fetch(`${API}/stats/rooms`, { headers: getAdminHeaders() }).then((r) => r.json()).catch(() => null),
+                        fetch(`${API}/stats`, { headers: getAdminHeaders() }).then((r) => r.json()).catch(() => null),
+                      ]).then(([aRes, bRes, rRes, sRes]) => {
+                        if (aRes?.success) setApplications(aRes.data);
+                        if (bRes?.success) {
+                          setBoardData(bRes.data || []);
+                          setBoardUnassigned(bRes.unassigned || []);
+                          setBoardTotals(bRes.totals || null);
+                        }
+                        if (rRes?.success) setRoomIndex(rRes.data || []);
+                        if (sRes?.success) setLiveStats(sRes.data);
+                        loadHeatmapRooms(hmBlockFilter, hmFloorFilter, hmCategoryFilter);
+                      });
+                    } else {
+                      showToast(d.message || "Quick allotment failed.", "error");
+                    }
+                  }}
+                  className="btn-primary px-5 py-2 rounded-xl font-extrabold disabled:opacity-50"
+                >
+                  Confirm Allotment
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══ MODAL: MANUAL ALLOCATION (SAME BLOCK, CATEGORY, SEATER & BED) ══ */}
+      {manualAllotApp && (
+        <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setManualAllotApp(null)}>
+          <div className="modal-card w-full max-w-2xl bg-[#FFFDF9] border border-[#E5DFD3] rounded-2xl overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5DFD3] bg-[#FBF8F3]">
+              <div>
+                <h3 className="text-base font-black text-slate-900">Manual Room &amp; Bed Allotment</h3>
+                <p className="text-xs text-slate-500">
+                  {manualAllotApp.studentName} ({manualAllotApp.studentRollNumber}) · {manualAllotApp.gender} Wing · CGPA {manualAllotApp.cgpa}
+                </p>
+              </div>
+              <button onClick={() => setManualAllotApp(null)} className="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
+            </div>
+            <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+              <div className="rounded-xl p-3.5 bg-orange-50/70 border border-orange-200 text-slate-800">
+                <strong>Student Preference:</strong>{" "}
+                {manualAllotApp.preferences?.[0]?.hostelCode || "Any"} ·{" "}
+                {manualAllotApp.preferences?.[0]?.acPreference || "AC"} ·{" "}
+                {manualAllotApp.preferences?.[0]?.roomType || "Double"} Seater
+              </div>
+
+              <label className="flex items-center gap-2 font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={manualOverride}
+                  onChange={(e) => setManualOverride(e.target.checked)}
+                />
+                <span>Allow category/AC override (requires reason)</span>
+              </label>
+              {manualOverride && (
+                <input
+                  type="text"
+                  value={manualOverrideReason}
+                  onChange={(e) => setManualOverrideReason(e.target.value)}
+                  placeholder="Enter mandatory override reason..."
+                  className="input-light w-full"
+                />
+              )}
+
+              {(() => {
+                const compatibleRooms = roomsForApp(manualAllotApp, manualOverride);
+                return (
+                  <>
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      Showing {compatibleRooms.length} vacant room(s) in the same block, seater category and AC type.
+                    </div>
+                    {compatibleRooms.length === 0 ? (
+                      <p className="text-slate-500 py-4 text-center">No vacant compatible room in this block/category. Enable override or add capacity.</p>
+                    ) : (
+                      <div className="space-y-2 max-h-64 overflow-y-auto">
+                        {compatibleRooms.slice(0, 40).map((r) => {
+                          const isPicked = manualSelectedRoomId === r._id;
+                          const vacantBeds = (r.beds || []).filter((b) => !b.isOccupied);
+                          return (
+                            <div
+                              key={r._id}
+                              onClick={() => {
+                                setManualSelectedRoomId(r._id);
+                                setManualSelectedBedId(vacantBeds[0]?._id || "");
+                              }}
+                              className={`rounded-xl p-3 border cursor-pointer transition-all ${
+                                isPicked
+                                  ? "border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-200"
+                                  : "border-[#E5DFD3] bg-[#FBF8F3] hover:border-orange-300"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between font-bold text-slate-900">
+                                <span>{r.hostelCode} · Room {r.roomNumber} (Floor {r.floor}) · {r.acType} {r.roomType}</span>
+                                <span className="text-emerald-700">{vacantBeds.length} vacant</span>
+                              </div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">
+                                {r.seaterLabel || `${r.totalBeds}-Seater`} · {r.occupiedBeds || 0}/{r.totalBeds} beds occupied
+                              </div>
+                              {isPicked && vacantBeds.length > 0 && (
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {vacantBeds.map((b) => (
+                                    <button
+                                      key={b._id}
+                                      type="button"
+                                      onClick={(ev) => { ev.stopPropagation(); setManualSelectedBedId(b._id); }}
+                                      className={`px-2.5 py-1 rounded-lg font-bold border ${
+                                        manualSelectedBedId === b._id
+                                          ? "bg-emerald-600 text-white border-emerald-600"
+                                          : "bg-white text-slate-700 border-[#E5DFD3]"
+                                      }`}
+                                    >
+                                      Bed #{b.bedNumber}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#E5DFD3]">
+                <button type="button" onClick={() => setManualAllotApp(null)} className="px-4 py-2 rounded-xl border border-[#E5DFD3] font-bold text-slate-700">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!manualSelectedRoomId || (manualOverride && !manualOverrideReason.trim())}
+                  onClick={async () => {
+                    const res = await fetch(`${API}/allocations/manual`, {
+                      method: "POST",
+                      headers: getAdminHeaders(true),
+                      body: JSON.stringify({
+                        applicationId: manualAllotApp.applicationId,
+                        roomId: manualSelectedRoomId,
+                        bedId: manualSelectedBedId || undefined,
+                        overrideReason: manualOverride ? manualOverrideReason : undefined,
+                      }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    if (res.ok && d.success) {
+                      showToast(d.message || "Allotted successfully!");
+                      setApplications((prev) => prev.map((a) => (a._id === manualAllotApp._id ? d.data : a)));
+                      setManualAllotApp(null);
+                      Promise.all([
+                        fetch(`${API}/stats/allocation-board`, { headers: getAdminHeaders() }).then((r) => r.json()).catch(() => null),
+                        fetch(`${API}/stats/rooms`, { headers: getAdminHeaders() }).then((r) => r.json()).catch(() => null),
+                        fetch(`${API}/stats`, { headers }).then((r) => r.json()).catch(() => null),
+                      ]).then(([bRes, rRes, sRes]) => {
+                        if (bRes?.success) {
+                          setBoardData(bRes.data || []);
+                          setBoardUnassigned(bRes.unassigned || []);
+                          setBoardTotals(bRes.totals || null);
+                        }
+                        if (rRes?.success) setRoomIndex(rRes.data || []);
+                        if (sRes?.success) setLiveStats(sRes.data);
+                        if (hmBlockFilter !== "ALL") loadHeatmapRooms(hmBlockFilter, hmFloorFilter, hmCategoryFilter);
+                      });
+                    } else {
+                      showToast(d.message || "Manual allotment failed.", "error");
+                    }
+                  }}
+                  className="btn-primary px-5 py-2 rounded-xl font-extrabold disabled:opacity-50"
+                >
+                  Confirm Manual Allotment
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       </main>
       </div>
