@@ -111,6 +111,8 @@ export default function StudentLogin() {
 
     setLoading(true);
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
       const res = await fetch(`${API_BASE}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -122,7 +124,9 @@ export default function StudentLogin() {
           gender: formData.gender,
           department: formData.department || "Computer Science",
         }),
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         setLoading(false);
@@ -138,17 +142,20 @@ export default function StudentLogin() {
       setLoading(false);
       setMode("login");
       setSuccessMsg(`UMS ID ${cleanRoll} (${cleanName}) registered. Please sign in below.`);
-    } catch (_) {
+    } catch (err) {
       const isLocal =
         typeof window !== "undefined" &&
         (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-      if (isLocal) {
+      if (err?.name === "AbortError" || isLocal) {
         setLoading(false);
         setAuthError({
-          status: "503 SERVICE UNAVAILABLE",
-          code: "SERVER_UNREACHABLE",
-          title: "Backend Server Unreachable",
-          message: "Unable to reach the backend API on localhost:5000 to save your registration in MongoDB.",
+          status: err?.name === "AbortError" ? "504 TIMEOUT" : "503 SERVICE UNAVAILABLE",
+          code: err?.name === "AbortError" ? "REQUEST_TIMEOUT" : "SERVER_UNREACHABLE",
+          title: err?.name === "AbortError" ? "Server Registration Timed Out" : "Backend Server Unreachable",
+          message:
+            err?.name === "AbortError"
+              ? "Registration took longer than 25 seconds. Please retry or check your MongoDB Atlas connection."
+              : "Unable to reach the backend API on localhost:5000 to save your registration in MongoDB.",
         });
         return;
       }
@@ -232,6 +239,8 @@ export default function StudentLogin() {
     setLoading(true);
 
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -240,7 +249,9 @@ export default function StudentLogin() {
           password: cleanPassword,
           gender: formData.gender,
         }),
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success || !data.token || !data.student) {
@@ -270,17 +281,20 @@ export default function StudentLogin() {
       window.location.href = `/student/dashboard?gender=${encodeURIComponent(
         verifiedStudent.gender
       )}&roll=${encodeURIComponent(verifiedStudent.rollNumber)}`;
-    } catch (_) {
+    } catch (err) {
       const isLocal =
         typeof window !== "undefined" &&
         (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-      if (isLocal) {
+      if (err?.name === "AbortError" || isLocal) {
         setLoading(false);
         setAuthError({
-          status: "503 SERVICE UNAVAILABLE",
-          code: "SERVER_UNREACHABLE",
-          title: "Backend Server Unreachable",
-          message: "Unable to reach the backend API on localhost:5000. Please ensure the backend server is running.",
+          status: err?.name === "AbortError" ? "504 TIMEOUT" : "503 SERVICE UNAVAILABLE",
+          code: err?.name === "AbortError" ? "REQUEST_TIMEOUT" : "SERVER_UNREACHABLE",
+          title: err?.name === "AbortError" ? "Server Verification Timed Out" : "Backend Server Unreachable",
+          message:
+            err?.name === "AbortError"
+              ? "Verification took longer than 25 seconds. Please retry or check your MongoDB Atlas connection."
+              : "Unable to reach the backend API on localhost:5000. Please ensure the backend server is running.",
         });
         return;
       }

@@ -42,6 +42,8 @@ export default function AdminLogin() {
     setLoading(true);
 
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
       const res = await fetch(`${API_BASE}/admin-auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -50,7 +52,9 @@ export default function AdminLogin() {
           email: cleanId,
           password: cleanPassword,
         }),
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.success || !data.token) {
@@ -70,7 +74,23 @@ export default function AdminLogin() {
       localStorage.setItem("lpu_admin_id", cleanId);
       localStorage.setItem("lpu_admin_authenticated", "true");
       window.location.href = "/admin/dashboard";
-    } catch (_) {
+    } catch (err) {
+      const isLocal =
+        typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+      if (err?.name === "AbortError" || isLocal) {
+        setLoading(false);
+        setAuthError({
+          status: "504 TIMEOUT",
+          code: err?.name === "AbortError" ? "REQUEST_TIMEOUT" : "SERVER_UNREACHABLE",
+          title: err?.name === "AbortError" ? "Server Verification Timed Out" : "Backend Server Unreachable",
+          message:
+            err?.name === "AbortError"
+              ? "Verification took longer than 25 seconds. Please retry or check your MongoDB Atlas connection."
+              : "Unable to reach the backend API on localhost:5000. Please ensure the backend server is running.",
+        });
+        return;
+      }
       const SEEDED_ADMINS = ["warden_bh", "warden_gh"];
       if (!SEEDED_ADMINS.includes(cleanId)) {
         setLoading(false);

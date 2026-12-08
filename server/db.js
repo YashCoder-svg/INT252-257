@@ -10,13 +10,21 @@ async function connectDB() {
     return mongoose.connection;
   }
 
-  const defaultUri =
-    process.env.MONGODB_URI ||
-    "mongodb://127.0.0.1:27017/hostel_db";
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  const envUri = (process.env.MONGODB_URI || "").trim();
+
+  if (isServerless && !envUri) {
+    throw new Error("MONGODB_URI is not set in Vercel Environment Variables.");
+  }
+
+  const defaultUri = envUri || "mongodb://127.0.0.1:27017/hostel_db";
 
   try {
     console.log(`[Database] Attempting connection to MongoDB Cluster...`);
-    await mongoose.connect(defaultUri, { serverSelectionTimeoutMS: 12000 });
+    await mongoose.connect(defaultUri, {
+      serverSelectionTimeoutMS: isServerless ? 5000 : 12000,
+      maxPoolSize: 10,
+    });
     console.log(`[Database] Successfully connected to MongoDB Cluster: ${mongoose.connection.host}/${mongoose.connection.name}`);
     return mongoose.connection;
   } catch (err) {
@@ -24,12 +32,18 @@ async function connectDB() {
       try {
         console.warn(`[Database] Primary DNS/Atlas connect failed (${err.message}). Retrying Atlas with fallback DNS (8.8.8.8, 1.1.1.1)...`);
         dns.setServers(["8.8.8.8", "1.1.1.1"]);
-        await mongoose.connect(defaultUri, { serverSelectionTimeoutMS: 15000 });
+        await mongoose.connect(defaultUri, {
+          serverSelectionTimeoutMS: isServerless ? 6000 : 15000,
+          maxPoolSize: 10,
+        });
         console.log(`[Database] Successfully connected to MongoDB Cluster: ${mongoose.connection.host}/${mongoose.connection.name}`);
         return mongoose.connection;
       } catch (retryErr) {
         err = retryErr;
       }
+    }
+    if (isServerless) {
+      throw err;
     }
     console.warn(`[Database] MongoDB Cluster connection failed (${err.message}). Trying local MongoDB...`);
   }

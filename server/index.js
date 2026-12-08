@@ -212,25 +212,34 @@ async function ensureAuthCredentials() {
     { name: "Aditya Kumar", email: "aditya.kumar@student.lpu.co.in", rollNumber: "12345682", department: "Mechanical Engineering", gender: "Male", year: 4, cgpa: 8.1, category: "SC" },
   ];
 
-  const studentPassHash = await bcrypt.hash("password123", 10);
+  const [studentPassHash, adminPassHash] = await Promise.all([
+    bcrypt.hash("password123", 10),
+    bcrypt.hash("adminpassword", 10),
+  ]);
+
+  const ops = [];
   for (const s of defaultStudents) {
-    await Student.updateOne({ rollNumber: s.rollNumber }, { $setOnInsert: s }, { upsert: true });
-    await Auth.updateOne(
-      { rollNumber: s.rollNumber },
-      { $setOnInsert: { rollNumber: s.rollNumber, passwordHash: studentPassHash } },
-      { upsert: true }
+    ops.push(Student.updateOne({ rollNumber: s.rollNumber }, { $setOnInsert: s }, { upsert: true }));
+    ops.push(
+      Auth.updateOne(
+        { rollNumber: s.rollNumber },
+        { $setOnInsert: { rollNumber: s.rollNumber, passwordHash: studentPassHash } },
+        { upsert: true }
+      )
     );
   }
 
-  const adminPassHash = await bcrypt.hash("adminpassword", 10);
   const defaultAdmins = ["admin_lpu", "admin@lpu.co.in", "warden_bh", "warden_gh"];
   for (const adminEmail of defaultAdmins) {
-    await Admin.updateOne(
-      { email: adminEmail },
-      { $setOnInsert: { email: adminEmail, passwordHash: adminPassHash, role: "admin" } },
-      { upsert: true }
+    ops.push(
+      Admin.updateOne(
+        { email: adminEmail },
+        { $setOnInsert: { email: adminEmail, passwordHash: adminPassHash, role: "admin" } },
+        { upsert: true }
+      )
     );
   }
+  await Promise.all(ops);
   console.log("[Server] Verified default Student & Warden/Admin auth accounts.");
 }
 
@@ -286,27 +295,31 @@ async function ensureCategoryRoomsAndApplications() {
       }
     }
 
-    const roomsWithoutBedsCheck = await Room.find({ hostelId: h._id }).lean();
+    const [roomsWithoutBedsCheck, roomIdsWithBeds] = await Promise.all([
+      Room.find({ hostelId: h._id }).lean(),
+      Bed.distinct("roomId", { hostelId: h._id }),
+    ]);
+    const bedRoomSet = new Set(roomIdsWithBeds.map((id) => String(id)));
+    const allMissingBeds = [];
     for (const rDoc of roomsWithoutBedsCheck) {
-      const bCount = await Bed.countDocuments({ roomId: rDoc._id });
-      if (bCount === 0) {
+      if (!bedRoomSet.has(String(rDoc._id))) {
         const cap = rDoc.totalBeds || 1;
-        const missingBeds = [];
         for (let b = 1; b <= cap; b++) {
-          missingBeds.push({
+          allMissingBeds.push({
             hostelId: h._id,
             roomId: rDoc._id,
             bedNumber: String(b),
             isOccupied: false,
           });
         }
-        await Bed.insertMany(missingBeds);
       }
     }
+    if (allMissingBeds.length > 0) {
+      await Bed.insertMany(allMissingBeds);
+    }
 
-    const hRooms = await Room.find({ hostelId: h._id }).lean();
-    const totalCap = hRooms.reduce((s, r) => s + (r.totalBeds || 0), 0);
-    const availCap = hRooms.reduce((s, r) => s + (r.availableBeds || 0), 0);
+    const totalCap = roomsWithoutBedsCheck.reduce((s, r) => s + (r.totalBeds || 0), 0);
+    const availCap = roomsWithoutBedsCheck.reduce((s, r) => s + (r.availableBeds || 0), 0);
     if (h.totalCapacity !== totalCap || h.availableCapacity !== availCap) {
       await Hostel.updateOne(
         { _id: h._id },
@@ -469,9 +482,24 @@ async function initBackend() {
         console.log("[Server] Database is empty. Running automatic seed...");
         await seedData();
       } else {
-        console.log(`[Server] Database contains ${count} hostels. Ensuring auth credentials...`);
-        await ensureAuthCredentials();
-        await ensureCategoryRoomsAndApplications();
+        const [wardenCount, authCount, catRoomSampleCount, bedCount, roomCount, pendingCount] =
+          await Promise.all([
+            Admin.countDocuments({ email: { $in: ["warden_bh", "warden_gh"] } }),
+            Auth.countDocuments({ rollNumber: { $in: ["12304567", "12304568"] } }),
+            Room.countDocuments({ roomNumber: "111" }),
+            Bed.estimatedDocumentCount(),
+            Room.estimatedDocumentCount(),
+            Application.countDocuments({ status: { $in: ["SUBMITTED", "UNDER_REVIEW"] } }),
+          ]);
+
+        if (wardenCount < 2 || authCount < 2) {
+          console.log(`[Server] Ensuring default auth credentials...`);
+          await ensureAuthCredentials();
+        }
+        if (catRoomSampleCount < Math.max(1, count - 2) || bedCount < roomCount || pendingCount < 2) {
+          console.log(`[Server] Running room & sample application consistency check...`);
+          await ensureCategoryRoomsAndApplications();
+        }
       }
     })().catch((err) => {
       initPromise = null;
