@@ -277,15 +277,32 @@ router.post("/profiles", authMiddleware, async (req, res) => {
       });
     }
 
-    profile = new RoommateProfile(resolvedFields);
-    profile.calculateCompleteness();
-    await profile.save();
+    try {
+      profile = new RoommateProfile(resolvedFields);
+      profile.calculateCompleteness();
+      await profile.save();
 
-    res.status(201).json({
-      success: true,
-      message: "Profile created successfully",
-      data: formatProfileOutput(profile),
-    });
+      return res.status(201).json({
+        success: true,
+        message: "Profile created successfully",
+        data: formatProfileOutput(profile),
+      });
+    } catch (dupErr) {
+      if (dupErr.code === 11000) {
+        profile = await RoommateProfile.findOne({ studentRoll: resolvedFields.studentRoll });
+        if (profile) {
+          Object.assign(profile, resolvedFields);
+          profile.calculateCompleteness();
+          await profile.save();
+          return res.json({
+            success: true,
+            message: "Profile updated successfully",
+            data: formatProfileOutput(profile),
+          });
+        }
+      }
+      throw dupErr;
+    }
   } catch (error) {
     console.error("Error creating/updating profile:", error);
     res.status(500).json({
@@ -305,24 +322,40 @@ router.post("/find-matches/:roll", authMiddleware, async (req, res) => {
       });
     }
     await ensurePeerProfilesSeeded();
-    let myProfile = await RoommateProfile.findOne({ studentRoll: req.params.roll });
+    const cleanRoll = String(req.params.roll).trim();
+    let myProfile = await RoommateProfile.findOne({ studentRoll: cleanRoll });
 
     if (!myProfile) {
-      const studentDoc = await Student.findOne({ rollNumber: req.params.roll }).lean();
-      myProfile = await RoommateProfile.create({
-        studentRoll: req.params.roll,
-        studentName: studentDoc?.name || "Arjun Sharma",
-        studentEmail: studentDoc?.email || `${req.params.roll}@student.lpu.co.in`,
-        gender: studentDoc?.gender || "Male",
-        department: studentDoc?.department || "Computer Science",
-        year: studentDoc?.year || 2,
-        sleepSchedule: "11PM-7AM",
-        studyHabits: "Moderate",
-        cleanliness: "Very Clean",
-        guestFrequency: "Rarely",
-        musicPreference: "Quiet",
-        interests: ["Coding", "Music", "Reading"],
-      });
+      const studentDoc = await Student.findOne({ rollNumber: cleanRoll }).lean();
+      try {
+        myProfile = await RoommateProfile.findOneAndUpdate(
+          { studentRoll: cleanRoll },
+          {
+            $setOnInsert: {
+              studentId: studentDoc?._id || new mongoose.Types.ObjectId(),
+              studentRoll: cleanRoll,
+              studentName: studentDoc?.name || "Arjun Sharma",
+              studentEmail: studentDoc?.email || `${cleanRoll}@student.lpu.co.in`,
+              gender: studentDoc?.gender || "Male",
+              department: studentDoc?.department || "Computer Science",
+              year: studentDoc?.year || 2,
+              sleepSchedule: "11PM-7AM",
+              studyHabits: "Moderate",
+              cleanliness: "Very Clean",
+              guestFrequency: "Rarely",
+              musicPreference: "Quiet",
+              interests: ["Coding", "Music", "Reading"],
+            },
+          },
+          { upsert: true, new: true }
+        );
+      } catch (dupErr) {
+        if (dupErr.code === 11000) {
+          myProfile = await RoommateProfile.findOne({ studentRoll: cleanRoll });
+        } else {
+          throw dupErr;
+        }
+      }
     }
 
     const otherProfiles = await RoommateProfile.find({

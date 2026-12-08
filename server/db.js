@@ -1,4 +1,5 @@
 require("dotenv").config();
+const dns = require("dns");
 const mongoose = require("mongoose");
 const { MongoMemoryServer } = require("mongodb-memory-server");
 
@@ -15,10 +16,21 @@ async function connectDB() {
 
   try {
     console.log(`[Database] Attempting connection to MongoDB Cluster...`);
-    await mongoose.connect(defaultUri, { serverSelectionTimeoutMS: 15000 });
+    await mongoose.connect(defaultUri, { serverSelectionTimeoutMS: 12000 });
     console.log(`[Database] Successfully connected to MongoDB Cluster: ${mongoose.connection.host}/${mongoose.connection.name}`);
     return mongoose.connection;
   } catch (err) {
+    if (defaultUri.startsWith("mongodb+srv://")) {
+      try {
+        console.warn(`[Database] Primary DNS/Atlas connect failed (${err.message}). Retrying Atlas with fallback DNS (8.8.8.8, 1.1.1.1)...`);
+        dns.setServers(["8.8.8.8", "1.1.1.1"]);
+        await mongoose.connect(defaultUri, { serverSelectionTimeoutMS: 15000 });
+        console.log(`[Database] Successfully connected to MongoDB Cluster: ${mongoose.connection.host}/${mongoose.connection.name}`);
+        return mongoose.connection;
+      } catch (retryErr) {
+        err = retryErr;
+      }
+    }
     console.warn(`[Database] MongoDB Cluster connection failed (${err.message}). Trying local MongoDB...`);
   }
 

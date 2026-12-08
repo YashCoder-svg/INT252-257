@@ -139,6 +139,19 @@ export default function StudentLogin() {
       setMode("login");
       setSuccessMsg(`UMS ID ${cleanRoll} (${cleanName}) registered. Please sign in below.`);
     } catch (_) {
+      const isLocal =
+        typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+      if (isLocal) {
+        setLoading(false);
+        setAuthError({
+          status: "503 SERVICE UNAVAILABLE",
+          code: "SERVER_UNREACHABLE",
+          title: "Backend Server Unreachable",
+          message: "Unable to reach the backend API on localhost:5000 to save your registration in MongoDB.",
+        });
+        return;
+      }
       try {
         const previewStudents = JSON.parse(localStorage.getItem("lpu_preview_students") || "[]");
         const seededRolls = ["12304567", "12304568", "12345678", "12345679", "12345680", "12345681", "12345682"];
@@ -258,6 +271,19 @@ export default function StudentLogin() {
         verifiedStudent.gender
       )}&roll=${encodeURIComponent(verifiedStudent.rollNumber)}`;
     } catch (_) {
+      const isLocal =
+        typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+      if (isLocal) {
+        setLoading(false);
+        setAuthError({
+          status: "503 SERVICE UNAVAILABLE",
+          code: "SERVER_UNREACHABLE",
+          title: "Backend Server Unreachable",
+          message: "Unable to reach the backend API on localhost:5000. Please ensure the backend server is running.",
+        });
+        return;
+      }
       const SEEDED_STUDENTS = [
         { rollNumber: "12304567", password: "password123", name: "Arjun Sharma", email: "arjun.sharma@student.lpu.co.in", gender: "Male", department: "Computer Science", year: 2, cgpa: 8.5 },
         { rollNumber: "12304568", password: "password123", name: "Priya Patel", email: "priya.patel@student.lpu.co.in", gender: "Female", department: "Electronics", year: 1, cgpa: 9.2 },
