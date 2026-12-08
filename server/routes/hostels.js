@@ -84,13 +84,25 @@ router.get("/:id/rooms", adminMiddleware, async (req, res) => {
     if (roomType && roomType !== "All") query.roomType = roomType;
     if (acType && acType !== "All") query.acType = acType;
 
-    const rooms = await Room.find(query).sort({ floor: 1, roomNumber: 1 }).lean();
-    const roomsWithBeds = await Promise.all(
-      rooms.map(async (room) => {
-        const beds = await Bed.find({ roomId: room._id }).sort({ bedNumber: 1 }).lean();
-        return { ...room, beds };
-      })
-    );
+    const [rooms, allBeds] = await Promise.all([
+      Room.find(query).lean(),
+      Bed.find({ hostelId: id }).sort({ bedNumber: 1 }).lean(),
+    ]);
+    rooms.sort((a, b) => {
+      const fd = (Number(a.floor) || 0) - (Number(b.floor) || 0);
+      if (fd !== 0) return fd;
+      return String(a.roomNumber).localeCompare(String(b.roomNumber), undefined, { numeric: true });
+    });
+    const bedsByRoom = new Map();
+    for (const bed of allBeds) {
+      const k = String(bed.roomId);
+      if (!bedsByRoom.has(k)) bedsByRoom.set(k, []);
+      bedsByRoom.get(k).push(bed);
+    }
+    const roomsWithBeds = rooms.map((room) => ({
+      ...room,
+      beds: bedsByRoom.get(String(room._id)) || [],
+    }));
 
     res.json({ success: true, count: roomsWithBeds.length, data: roomsWithBeds });
   } catch (err) {
@@ -140,24 +152,36 @@ router.post("/:id/rooms", adminMiddleware, async (req, res) => {
     if (!hostel) return res.status(404).json({ success: false, message: "Hostel not found." });
 
     const { roomNumber, floor, roomType, acType, totalBeds, rentPerSemester, isPwDAccessible } = req.body;
-    if (!roomNumber || !roomType || !acType || !totalBeds) {
+    const cleanRoomNumber = String(roomNumber || "").trim();
+    const targetFloor = Number(floor) || 1;
+    if (!cleanRoomNumber || !roomType || !acType || !totalBeds) {
       return res.status(400).json({ success: false, message: "Room number, type, AC type and beds are required." });
     }
 
+    const dupInHostel = await Room.findOne({ hostelId: hostel._id, roomNumber: cleanRoomNumber });
+    if (dupInHostel) {
+      return res.status(409).json({
+        success: false,
+        message: `Room ${cleanRoomNumber} already exists in ${hostel.code}. Please enter a different room number.`,
+      });
+    }
+
     const Block = require("../models/Block");
-    let block = await Block.findOne({ hostelId: hostel._id });
+    let block =
+      (await Block.findOne({ hostelId: hostel._id, code: `${hostel.code}-F${targetFloor}` })) ||
+      (await Block.findOne({ hostelId: hostel._id }));
     if (!block) {
       block = await Block.create({
-        name: "Block A",
-        code: `${hostel.code}-A`,
+        name: `Floor ${targetFloor}`,
+        code: `${hostel.code}-F${targetFloor}`,
         hostelId: hostel._id,
-        floorsCount: Number(floor) || 1,
+        floorsCount: targetFloor,
       });
     }
 
     const room = await Room.create({
-      roomNumber,
-      floor: Number(floor) || 1,
+      roomNumber: cleanRoomNumber,
+      floor: targetFloor,
       blockId: block._id,
       hostelId: hostel._id,
       roomType,

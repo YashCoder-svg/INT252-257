@@ -77,20 +77,23 @@ router.post("/bulk-generate", adminMiddleware, async (req, res) => {
     }
 
     const Block = require("../models/Block");
-    let block = await Block.findOne({ hostelId: hostel._id });
+    const targetFloor = Number(floor) || 1;
+    let block =
+      (await Block.findOne({ hostelId: hostel._id, code: `${hostel.code}-F${targetFloor}` })) ||
+      (await Block.findOne({ hostelId: hostel._id }));
     if (!block) {
-      block = await Block.create({ name: `${hostel.code} Main Wing`, code: `${hostel.code}-W1`, hostelId: hostel._id, floorsCount: 6 });
+      block = await Block.create({ name: `Floor ${targetFloor}`, code: `${hostel.code}-F${targetFloor}`, hostelId: hostel._id, floorsCount: targetFloor });
     }
 
     const rType = ["Single", "Double", "Triple", "Quad"].includes(roomType) ? roomType : "Double";
     const bedsPerRoom = { Single: 1, Double: 2, Triple: 3, Quad: 4 }[rType];
-    const start = Number(startNumber) || (Number(floor) || 1) * 100 + 1;
+    const start = Number(startNumber) || targetFloor * 100 + 1;
     const numCount = Math.min(30, Math.max(1, Number(count) || 5));
     const created = [];
 
     for (let i = 0; i < numCount; i++) {
       const roomNumber = String(start + i);
-      const exists = await Room.findOne({ blockId: block._id, roomNumber });
+      const exists = await Room.findOne({ hostelId: hostel._id, roomNumber });
       if (exists) continue;
       const room = await Room.create({
         roomNumber,
