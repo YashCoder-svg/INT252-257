@@ -135,6 +135,21 @@ app.use("/api/mess", require("./routes/mess"));
 app.use("/api/operations", require("./routes/operations"));
 app.use("/api/complaints", require("./routes/complaints"));
 
+app.get("/", (req, res) => {
+  res.json({
+    status: "ok",
+    service: "Hostel Allocation API",
+    message: "Backend server is running. Use /api/* endpoints or open the frontend at http://localhost:3000.",
+    endpoints: {
+      health: "/api/health",
+      hostels: "/api/hostels",
+      applications: "/api/applications",
+      stats: "/api/stats",
+      rooms: "/api/rooms",
+    },
+  });
+});
+
 app.get("/api/health", (req, res) => {
   const samples = serverMetrics.latencySamples;
   const avgLatencyMs =
