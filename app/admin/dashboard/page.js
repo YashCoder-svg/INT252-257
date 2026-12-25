@@ -765,153 +765,164 @@ export default function AdminDashboard() {
   };
 
   const renderApplicationCard = (app) => (
-    <div key={app._id} className="bg-white border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2.5 mb-2 flex-wrap">
-          <span className="font-mono font-black text-base text-stone-900">{app.applicationId}</span>
-          <StatusBadge status={app.status} />
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-            app.gender === "Female"
-              ? "bg-orange-50 text-orange-800 border-orange-200"
-              : "bg-stone-100 text-slate-700 border-stone-200"
-          }`}>
-            {app.gender === "Female" ? "Girls (GH)" : "Boys (BH)"}
-          </span>
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-            app.bookingMode === "group"
-              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-              : "bg-slate-50 text-slate-700 border-slate-200"
-          }`}>
-            {app.bookingMode === "group" ? `Group${app.friendRollNumbers?.length ? ` · ${app.friendRollNumbers.join(", ")}` : ""}` : "Individual"}
-          </span>
-          {Number(app.cgpa) >= 8.5 && (
-            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              ★ Merit CGPA {app.cgpa}
+    <div key={app._id} className="bg-white border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col gap-4">
+      <div className="w-full min-w-0 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-mono font-black text-base text-stone-900">{app.applicationId}</span>
+            <StatusBadge status={app.status} />
+            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+              app.gender === "Female"
+                ? "bg-orange-50 text-orange-800 border-orange-200"
+                : "bg-stone-100 text-slate-700 border-stone-200"
+            }`}>
+              {app.gender === "Female" ? "Girls (GH)" : "Boys (BH)"}
+            </span>
+            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+              app.bookingMode === "group"
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-slate-50 text-slate-700 border-slate-200"
+            }`}>
+              {app.bookingMode === "group" ? `Group${app.friendRollNumbers?.length ? ` · ${app.friendRollNumbers.join(", ")}` : ""}` : "Individual"}
+            </span>
+            {Number(app.cgpa) >= 8.5 && (
+              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                ★ Merit CGPA {app.cgpa}
+              </span>
+            )}
+          </div>
+          {app.submittedAt && (
+            <span className="text-[11px] font-medium text-stone-400">
+              Submitted {new Date(app.submittedAt).toLocaleDateString()}
             </span>
           )}
         </div>
         {app.status === "ALLOCATED" && (
-          <div className="mb-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 inline-block">
+          <div className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 inline-block">
             ✓ Allotted: {app.assignedHostelName || app.preferences?.[0]?.hostelCode} · Floor {app.assignedFloor ?? String(app.assignedRoomNumber || "1").charAt(0)} · Room {app.assignedRoomNumber} · Bed #{app.assignedBedNumber}
             {app.assignedRoomType ? ` · ${app.assignedAcType || ""} ${app.assignedRoomType}` : ""}
             {app.allotmentSource ? ` · ${app.allotmentSource}` : ""}
           </div>
         )}
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-stone-600 leading-relaxed">
           Applicant: <strong className="text-stone-900">{app.studentName}</strong>{" "}
-          (Roll: {app.studentRollNumber}) · {app.department} · Year {app.year} · CGPA:{" "}
+          (Roll: <span className="font-mono font-semibold text-stone-800">{app.studentRollNumber}</span>) · {app.department} · Year {app.year} · CGPA:{" "}
           <strong className="text-[var(--success)]">{app.cgpa}</strong>
         </p>
         {app.preferences && app.preferences.length > 0 && (
-          <div className="flex flex-wrap gap-2 mt-2">
+          <div className="flex flex-wrap gap-2 pt-0.5">
             {app.preferences.map((p, idx) => (
-              <span key={idx} className="chip">
-                Target: <strong>{p.hostelCode || p.hostelName}</strong> ({p.roomType || "Room"} · {p.acPreference || "AC"})
+              <span key={idx} className="chip whitespace-nowrap">
+                Target {idx + 1}: <strong>{p.hostelCode || p.hostelName}</strong> ({p.roomType || "Room"} · {p.acPreference || "AC"})
               </span>
             ))}
           </div>
         )}
       </div>
-      <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-        <button
-          type="button"
-          onClick={async () => {
-            const res = await fetch(`${API}/applications/${app._id}/verify-document`, {
-              method: "PATCH",
-              headers: getAdminHeaders(true),
-              body: JSON.stringify({ status: "VERIFIED", remarks: "Verified by Warden" }),
-            });
-            const d = await res.json().catch(() => ({}));
-            if (d.success && d.data) {
-              setApplications((prev) => prev.map((x) => (x._id === app._id ? d.data : x)));
-            }
-            showToast(d.message || "Documents verified", d.success ? "success" : "error");
-          }}
-          className="text-xs font-semibold px-3 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
-        >
-          {app.documents?.some((d) => d.status === "VERIFIED") ? "Docs Verified" : "Verify Docs"}
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            const note = window.prompt("Enter correction note for student (or priority score 1-100):", app.correctionNote || "");
-            if (!note) return;
-            const res = await fetch(`${API}/applications/${app._id}/priority`, {
-              method: "PATCH",
-              headers: getAdminHeaders(true),
-              body: JSON.stringify({ correctionNote: note, requestCorrection: true }),
-            });
-            const d = await res.json().catch(() => ({}));
-            if (d.success && d.data) {
-              setApplications((prev) => prev.map((x) => (x._id === app._id ? d.data : x)));
-            }
-            showToast(d.message || "Correction requested", d.success ? "success" : "error");
-          }}
-          className="text-xs font-semibold px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors"
-        >
-          Request Fix
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            const p = window.prompt("Set application priority score (0-100):", String(app.priorityScore || 0));
-            if (p === null) return;
-            const res = await fetch(`${API}/applications/${app._id}/priority`, {
-              method: "PATCH",
-              headers: getAdminHeaders(true),
-              body: JSON.stringify({ priorityScore: Number(p) || 0 }),
-            });
-            const d = await res.json().catch(() => ({}));
-            if (d.success && d.data) setApplications((prev) => prev.map((x) => (x._id === app._id ? d.data : x)));
-            showToast(d.message || "Priority updated", d.success ? "success" : "error");
-          }}
-          className="text-xs font-semibold px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors"
-        >
-          Priority ({app.priorityScore || 0})
-        </button>
-        <button
-          type="button"
-          onClick={() => setAuditApp(app)}
-          className="text-xs font-semibold px-3 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 transition-colors"
-        >
-          Details / Log
-        </button>
-        {app.status !== "UNDER_REVIEW" && app.status !== "ALLOCATED" && app.status !== "REJECTED" && (
-          <button onClick={() => updateAppStatus(app, "UNDER_REVIEW")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors">
-            Review
+      <div className="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await fetch(`${API}/applications/${app._id}/verify-document`, {
+                method: "PATCH",
+                headers: getAdminHeaders(true),
+                body: JSON.stringify({ status: "VERIFIED", remarks: "Verified by Warden" }),
+              });
+              const d = await res.json().catch(() => ({}));
+              if (d.success && d.data) {
+                setApplications((prev) => prev.map((x) => (x._id === app._id ? d.data : x)));
+              }
+              showToast(d.message || "Documents verified", d.success ? "success" : "error");
+            }}
+            className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
+          >
+            {app.documents?.some((d) => d.status === "VERIFIED") ? "Docs Verified" : "Verify Docs"}
           </button>
-        )}
-        {app.status !== "ALLOCATED" && app.status !== "REJECTED" && app.status !== "CANCELLED" && (
-          <>
-            <button
-              type="button"
-              onClick={() => openManualAllot(app, false)}
-              className="text-xs font-bold px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
-            >
-              Manual Allot
-            </button>
-            <button
-              type="button"
-              onClick={() => openManualAllot(app, true)}
-              className="text-xs font-bold px-3.5 py-2 rounded-xl border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100 transition-colors"
-            >
-              Allot Another Hostel
-            </button>
-            <button onClick={() => updateAppStatus(app, "ALLOCATED")} className="btn-primary text-xs px-3.5 py-2 rounded-xl">
-              Quick Allocate
-            </button>
-          </>
-        )}
-        {app.status !== "REJECTED" && app.status !== "CANCELLED" && (
-          <button onClick={() => updateAppStatus(app, "REJECTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors">
-            Reject
+          <button
+            type="button"
+            onClick={async () => {
+              const note = window.prompt("Enter correction note for student (or priority score 1-100):", app.correctionNote || "");
+              if (!note) return;
+              const res = await fetch(`${API}/applications/${app._id}/priority`, {
+                method: "PATCH",
+                headers: getAdminHeaders(true),
+                body: JSON.stringify({ correctionNote: note, requestCorrection: true }),
+              });
+              const d = await res.json().catch(() => ({}));
+              if (d.success && d.data) {
+                setApplications((prev) => prev.map((x) => (x._id === app._id ? d.data : x)));
+              }
+              showToast(d.message || "Correction requested", d.success ? "success" : "error");
+            }}
+            className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors"
+          >
+            Request Fix
           </button>
-        )}
-        {(app.status === "ALLOCATED" || app.status === "REJECTED") && (
-          <button onClick={() => updateAppStatus(app, "SUBMITTED")} className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 transition-colors">
-            Reopen
+          <button
+            type="button"
+            onClick={async () => {
+              const p = window.prompt("Set application priority score (0-100):", String(app.priorityScore || 0));
+              if (p === null) return;
+              const res = await fetch(`${API}/applications/${app._id}/priority`, {
+                method: "PATCH",
+                headers: getAdminHeaders(true),
+                body: JSON.stringify({ priorityScore: Number(p) || 0 }),
+              });
+              const d = await res.json().catch(() => ({}));
+              if (d.success && d.data) setApplications((prev) => prev.map((x) => (x._id === app._id ? d.data : x)));
+              showToast(d.message || "Priority updated", d.success ? "success" : "error");
+            }}
+            className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors"
+          >
+            Priority ({app.priorityScore || 0})
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setAuditApp(app)}
+            className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 transition-colors"
+          >
+            Details / Log
+          </button>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          {app.status !== "UNDER_REVIEW" && app.status !== "ALLOCATED" && app.status !== "REJECTED" && (
+            <button onClick={() => updateAppStatus(app, "UNDER_REVIEW")} className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 transition-colors">
+              Review
+            </button>
+          )}
+          {app.status !== "ALLOCATED" && app.status !== "REJECTED" && app.status !== "CANCELLED" && (
+            <>
+              <button
+                type="button"
+                onClick={() => openManualAllot(app, false)}
+                className="text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
+              >
+                Manual Allot
+              </button>
+              <button
+                type="button"
+                onClick={() => openManualAllot(app, true)}
+                className="text-xs font-bold px-3 py-1.5 rounded-xl border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100 transition-colors"
+              >
+                Allot Another Hostel
+              </button>
+              <button onClick={() => updateAppStatus(app, "ALLOCATED")} className="btn-primary text-xs px-3.5 py-1.5 rounded-xl">
+                Quick Allocate
+              </button>
+            </>
+          )}
+          {app.status !== "REJECTED" && app.status !== "CANCELLED" && (
+            <button onClick={() => updateAppStatus(app, "REJECTED")} className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors">
+              Reject
+            </button>
+          )}
+          {(app.status === "ALLOCATED" || app.status === "REJECTED") && (
+            <button onClick={() => updateAppStatus(app, "SUBMITTED")} className="text-xs font-semibold px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 transition-colors">
+              Reopen
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -19,7 +19,7 @@ export default function AdminLogin() {
       ) {
         window.location.href = "/admin/dashboard";
       }
-    } catch (_) {}
+    } catch (_) { }
   }, []);
 
   const handleSubmit = async (e) => {
@@ -122,7 +122,7 @@ export default function AdminLogin() {
   return (
     <div className="min-h-screen bg-stone-100 flex flex-col justify-center py-6 px-4 sm:px-6 lg:px-8">
       <div className="w-full max-w-[1080px] mx-auto bg-white rounded-lg  border border-stone-200/80 overflow-hidden grid lg:grid-cols-12">
-        
+
         <div className="lg:col-span-5 bg-gradient-to-br from-stone-800 via-stone-900 to-stone-950 p-7 sm:p-9 flex flex-col justify-between text-white relative overflow-hidden">
           <div className="relative z-10">
             <div className="flex items-center gap-3 mb-6">
@@ -234,11 +234,10 @@ export default function AdminLogin() {
                       setFormData({ adminId: r.id, password: "adminpassword" });
                       setAuthError(null);
                     }}
-                    className={`rounded-lg border px-2.5 py-2 text-left transition-all ${
-                      formData.adminId === r.id
+                    className={`rounded-lg border px-2.5 py-2 text-left transition-all ${formData.adminId === r.id
                         ? "border-orange-500 bg-orange-50 text-orange-950"
                         : "border-stone-200 bg-white text-stone-700 hover:border-orange-300"
-                    }`}
+                      }`}
                   >
                     <div className="text-xs font-extrabold">{r.label}</div>
                     <div className="text-[10px] text-stone-500">{r.id} · {r.sub}</div>
@@ -263,11 +262,10 @@ export default function AdminLogin() {
                     setFormData({ ...formData, adminId: e.target.value });
                     setAuthError(null);
                   }}
-                  className={`input-light py-2.5 ${
-                    authError && authError.code === "UNREGISTERED_ADMIN"
+                  className={`input-light py-2.5 ${authError && authError.code === "UNREGISTERED_ADMIN"
                       ? "border-red-400 bg-red-50/40"
                       : ""
-                  }`}
+                    }`}
                 />
               </div>
 
@@ -293,11 +291,10 @@ export default function AdminLogin() {
                     setFormData({ ...formData, password: e.target.value });
                     setAuthError(null);
                   }}
-                  className={`input-light py-2.5 ${
-                    authError && authError.code === "INVALID_ADMIN_PASSWORD"
+                  className={`input-light py-2.5 ${authError && authError.code === "INVALID_ADMIN_PASSWORD"
                       ? "border-red-400 bg-red-50/40"
                       : ""
-                  }`}
+                    }`}
                 />
               </div>
 
