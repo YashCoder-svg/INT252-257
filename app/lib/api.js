@@ -17,7 +17,6 @@ export const API = {
   base: API_BASE,
 
   login:         `${API_BASE}/api/auth/login`,
-  register:      `${API_BASE}/api/auth/register`,
   adminLogin:    `${API_BASE}/api/admin-auth/login`,
 
   hostels:       `${API_BASE}/api/hostels`,

@@ -27,19 +27,14 @@ const GENDER_RECOMMENDATIONS = {
 };
 
 export default function StudentLogin() {
-  const [mode, setMode] = useState("login");
   const [formData, setFormData] = useState({
     regNo: "",
     password: "",
     gender: "Male",
-    studentName: "",
-    email: "",
-    department: "Computer Science",
   });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [authError, setAuthError] = useState(null);
-  const [successMsg, setSuccessMsg] = useState("");
 
   useEffect(() => {
     try {
@@ -60,148 +55,9 @@ export default function StudentLogin() {
     setAuthError(null);
   };
 
-  const handleRegisterSubmit = async (e) => {
-    e.preventDefault();
-    setAuthError(null);
-    setSuccessMsg("");
-
-    const cleanRoll = formData.regNo.trim();
-    const cleanPassword = formData.password;
-    const cleanName = formData.studentName.trim();
-
-    if (!formData.gender) {
-      setAuthError({
-        status: "400 VALIDATION ERROR",
-        code: "GENDER_REQUIRED",
-        title: "Gender Selection Required",
-        message: "Please select whether you are Male (Boy) or Female (Girl) to register your UMS account.",
-      });
-      return;
-    }
-
-    if (!cleanName || cleanName.length < 3) {
-      setAuthError({
-        status: "400 VALIDATION ERROR",
-        code: "NAME_REQUIRED",
-        title: "Valid Student Name Required",
-        message: "Please enter your full name (at least 3 characters) to register your UMS ID.",
-      });
-      return;
-    }
-
-    if (!/^\d{8}$/.test(cleanRoll)) {
-      setAuthError({
-        status: "400 BAD REQUEST",
-        code: "INVALID_FORMAT",
-        title: "Invalid UMS Registration Number Format",
-        message: `Registration Number '${cleanRoll || "(empty)"}' is invalid. LPU UMS ID must be an exact 8-digit number (e.g., 12304567).`,
-      });
-      return;
-    }
-
-    if (cleanPassword.length < 8) {
-      setAuthError({
-        status: "400 BAD REQUEST",
-        code: "WEAK_PASSWORD",
-        title: "Password Too Short",
-        message: "Password must be at least 8 characters long for security compliance.",
-      });
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
-      const res = await fetch(`${API_BASE}/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          rollNumber: cleanRoll,
-          password: cleanPassword,
-          name: cleanName,
-          email: formData.email.trim() || `${cleanRoll}@student.lpu.co.in`,
-          gender: formData.gender,
-          department: formData.department || "Computer Science",
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        setLoading(false);
-        setAuthError({
-          status: res.status === 409 ? "409 CONFLICT" : `${res.status} ERROR`,
-          code: data.code || "REGISTRATION_FAILED",
-          title: data.error || "Registration Failed",
-          message: data.message || "Unable to register this UMS ID.",
-        });
-        return;
-      }
-
-      setLoading(false);
-      setMode("login");
-      setSuccessMsg(`UMS ID ${cleanRoll} (${cleanName}) registered. Please sign in below.`);
-    } catch (err) {
-      const isLocal =
-        typeof window !== "undefined" &&
-        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-      if (err?.name === "AbortError" || isLocal) {
-        setLoading(false);
-        setAuthError({
-          status: err?.name === "AbortError" ? "504 TIMEOUT" : "503 SERVICE UNAVAILABLE",
-          code: err?.name === "AbortError" ? "REQUEST_TIMEOUT" : "SERVER_UNREACHABLE",
-          title: err?.name === "AbortError" ? "Server Registration Timed Out" : "Backend Server Unreachable",
-          message:
-            err?.name === "AbortError"
-              ? "Registration took longer than 25 seconds. Please retry or check your MongoDB Atlas connection."
-              : "Unable to reach the backend API on localhost:5000 to save your registration in MongoDB.",
-        });
-        return;
-      }
-      try {
-        const previewStudents = JSON.parse(localStorage.getItem("lpu_preview_students") || "[]");
-        const seededRolls = ["12304567", "12304568", "12345678", "12345679", "12345680", "12345681", "12345682"];
-        if (seededRolls.includes(cleanRoll) || previewStudents.some((s) => s.rollNumber === cleanRoll)) {
-          setLoading(false);
-          setAuthError({
-            status: "409 CONFLICT",
-            code: "ALREADY_REGISTERED",
-            title: "409 Conflict — UMS ID Already Registered",
-            message: `Registration Number '${cleanRoll}' is already registered. Duplicate accounts are blocked.`,
-          });
-          return;
-        }
-        previewStudents.push({
-          rollNumber: cleanRoll,
-          password: cleanPassword,
-          name: cleanName,
-          email: formData.email.trim() || `${cleanRoll}@student.lpu.co.in`,
-          gender: formData.gender,
-          department: formData.department || "Computer Science",
-          year: 2,
-          cgpa: 8.4,
-        });
-        localStorage.setItem("lpu_preview_students", JSON.stringify(previewStudents));
-        setLoading(false);
-        setMode("login");
-        setSuccessMsg(`UMS ID ${cleanRoll} (${cleanName}) registered. Please sign in below.`);
-      } catch (__) {
-        setLoading(false);
-        setAuthError({
-          status: "503 SERVICE UNAVAILABLE",
-          code: "SERVER_UNREACHABLE",
-          title: "Authentication Server Unreachable",
-          message: "Unable to reach the authentication service. Please try again shortly.",
-        });
-      }
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setAuthError(null);
-    setSuccessMsg("");
 
     if (!formData.gender) {
       setAuthError({
@@ -307,12 +163,7 @@ export default function StudentLogin() {
         { rollNumber: "12345681", password: "password123", name: "Sneha Singh", email: "sneha.singh@student.lpu.co.in", gender: "Female", department: "Information Technology", year: 2, cgpa: 8.9 },
         { rollNumber: "12345682", password: "password123", name: "Aditya Kumar", email: "aditya.kumar@student.lpu.co.in", gender: "Male", department: "Mechanical Engineering", year: 4, cgpa: 8.1 },
       ];
-      let previewStudents = [];
-      try {
-        previewStudents = JSON.parse(localStorage.getItem("lpu_preview_students") || "[]");
-      } catch (__) {}
-
-      const matched = [...SEEDED_STUDENTS, ...previewStudents].find((s) => s.rollNumber === cleanRoll);
+      const matched = SEEDED_STUDENTS.find((s) => s.rollNumber === cleanRoll);
       if (!matched) {
         setLoading(false);
         setAuthError({
@@ -372,38 +223,9 @@ export default function StudentLogin() {
                   alt="LPU NAAC A++"
                   className="h-5 object-contain hidden sm:block"
                 />
-                <div className="inline-flex rounded-md bg-stone-100 p-1 border border-stone-200">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("login");
-                      setAuthError(null);
-                      setSuccessMsg("");
-                    }}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                      mode === "login"
-                        ? "bg-white text-stone-900 shadow-xs"
-                        : "text-stone-500 hover:text-stone-800"
-                    }`}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("register");
-                      setAuthError(null);
-                      setSuccessMsg("");
-                    }}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                      mode === "register"
-                        ? "bg-white text-[var(--primary-dark)] shadow-xs"
-                        : "text-stone-500 hover:text-stone-800"
-                    }`}
-                  >
-                    Register UMS ID
-                  </button>
-                </div>
+                <span className="px-2.5 py-1 rounded-full bg-stone-100 border border-stone-200 text-[11px] font-bold text-stone-600">
+                  Verified UMS Sign In
+                </span>
               </div>
             </div>
 
@@ -414,16 +236,10 @@ export default function StudentLogin() {
                   Student Hostel Portal
                 </h1>
                 <p className="text-xs text-stone-500">
-                  Lovely Professional University · Verified UMS Authentication
+                  Lovely Professional University · Authorized UMS Students Only
                 </p>
               </div>
             </div>
-
-            {successMsg && (
-              <div className="mb-4 px-3.5 py-2.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-                <span>{successMsg}</span>
-              </div>
-            )}
 
             {authError && (
               <div className="mb-4 rounded-md bg-red-50 border border-red-300 p-3.5 text-red-900">
@@ -447,7 +263,7 @@ export default function StudentLogin() {
             )}
 
             <form
-              onSubmit={mode === "register" ? handleRegisterSubmit : handleSubmit}
+              onSubmit={handleSubmit}
               className="space-y-4"
             >
               <div>
@@ -527,92 +343,6 @@ export default function StudentLogin() {
                 </div>
               </div>
 
-              {mode === "register" && (
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
-                      Full Student Name <span className="text-[var(--primary)]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Rohan Mehta"
-                      value={formData.studentName}
-                      onChange={(e) => {
-                        setFormData({ ...formData, studentName: e.target.value });
-                        setAuthError(null);
-                      }}
-                      className="input-light py-2.5"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
-                      Email Address (Gmail / LPU) <span className="text-[var(--primary)]">*</span>
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      placeholder="e.g. yourname@gmail.com"
-                      value={formData.email}
-                      onChange={(e) => {
-                        setFormData({ ...formData, email: e.target.value });
-                        setAuthError(null);
-                      }}
-                      className="input-light py-2.5"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
-                      Department / Program <span className="text-[var(--primary)]">*</span>
-                    </label>
-                    <select
-                      value={formData.department}
-                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                      className="input-light py-2.5 bg-white"
-                    >
-                      <optgroup label="Engineering &amp; Technology">
-                        <option value="Computer Science">Computer Science &amp; Engineering (B.Tech CSE)</option>
-                        <option value="Information Technology">Information Technology (B.Tech IT)</option>
-                        <option value="Artificial Intelligence & ML">Artificial Intelligence &amp; Machine Learning (AI/ML)</option>
-                        <option value="Data Science & Analytics">Data Science &amp; Analytics</option>
-                        <option value="Electronics">Electronics &amp; Communication (ECE)</option>
-                        <option value="Mechanical Engineering">Mechanical Engineering (ME)</option>
-                        <option value="Civil Engineering">Civil Engineering (CE)</option>
-                        <option value="Electrical Engineering">Electrical Engineering (EE)</option>
-                        <option value="Aerospace & Robotics">Aerospace &amp; Robotics Engineering</option>
-                      </optgroup>
-                      <optgroup label="Computer Applications &amp; Sciences">
-                        <option value="BCA">BCA (Bachelor of Computer Applications)</option>
-                        <option value="MCA">MCA (Master of Computer Applications)</option>
-                        <option value="B.Sc. Computer Science">B.Sc. Computer Science / IT</option>
-                        <option value="Biotechnology">Biotechnology &amp; Biosciences</option>
-                        <option value="Physics & Mathematics">Physical &amp; Mathematical Sciences</option>
-                      </optgroup>
-                      <optgroup label="Management, Commerce &amp; Economics">
-                        <option value="Business Administration">BBA (Business Administration)</option>
-                        <option value="MBA">MBA (Master of Business Administration)</option>
-                        <option value="Commerce & Finance">B.Com / M.Com (Commerce &amp; Finance)</option>
-                        <option value="Economics">Economics &amp; Public Policy</option>
-                      </optgroup>
-                      <optgroup label="Law, Design, Arts &amp; Media">
-                        <option value="Law (BA LL.B / BBA LL.B)">Law (BA LL.B / BBA LL.B / LL.M)</option>
-                        <option value="Architecture & Planning">Architecture &amp; Interior Design</option>
-                        <option value="Fashion & Multimedia Design">Fashion, Film &amp; Multimedia Design</option>
-                        <option value="Journalism & Mass Comm">Journalism &amp; Mass Communication</option>
-                        <option value="Hotel Management & Tourism">Hotel Management &amp; Tourism</option>
-                        <option value="Humanities & Liberal Arts">Humanities, Psychology &amp; Liberal Arts</option>
-                      </optgroup>
-                      <optgroup label="Health Sciences &amp; Agriculture">
-                        <option value="Pharmacy">Pharmacy (B.Pharm / M.Pharm)</option>
-                        <option value="Physiotherapy & Paramedical">Physiotherapy &amp; Paramedical Sciences</option>
-                        <option value="Agriculture">Agriculture (B.Sc. Hons. Agriculture)</option>
-                        <option value="Other Program">Other Program / Department</option>
-                      </optgroup>
-                    </select>
-                  </div>
-                </div>
-              )}
-
               <div className="grid sm:grid-cols-2 gap-3.5">
                 <div>
                   <div className="flex items-center justify-between mb-1">
@@ -660,7 +390,7 @@ export default function StudentLogin() {
                   <input
                     type={showPassword ? "text" : "password"}
                     required
-                    placeholder={mode === "register" ? "Min 8 characters" : "Enter your UMS password"}
+                    placeholder="Enter your UMS password"
                     value={formData.password}
                     onChange={(e) => {
                       setFormData({ ...formData, password: e.target.value });
@@ -683,14 +413,8 @@ export default function StudentLogin() {
                 {loading ? (
                   <>
                     <span className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                    <span>
-                      {mode === "register"
-                        ? "Registering UMS Account…"
-                        : "Verifying UMS Credentials…"}
-                    </span>
+                    <span>Verifying UMS Credentials…</span>
                   </>
-                ) : mode === "register" ? (
-                  <span>Register New Student UMS Account →</span>
                 ) : (
                   <span>
                     Verify &amp; Sign In to{" "}
