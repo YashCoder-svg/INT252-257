@@ -90,7 +90,7 @@ const PaymentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["PENDING", "PAID", "VERIFIED", "FAILED", "REFUND_REQUESTED", "REFUNDED"],
+      enum: ["PENDING", "PAID", "VERIFIED", "DISAPPROVED", "FAILED", "REFUND_REQUESTED", "REFUNDED"],
       default: "PAID",
     },
     invoiceNumber: {

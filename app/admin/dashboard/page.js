@@ -2598,7 +2598,7 @@ export default function AdminDashboard() {
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-5">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  {["ALL", "PAID", "VERIFIED", "PENDING", "FAILED"].map((s) => (
+                  {["ALL", "PAID", "VERIFIED", "DISAPPROVED", "FAILED", "PENDING"].map((s) => (
                     <button
                       key={s}
                       type="button"
@@ -2643,12 +2643,12 @@ export default function AdminDashboard() {
                   );
                 }
 
-                const updatePaymentStatus = async (paymentId, status) => {
+                const updatePaymentStatus = async (paymentId, status, remarks) => {
                   try {
                     const res = await fetch(`${API}/payments/${paymentId}/status`, {
                       method: "PATCH",
                       headers: getAdminHeaders(true),
-                      body: JSON.stringify({ status }),
+                      body: JSON.stringify({ status, ...(remarks ? { remarks } : {}) }),
                     });
                     const data = await res.json();
                     if (data.success) {
@@ -2681,7 +2681,8 @@ export default function AdminDashboard() {
                             <span className="font-mono font-bold text-stone-900">{p.paymentId}</span>
                             <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${p.status === "VERIFIED" ? "bg-emerald-100 text-emerald-800" :
                                 p.status === "PAID" ? "bg-blue-100 text-blue-800" :
-                                  p.status === "FAILED" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"
+                                  p.status === "DISAPPROVED" ? "bg-rose-100 text-rose-800" :
+                                    p.status === "FAILED" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"
                               }`}>{p.status}</span>
                             <span className="text-xs font-bold text-stone-700">₹{Number(p.totalAmount || 0).toLocaleString("en-IN")}</span>
                           </div>
@@ -2689,7 +2690,7 @@ export default function AdminDashboard() {
                             <strong>{p.studentName}</strong> ({p.studentRollNumber}) · {p.applicationId || "General"} · {p.hostelName || "LPU Hostel"}
                           </p>
                           <p className="text-[11px] text-stone-400 mt-1">
-                            Method: {p.paymentMethod} · Ref: {p.transactionRef || "—"}
+                            Method: {p.paymentMethod} · Ref: {p.transactionRef || "—"}{p.remarks ? ` · ${p.remarks}` : ""}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -2760,6 +2761,22 @@ export default function AdminDashboard() {
                               className="text-xs font-bold px-3 py-2 rounded-xl bg-purple-600 text-white"
                             >
                               Approve Refund
+                            </button>
+                          )}
+                          {p.status !== "DISAPPROVED" && p.status !== "FAILED" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const reason = window.prompt(
+                                  `Reason for disapproving ${p.paymentId} (optional — allows student to pay again):`,
+                                  ""
+                                );
+                                if (reason === null) return;
+                                updatePaymentStatus(p.paymentId, "DISAPPROVED", reason.trim());
+                              }}
+                              className="text-xs font-semibold px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                            >
+                              Disapprove
                             </button>
                           )}
                           {p.status !== "FAILED" && p.status !== "VERIFIED" && (

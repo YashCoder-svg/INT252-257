@@ -4023,6 +4023,13 @@ function PaymentsTab({ studentRoll, studentName }) {
     loadPayments();
   }, [studentRoll]);
 
+  const activePayment =
+    payments.find((p) => ["PAID", "VERIFIED", "REFUND_REQUESTED"].includes(p.status)) || null;
+  const lastRejectedPayment = !activePayment
+    ? payments.find((p) => p.status === "FAILED" || p.status === "DISAPPROVED") || null
+    : null;
+  const canPay = !loading && !activePayment;
+
   const activeDue = pendingDues.find((d) => d.applicationId === selectedAppId) || pendingDues[0] || {
     applicationId: "",
     hostelName: "Annual Hostel + Mess Fee",
@@ -4034,6 +4041,13 @@ function PaymentsTab({ studentRoll, studentName }) {
 
   const handlePay = async (e) => {
     e.preventDefault();
+    if (!canPay) {
+      setBanner({
+        type: "error",
+        message: `Payment ${activePayment?.paymentId || ""} is already recorded. You can only pay again if a transaction fails or is disapproved by the admin.`,
+      });
+      return;
+    }
     if (paymentMethod === "Razorpay") {
       await handleRazorpayCheckout();
       return;
@@ -4060,6 +4074,7 @@ function PaymentsTab({ studentRoll, studentName }) {
         await loadPayments();
       } else {
         setBanner({ type: "error", message: data.message || "Payment failed." });
+        if (res.status === 409) await loadPayments();
       }
     } catch (_) {
       setBanner({ type: "error", message: "Network error while submitting payment." });
@@ -4069,6 +4084,13 @@ function PaymentsTab({ studentRoll, studentName }) {
   };
 
   const handleRazorpayCheckout = async () => {
+    if (!canPay) {
+      setBanner({
+        type: "error",
+        message: `Payment ${activePayment?.paymentId || ""} is already recorded. You can only pay again if a transaction fails or is disapproved by the admin.`,
+      });
+      return;
+    }
     setBanner(null);
     setRazorpayPaying(true);
     try {
@@ -4087,6 +4109,7 @@ function PaymentsTab({ studentRoll, studentName }) {
       const orderData = await orderRes.json().catch(() => ({}));
       if (!orderRes.ok || !orderData.success || !orderData.data) {
         setBanner({ type: "error", message: orderData.message || "Could not create Razorpay order." });
+        if (orderRes.status === 409) await loadPayments();
         setRazorpayPaying(false);
         return;
       }
@@ -4146,9 +4169,23 @@ function PaymentsTab({ studentRoll, studentName }) {
           }
         },
       });
-      rzp.on("payment.failed", (resp) => {
+      rzp.on("payment.failed", async (resp) => {
         setRazorpayPaying(false);
-        setBanner({ type: "error", message: resp?.error?.description || "Razorpay payment failed." });
+        const failReason = resp?.error?.description || resp?.error?.reason || "Razorpay transaction failed";
+        try {
+          await fetch(`${STUDENT_API}/payments/razorpay/failed`, {
+            method: "POST",
+            headers: { ...getStudentHeaders(), "Content-Type": "application/json" },
+            body: JSON.stringify({
+              applicationId: activeDue.applicationId || "",
+              razorpay_order_id: resp?.error?.metadata?.order_id || orderId,
+              razorpay_payment_id: resp?.error?.metadata?.payment_id || "",
+              reason: failReason,
+            }),
+          });
+          await loadPayments();
+        } catch (_) {}
+        setBanner({ type: "error", message: `${failReason}. You can retry your payment below.` });
       });
       rzp.open();
     } catch (_) {
@@ -4240,83 +4277,152 @@ function PaymentsTab({ studentRoll, studentName }) {
         </div>
 
         <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm space-y-5">
-          <div className="rounded-xl border border-orange-200 bg-orange-50/60 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="font-extrabold text-sm text-stone-900">Instant Online Payment (Razorpay)</h3>
-                <p className="text-[11px] text-stone-600 mt-0.5">Pay securely via UPI, Cards, or NetBanking with instant verification.</p>
+          {loading ? (
+            <div className="py-10 text-center text-sm text-stone-500">Checking your payment status...</div>
+          ) : activePayment ? (
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-bold text-stone-900 text-base">
+                    {activePayment.status === "VERIFIED"
+                      ? "Fee Payment Verified"
+                      : activePayment.status === "REFUND_REQUESTED"
+                      ? "Refund Request Under Review"
+                      : "Fee Payment Submitted"}
+                  </h3>
+                  <p className="text-xs text-stone-500 mt-1">
+                    Only one fee payment per student is allowed. You can submit a new payment only if this transaction fails or is disapproved by the Admin/Warden.
+                  </p>
+                </div>
+                <span className={`text-xs font-extrabold px-2.5 py-1 rounded-full shrink-0 ${
+                  activePayment.status === "VERIFIED"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : activePayment.status === "REFUND_REQUESTED"
+                    ? "bg-amber-100 text-amber-800"
+                    : "bg-blue-100 text-blue-800"
+                }`}>
+                  {activePayment.status}
+                </span>
               </div>
-              <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border shrink-0 ${
-                razorpayReady === true
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : razorpayReady === false
-                    ? "bg-amber-50 text-amber-800 border-amber-200"
-                    : "bg-stone-100 text-stone-600 border-stone-200"
-              }`}>
-                {razorpayReady === true ? "Gateway Ready" : razorpayReady === false ? "Add Test Keys" : "Razorpay"}
-              </span>
-            </div>
-            <button
-              type="button"
-              disabled={razorpayPaying || paying}
-              onClick={handleRazorpayCheckout}
-              className="btn-primary w-full py-3 rounded-xl text-sm font-extrabold disabled:opacity-60"
-            >
-              {razorpayPaying
-                ? "Opening Razorpay Checkout…"
-                : `Pay ₹${Number(activeDue.totalAmount).toLocaleString("en-IN")} Online with Razorpay →`}
-            </button>
-            {razorpayReady === false && (
-              <p className="text-[11px] text-amber-800 leading-snug">
-                Add <code className="font-mono font-bold">RAZORPAY_KEY_ID</code> &amp; <code className="font-mono font-bold">RAZORPAY_KEY_SECRET</code> to <code className="font-mono">.env</code> / Vercel Environment Variables to launch live Test Mode checkout.
-              </p>
-            )}
-          </div>
 
-          <form onSubmit={handlePay} className="pt-2 border-t border-stone-100 space-y-3.5">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-stone-500">Or Record Manual / Challan Reference</h4>
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1.5">Payment Method</label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white"
+              <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-stone-500">Payment ID</span>
+                  <span className="font-mono font-bold text-stone-900">{activePayment.paymentId}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-stone-500">Amount Paid</span>
+                  <span className="font-bold text-stone-900">₹{Number(activePayment.totalAmount || 0).toLocaleString("en-IN")}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-stone-500">Method / Reference</span>
+                  <span className="font-semibold text-stone-800">{activePayment.paymentMethod} · {activePayment.transactionRef || "—"}</span>
+                </div>
+                {activePayment.remarks && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-stone-500 shrink-0">Remarks</span>
+                    <span className="text-stone-700 text-right">{activePayment.remarks}</span>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => printReceipt(activePayment)}
+                className="btn-primary w-full py-3 rounded-xl text-sm font-extrabold"
               >
-                <option value="Razorpay">Razorpay Online Gateway (UPI / Card / NetBanking)</option>
-                <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
-                <option value="Card">Debit / Credit Card</option>
-                <option value="NetBanking">Net Banking</option>
-                <option value="Challan">University Challan</option>
-              </select>
+                View / Print Receipt →
+              </button>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1.5">Transaction / UPI Reference (optional)</label>
-              <input
-                type="text"
-                value={transactionRef}
-                onChange={(e) => setTransactionRef(e.target.value)}
-                placeholder="Auto-generated if left blank"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1.5">Remarks (optional)</label>
-              <input
-                type="text"
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-                placeholder="e.g. Fall 2026 Semester Hostel Fee"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={paying || razorpayPaying}
-              className="w-full py-2.5 rounded-xl border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-800 text-xs font-bold disabled:opacity-60 transition-colors"
-            >
-              {paying ? "Recording Payment..." : `Record Manual Payment (₹${Number(activeDue.totalAmount).toLocaleString("en-IN")})`}
-            </button>
-          </form>
+          ) : (
+            <>
+              {lastRejectedPayment && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 font-semibold">
+                  Previous payment <span className="font-mono font-bold">{lastRejectedPayment.paymentId}</span> was{" "}
+                  <strong>{lastRejectedPayment.status}</strong>
+                  {lastRejectedPayment.remarks ? ` (${lastRejectedPayment.remarks})` : ""}. Payment is unlocked — please retry below.
+                </div>
+              )}
+
+              <div className="rounded-xl border border-orange-200 bg-orange-50/60 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-extrabold text-sm text-stone-900">Instant Online Payment (Razorpay)</h3>
+                    <p className="text-[11px] text-stone-600 mt-0.5">Pay securely via UPI, Cards, or NetBanking with instant verification.</p>
+                  </div>
+                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border shrink-0 ${
+                    razorpayReady === true
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : razorpayReady === false
+                        ? "bg-amber-50 text-amber-800 border-amber-200"
+                        : "bg-stone-100 text-stone-600 border-stone-200"
+                  }`}>
+                    {razorpayReady === true ? "Gateway Ready" : razorpayReady === false ? "Add Test Keys" : "Razorpay"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={razorpayPaying || paying}
+                  onClick={handleRazorpayCheckout}
+                  className="btn-primary w-full py-3 rounded-xl text-sm font-extrabold disabled:opacity-60"
+                >
+                  {razorpayPaying
+                    ? "Opening Razorpay Checkout…"
+                    : `Pay ₹${Number(activeDue.totalAmount).toLocaleString("en-IN")} Online with Razorpay →`}
+                </button>
+                {razorpayReady === false && (
+                  <p className="text-[11px] text-amber-800 leading-snug">
+                    Add <code className="font-mono font-bold">RAZORPAY_KEY_ID</code> &amp; <code className="font-mono font-bold">RAZORPAY_KEY_SECRET</code> to <code className="font-mono">.env</code> / Vercel Environment Variables to launch live Test Mode checkout.
+                  </p>
+                )}
+              </div>
+
+              <form onSubmit={handlePay} className="pt-2 border-t border-stone-100 space-y-3.5">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-stone-500">Or Record Manual / Challan Reference</h4>
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1.5">Payment Method</label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white"
+                  >
+                    <option value="Razorpay">Razorpay Online Gateway (UPI / Card / NetBanking)</option>
+                    <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
+                    <option value="Card">Debit / Credit Card</option>
+                    <option value="NetBanking">Net Banking</option>
+                    <option value="Challan">University Challan</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1.5">Transaction / UPI Reference (optional)</label>
+                  <input
+                    type="text"
+                    value={transactionRef}
+                    onChange={(e) => setTransactionRef(e.target.value)}
+                    placeholder="Auto-generated if left blank"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-stone-700 mb-1.5">Remarks (optional)</label>
+                  <input
+                    type="text"
+                    value={remarks}
+                    onChange={(e) => setRemarks(e.target.value)}
+                    placeholder="e.g. Fall 2026 Semester Hostel Fee"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={paying || razorpayPaying}
+                  className="w-full py-2.5 rounded-xl border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-800 text-xs font-bold disabled:opacity-60 transition-colors"
+                >
+                  {paying ? "Recording Payment..." : `Record Manual Payment (₹${Number(activeDue.totalAmount).toLocaleString("en-IN")})`}
+                </button>
+              </form>
+            </>
+          )}
         </div>
       </div>
 
@@ -4336,12 +4442,14 @@ function PaymentsTab({ studentRoll, studentName }) {
                     <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                       p.status === "VERIFIED" ? "bg-emerald-100 text-emerald-800" :
                       p.status === "PAID" ? "bg-blue-100 text-blue-800" :
+                      p.status === "DISAPPROVED" ? "bg-rose-100 text-rose-700" :
                       p.status === "FAILED" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"
                     }`}>{p.status}</span>
                     <span className="text-xs text-stone-500">{p.paymentMethod} · {p.transactionRef}</span>
                   </div>
                   <div className="text-xs text-stone-600 mt-1">
                     {p.applicationId || "General"} · {p.hostelName || "LPU Hostel"} · Paid ₹{Number(p.totalAmount).toLocaleString("en-IN")}
+                    {p.remarks ? ` · ${p.remarks}` : ""}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

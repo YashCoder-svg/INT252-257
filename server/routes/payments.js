@@ -12,8 +12,18 @@ const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
 
 const ALLOWED_METHODS = ["UPI", "Card", "NetBanking", "Challan", "Razorpay"];
-const ALLOWED_STATUSES = ["PENDING", "PAID", "VERIFIED", "FAILED", "REFUND_REQUESTED", "REFUNDED"];
+const ALLOWED_STATUSES = ["PENDING", "PAID", "VERIFIED", "DISAPPROVED", "FAILED", "REFUND_REQUESTED", "REFUNDED"];
+const ACTIVE_PAYMENT_STATUSES = ["PAID", "VERIFIED", "REFUND_REQUESTED"];
 const FeeConfig = require("../models/FeeConfig");
+
+async function findActiveStudentPayment(rollNumber) {
+  return Payment.findOne({
+    studentRollNumber: rollNumber,
+    status: { $in: ACTIVE_PAYMENT_STATUSES },
+  })
+    .sort({ createdAt: -1 })
+    .lean();
+}
 
 function getRazorpayConfig() {
   const keyId = String(process.env.RAZORPAY_KEY_ID || "").trim();
@@ -72,30 +82,42 @@ router.get("/my", authMiddleware, async (req, res) => {
       Application.find({ studentRollNumber: rollNumber }).sort({ submittedAt: -1 }).lean(),
     ]);
 
+    const activePayment =
+      payments.find((p) => ACTIVE_PAYMENT_STATUSES.includes(p.status)) || null;
+    const lastRejectedPayment = !activePayment
+      ? payments.find((p) => p.status === "FAILED" || p.status === "DISAPPROVED") || null
+      : null;
+    const canPay = !activePayment;
+
     const paidAppIds = new Set(
       payments
-        .filter((p) => p.status === "PAID" || p.status === "VERIFIED")
+        .filter((p) => ACTIVE_PAYMENT_STATUSES.includes(p.status))
         .map((p) => p.applicationId)
         .filter(Boolean)
     );
 
-    const pendingDues = await Promise.all(
-      applications
-        .filter((a) => a.status !== "REJECTED" && a.status !== "CANCELLED" && a.status !== "WITHDRAWN" && !paidAppIds.has(a.applicationId))
-        .map(async (a) => ({
-          applicationId: a.applicationId,
-          status: a.status,
-          hostelName: a.assignedHostelName || a.preferences?.[0]?.hostelName || "Pending Allocation",
-          roomNumber: a.assignedRoomNumber || "",
-          ...(await computeFeeBreakdownAsync(a)),
-        }))
-    );
+    const pendingDues = activePayment
+      ? []
+      : await Promise.all(
+          applications
+            .filter((a) => a.status !== "REJECTED" && a.status !== "CANCELLED" && a.status !== "WITHDRAWN" && !paidAppIds.has(a.applicationId))
+            .map(async (a) => ({
+              applicationId: a.applicationId,
+              status: a.status,
+              hostelName: a.assignedHostelName || a.preferences?.[0]?.hostelName || "Pending Allocation",
+              roomNumber: a.assignedRoomNumber || "",
+              ...(await computeFeeBreakdownAsync(a)),
+            }))
+        );
 
     return res.json({
       success: true,
       data: {
         payments,
         pendingDues,
+        canPay,
+        activePayment,
+        lastRejectedPayment,
       },
     });
   } catch (err) {
@@ -112,6 +134,16 @@ router.post("/pay", authMiddleware, async (req, res) => {
     const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
     const { applicationId, paymentMethod, transactionRef, remarks } = req.body || {};
 
+    const activePayment = await findActiveStudentPayment(rollNumber);
+    if (activePayment) {
+      return res.status(409).json({
+        success: false,
+        code: "PAYMENT_ALREADY_EXISTS",
+        message: `Payment ${activePayment.paymentId} (${activePayment.status}) is already recorded for your account. You can only make a new payment if a transaction fails or is disapproved by the admin.`,
+        data: activePayment,
+      });
+    }
+
     const method = ALLOWED_METHODS.includes(paymentMethod) ? paymentMethod : "UPI";
     const appId = typeof applicationId === "string" ? applicationId.trim() : "";
 
@@ -125,17 +157,6 @@ router.post("/pay", authMiddleware, async (req, res) => {
         return res.status(404).json({
           success: false,
           message: "Application not found for this student.",
-        });
-      }
-      const existing = await Payment.findOne({
-        applicationId: appId,
-        studentRollNumber: rollNumber,
-        status: { $in: ["PAID", "VERIFIED"] },
-      }).lean();
-      if (existing) {
-        return res.status(409).json({
-          success: false,
-          message: "Fee is already paid for this application.",
         });
       }
     }
@@ -210,6 +231,16 @@ router.post("/razorpay/order", authMiddleware, async (req, res) => {
     }
 
     const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
+    const activePayment = await findActiveStudentPayment(rollNumber);
+    if (activePayment) {
+      return res.status(409).json({
+        success: false,
+        code: "PAYMENT_ALREADY_EXISTS",
+        message: `Payment ${activePayment.paymentId} (${activePayment.status}) is already recorded for your account. You can only make a new payment if a transaction fails or is disapproved by the admin.`,
+        data: activePayment,
+      });
+    }
+
     const appId = typeof req.body?.applicationId === "string" ? req.body.applicationId.trim() : "";
 
     let application = null;
@@ -222,17 +253,6 @@ router.post("/razorpay/order", authMiddleware, async (req, res) => {
         return res.status(404).json({
           success: false,
           message: "Application not found for this student.",
-        });
-      }
-      const existing = await Payment.findOne({
-        applicationId: appId,
-        studentRollNumber: rollNumber,
-        status: { $in: ["PAID", "VERIFIED"] },
-      }).lean();
-      if (existing) {
-        return res.status(409).json({
-          success: false,
-          message: "Fee is already paid for this application.",
         });
       }
     }
@@ -331,6 +351,16 @@ router.post("/razorpay/verify", authMiddleware, async (req, res) => {
       });
     }
 
+    const activePayment = await findActiveStudentPayment(rollNumber);
+    if (activePayment) {
+      return res.status(409).json({
+        success: false,
+        code: "PAYMENT_ALREADY_EXISTS",
+        message: `Payment ${activePayment.paymentId} (${activePayment.status}) is already recorded for your account. You can only make a new payment if a transaction fails or is disapproved by the admin.`,
+        data: activePayment,
+      });
+    }
+
     const appId = typeof applicationId === "string" ? applicationId.trim() : "";
     let application = null;
     if (appId) {
@@ -342,17 +372,6 @@ router.post("/razorpay/verify", authMiddleware, async (req, res) => {
         return res.status(404).json({
           success: false,
           message: "Application not found for this student.",
-        });
-      }
-      const existingAppPay = await Payment.findOne({
-        applicationId: appId,
-        studentRollNumber: rollNumber,
-        status: { $in: ["PAID", "VERIFIED"] },
-      }).lean();
-      if (existingAppPay) {
-        return res.status(409).json({
-          success: false,
-          message: "Fee is already paid for this application.",
         });
       }
     }
@@ -405,6 +424,72 @@ router.post("/razorpay/verify", authMiddleware, async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to verify Razorpay payment.",
+    });
+  }
+});
+
+router.post("/razorpay/failed", authMiddleware, async (req, res) => {
+  try {
+    const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
+    const { applicationId, razorpay_order_id, razorpay_payment_id, reason } = req.body || {};
+
+    const activePayment = await findActiveStudentPayment(rollNumber);
+    if (activePayment) {
+      return res.status(409).json({
+        success: false,
+        code: "PAYMENT_ALREADY_EXISTS",
+        message: `Payment ${activePayment.paymentId} is already active for this student.`,
+      });
+    }
+
+    if (razorpay_payment_id) {
+      const existingByRzId = await Payment.findOne({ razorpayPaymentId: razorpay_payment_id }).lean();
+      if (existingByRzId) {
+        return res.json({ success: true, data: existingByRzId });
+      }
+    }
+
+    const appId = typeof applicationId === "string" ? applicationId.trim() : "";
+    const application = appId
+      ? await Application.findOne({ applicationId: appId, studentRollNumber: rollNumber }).lean()
+      : null;
+    const [student, fees] = await Promise.all([
+      Student.findOne({ rollNumber }).lean(),
+      computeFeeBreakdownAsync(application),
+    ]);
+
+    const suffix = Math.floor(100000 + Math.random() * 900000);
+    const failedPayment = await Payment.create({
+      paymentId: `PAY-2026-${suffix}`,
+      applicationId: appId,
+      studentRollNumber: rollNumber,
+      studentName: application?.studentName || student?.name || "LPU Student",
+      hostelName:
+        application?.assignedHostelName ||
+        application?.preferences?.[0]?.hostelName ||
+        "LPU Residential Block",
+      roomNumber: application?.assignedRoomNumber || "",
+      ...fees,
+      paymentMethod: "Razorpay",
+      gateway: "Razorpay",
+      transactionRef: razorpay_payment_id || razorpay_order_id || `FAIL-RZ-${suffix}`,
+      razorpayOrderId: razorpay_order_id || "",
+      razorpayPaymentId: razorpay_payment_id || "",
+      status: "FAILED",
+      remarks: typeof reason === "string" && reason.trim() ? reason.trim() : "Razorpay transaction failed",
+      paidAt: null,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Failed Razorpay transaction recorded. You may retry payment.",
+      data: failedPayment,
+    });
+  } catch (err) {
+    console.error("[API:Payments] Razorpay failure record error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to record failed payment attempt.",
     });
   }
 });
@@ -496,11 +581,27 @@ router.patch("/:paymentId/status", adminMiddleware, async (req, res) => {
     await Notification.create({
       recipientRole: "student",
       recipientRoll: updated.studentRollNumber,
-      type: status === "VERIFIED" ? "PAYMENT_VERIFIED" : status === "FAILED" ? "PAYMENT_REJECTED" : "INFO",
-      title: status === "VERIFIED" ? "Fee Payment Verified" : `Payment Status: ${status}`,
+      type:
+        status === "VERIFIED"
+          ? "PAYMENT_VERIFIED"
+          : status === "FAILED" || status === "DISAPPROVED"
+          ? "PAYMENT_REJECTED"
+          : "INFO",
+      title:
+        status === "VERIFIED"
+          ? "Fee Payment Verified"
+          : status === "DISAPPROVED"
+          ? "Fee Payment Disapproved — Retry Enabled"
+          : status === "FAILED"
+          ? "Fee Payment Failed — Retry Enabled"
+          : `Payment Status: ${status}`,
       message:
         status === "VERIFIED"
           ? `Your payment ${updated.paymentId} (₹${(updated.totalAmount || 0).toLocaleString("en-IN")}) has been verified by Accounts/Warden.`
+          : status === "DISAPPROVED"
+          ? `Your payment ${updated.paymentId} was disapproved by the Warden/Admin${updated.remarks ? ` (${updated.remarks})` : ""}. You can now submit a new fee payment.`
+          : status === "FAILED"
+          ? `Your payment ${updated.paymentId} failed. You can now retry your fee payment from the Student Portal.`
           : `Your payment ${updated.paymentId} status was updated to ${status}.`,
       metadata: { paymentId: updated.paymentId, status },
     }).catch(() => {});
