@@ -12,8 +12,16 @@ const authSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    activeSessionId: {
+      type: String,
+      default: null,
+    },
+    sessionLastSeen: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
 
-module.exports = mongoose.model("Auth", authSchema);
+module.exports = mongoose.models.Auth || mongoose.model("Auth", authSchema);

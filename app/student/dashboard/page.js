@@ -90,7 +90,29 @@ export default function StudentDashboard() {
       localStorage.removeItem("lpu_student_authenticated");
       localStorage.removeItem("lpu_student_token");
       window.location.href = "/student/login";
+      return;
     }
+
+    const sendHeartbeat = () => {
+      const currentToken = localStorage.getItem("lpu_student_token");
+      if (!currentToken) return;
+      fetch(`${STUDENT_API}/auth/heartbeat`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${currentToken}` },
+      })
+        .then((res) => {
+          if (res.status === 401) {
+            localStorage.removeItem("lpu_student_authenticated");
+            localStorage.removeItem("lpu_student_token");
+            window.location.href = "/student/login";
+          }
+        })
+        .catch(() => {});
+    };
+
+    sendHeartbeat();
+    const hbInterval = setInterval(sendHeartbeat, 25000);
+    return () => clearInterval(hbInterval);
   }, []);
 
   const [selectedCategory, setSelectedCategory] = useState(ROOM_CATEGORIES[0]);
@@ -679,7 +701,14 @@ export default function StudentDashboard() {
           </Link>
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
+              try {
+                await fetch(`${STUDENT_API}/auth/logout`, {
+                  method: "POST",
+                  headers: getStudentHeaders(),
+                  keepalive: true,
+                });
+              } catch (_) {}
               localStorage.removeItem("lpu_student_authenticated");
               localStorage.removeItem("lpu_student_token");
               localStorage.removeItem("lpu_student_gender");

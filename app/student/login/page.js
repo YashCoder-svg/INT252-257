@@ -37,14 +37,30 @@ export default function StudentLogin() {
   const [authError, setAuthError] = useState(null);
 
   useEffect(() => {
+    let active = true;
     try {
-      if (
-        localStorage.getItem("lpu_student_authenticated") === "true" &&
-        localStorage.getItem("lpu_student_token")
-      ) {
-        window.location.href = "/student/dashboard";
+      const auth = localStorage.getItem("lpu_student_authenticated");
+      const token = localStorage.getItem("lpu_student_token");
+      if (auth === "true" && token) {
+        fetch(`${API_BASE}/auth/heartbeat`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        })
+          .then((res) => {
+            if (!active) return;
+            if (res.ok) {
+              window.location.href = "/student/dashboard";
+            } else if (res.status === 401) {
+              localStorage.removeItem("lpu_student_authenticated");
+              localStorage.removeItem("lpu_student_token");
+            }
+          })
+          .catch(() => {});
       }
     } catch (_) {}
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleGenderSelect = (selectedGender) => {
@@ -113,7 +129,10 @@ export default function StudentLogin() {
       if (!res.ok || !data.success || !data.token || !data.student) {
         setLoading(false);
         setAuthError({
-          status: `${res.status || 401} UNAUTHORIZED`,
+          status:
+            res.status === 409 || data.code === "SESSION_ALREADY_ACTIVE"
+              ? "409 SYSTEM ACTIVE"
+              : `${res.status || 401} UNAUTHORIZED`,
           code: data.code || "UNAUTHORIZED",
           title: data.error || "Unauthorized — Access Denied",
           message:

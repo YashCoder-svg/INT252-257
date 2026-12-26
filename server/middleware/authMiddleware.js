@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
+const Auth = require("../models/Auth");
 
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
 
@@ -15,6 +16,19 @@ const authMiddleware = (req, res, next) => {
     const jwtSecret = process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026";
 
     const decoded = jwt.verify(token, jwtSecret);
+
+    if (decoded.sid) {
+      const authDoc = await Auth.findOne({ rollNumber: decoded.rollNumber })
+        .select("activeSessionId sessionLastSeen")
+        .lean();
+      if (!authDoc || !authDoc.activeSessionId || authDoc.activeSessionId !== decoded.sid) {
+        return res.status(401).json({
+          success: false,
+          code: "SESSION_TERMINATED",
+          message: "Your session has ended or was logged out. Please sign in again.",
+        });
+      }
+    }
 
     req.user = decoded;
 
