@@ -89,6 +89,7 @@ export default function AdminDashboard() {
 
   const [showAddHostel, setShowAddHostel] = useState(false);
   const [showAddRoom, setShowAddRoom] = useState(false);
+  const [showEnrollStudent, setShowEnrollStudent] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
 
   useEffect(() => {
@@ -120,6 +121,10 @@ export default function AdminDashboard() {
   const [addRoomForm, setAddRoomForm] = useState({
     roomNumber: "101", floor: "1", roomType: "Double",
     acType: "AC", totalBeds: "2", isPwDAccessible: false,
+  });
+  const [enrollStudentForm, setEnrollStudentForm] = useState({
+    rollNumber: "", name: "", password: "", email: "",
+    department: "Computer Science", gender: "Male", year: "2", cgpa: "8.5",
   });
 
   const [submitting, setSubmitting] = useState(false);
@@ -479,6 +484,58 @@ export default function AdminDashboard() {
     }
     setShowAddRoom(false);
     setAddRoomForm({ roomNumber: "", floor: "1", roomType: "Double", acType: "AC", totalBeds: "2", isPwDAccessible: false });
+    setSubmitting(false);
+  };
+
+  const handleEnrollStudent = async (e) => {
+    e.preventDefault();
+    const cleanRoll = enrollStudentForm.rollNumber.trim();
+    const cleanName = enrollStudentForm.name.trim();
+    const cleanPassword = enrollStudentForm.password;
+    if (!/^\d{8}$/.test(cleanRoll)) {
+      showToast("UMS Registration No must be an exact 8-digit number.", "error");
+      return;
+    }
+    if (!cleanName || cleanName.length < 2) {
+      showToast("Enter the student's full name.", "error");
+      return;
+    }
+    if (!cleanPassword || cleanPassword.length < 5) {
+      showToast("Password must be at least 5 characters.", "error");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const targetGender = wardenScope || enrollStudentForm.gender || "Male";
+      const res = await fetch(`${API}/students`, {
+        method: "POST",
+        headers: getAdminHeaders(true),
+        body: JSON.stringify({
+          rollNumber: cleanRoll,
+          name: cleanName,
+          password: cleanPassword,
+          email: enrollStudentForm.email.trim() || `${cleanRoll}@student.lpu.co.in`,
+          department: enrollStudentForm.department || "Computer Science",
+          gender: targetGender,
+          year: Number(enrollStudentForm.year) || 2,
+          cgpa: Number(enrollStudentForm.cgpa) || 8.5,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && data.data) {
+        setRegisteredStudents((prev) => [data.data, ...prev.filter((s) => s.rollNumber !== data.data.rollNumber)]);
+        showToast(data.message || `Enrolled ${cleanName} (${cleanRoll})!`);
+        setShowEnrollStudent(false);
+        setEnrollStudentForm({
+          rollNumber: "", name: "", password: "", email: "",
+          department: "Computer Science", gender: wardenScope || "Male", year: "2", cgpa: "8.5",
+        });
+      } else {
+        showToast(data.message || "Failed to enroll student.", "error");
+      }
+    } catch (_) {
+      showToast("Could not connect to server to enroll student.", "error");
+    }
     setSubmitting(false);
   };
 
@@ -948,6 +1005,16 @@ export default function AdminDashboard() {
           <LpuLogo size={38} showText={true} subtitle="Warden Office · Admin Panel" />
         </Link>
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setEnrollStudentForm((prev) => ({ ...prev, gender: wardenScope || prev.gender || "Male" }));
+              setShowEnrollStudent(true);
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1.5 rounded-lg border border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100 transition-colors"
+          >
+            <span>+ Enroll Student</span>
+          </button>
           <div className="relative">
             <button
               type="button"
@@ -1140,9 +1207,21 @@ export default function AdminDashboard() {
             <div className="bg-white border border-[var(--border)] rounded-2xl p-6 shadow-sm">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-bold text-stone-900 text-sm">Recent Activity</h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Live ({recentActivity.length})
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEnrollStudentForm((prev) => ({ ...prev, gender: wardenScope || prev.gender || "Male" }));
+                      setShowEnrollStudent(true);
+                    }}
+                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100"
+                  >
+                    + Enroll Student
+                  </button>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Live ({recentActivity.length})
+                  </span>
+                </div>
               </div>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {recentActivity.length === 0 ? (
@@ -3270,6 +3349,120 @@ export default function AdminDashboard() {
 
         </main>
       </div>
+
+      {showEnrollStudent && (
+        <div className="modal-overlay" onClick={() => setShowEnrollStudent(false)}>
+          <div className="modal-card w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <h3 className="text-lg font-extrabold text-stone-900">Enroll LPU Student</h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Create verified UMS login credentials saved directly in MongoDB Atlas
+                </p>
+              </div>
+              <button type="button" onClick={() => setShowEnrollStudent(false)} className="text-stone-400 hover:text-stone-800 text-xl">✕</button>
+            </div>
+            <form onSubmit={handleEnrollStudent} className="space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">UMS Registration No *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={8}
+                    placeholder="e.g. 12407676"
+                    value={enrollStudentForm.rollNumber}
+                    onChange={(e) => setEnrollStudentForm({ ...enrollStudentForm, rollNumber: e.target.value })}
+                    className="input-light font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">Portal Password *</label>
+                  <input
+                    type="text"
+                    required
+                    minLength={5}
+                    placeholder="Min 5 characters"
+                    value={enrollStudentForm.password}
+                    onChange={(e) => setEnrollStudentForm({ ...enrollStudentForm, password: e.target.value })}
+                    className="input-light"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">Student Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Aarav Verma"
+                    value={enrollStudentForm.name}
+                    onChange={(e) => setEnrollStudentForm({ ...enrollStudentForm, name: e.target.value })}
+                    className="input-light"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">Gender / Wing *</label>
+                  {wardenScope ? (
+                    <input
+                      type="text"
+                      readOnly
+                      value={`${wardenScope} (${wardenScope === "Female" ? "GH" : "BH"} Wing)`}
+                      className="input-light bg-stone-50 text-stone-600 cursor-not-allowed"
+                    />
+                  ) : (
+                    <select
+                      value={enrollStudentForm.gender}
+                      onChange={(e) => setEnrollStudentForm({ ...enrollStudentForm, gender: e.target.value })}
+                      className="input-light"
+                    >
+                      <option value="Male">Male (BH Wing)</option>
+                      <option value="Female">Female (GH Wing)</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-600 mb-1">Department / Program</label>
+                <input
+                  type="text"
+                  placeholder="Computer Science"
+                  value={enrollStudentForm.department}
+                  onChange={(e) => setEnrollStudentForm({ ...enrollStudentForm, department: e.target.value })}
+                  className="input-light"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">Email (Optional)</label>
+                  <input
+                    type="email"
+                    placeholder="12407676@student.lpu.co.in"
+                    value={enrollStudentForm.email}
+                    onChange={(e) => setEnrollStudentForm({ ...enrollStudentForm, email: e.target.value })}
+                    className="input-light"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">CGPA</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="10"
+                    value={enrollStudentForm.cgpa}
+                    onChange={(e) => setEnrollStudentForm({ ...enrollStudentForm, cgpa: e.target.value })}
+                    className="input-light"
+                  />
+                </div>
+              </div>
+              <button type="submit" disabled={submitting} className="btn-primary w-full py-3 rounded-[10px] text-sm font-bold disabled:opacity-60">
+                {submitting ? "Enrolling Student…" : "Enroll Student in UMS Portal"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showAddHostel && (
         <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowAddHostel(false)}>
