@@ -4034,6 +4034,10 @@ function PaymentsTab({ studentRoll, studentName }) {
 
   const handlePay = async (e) => {
     e.preventDefault();
+    if (paymentMethod === "Razorpay") {
+      await handleRazorpayCheckout();
+      return;
+    }
     setBanner(null);
     setPaying(true);
     try {
@@ -4278,6 +4282,7 @@ function PaymentsTab({ studentRoll, studentName }) {
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-sm bg-white"
               >
+                <option value="Razorpay">Razorpay Online Gateway (UPI / Card / NetBanking)</option>
                 <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
                 <option value="Card">Debit / Credit Card</option>
                 <option value="NetBanking">Net Banking</option>
