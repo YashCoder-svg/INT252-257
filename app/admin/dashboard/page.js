@@ -351,7 +351,7 @@ export default function AdminDashboard() {
     };
 
     loadAll();
-    const timer = setInterval(loadAll, 8000);
+    const timer = setInterval(loadAll, 30000);
     return () => {
       cancelled = true;
       clearInterval(timer);

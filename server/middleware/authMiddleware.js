@@ -1,6 +1,13 @@
 const jwt = require("jsonwebtoken");
 const Auth = require("../models/Auth");
 
+const SESSION_CACHE_TTL_MS = 4000;
+const sessionCache = new Map();
+
+function invalidateSessionCache(rollNumber) {
+  if (rollNumber) sessionCache.delete(String(rollNumber).trim().toUpperCase());
+}
+
 const authMiddleware = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -18,15 +25,30 @@ const authMiddleware = async (req, res, next) => {
     const decoded = jwt.verify(token, jwtSecret);
 
     if (decoded.sid) {
-      const authDoc = await Auth.findOne({ rollNumber: decoded.rollNumber })
-        .select("activeSessionId sessionLastSeen")
-        .lean();
-      if (!authDoc || !authDoc.activeSessionId || authDoc.activeSessionId !== decoded.sid) {
-        return res.status(401).json({
-          success: false,
-          code: "SESSION_TERMINATED",
-          message: "Your session has ended or was logged out. Please sign in again.",
-        });
+      const key = String(decoded.rollNumber || "").trim().toUpperCase();
+      const bypassCache = req.originalUrl && req.originalUrl.includes("/auth/heartbeat");
+      const cached = !bypassCache ? sessionCache.get(key) : null;
+      if (cached && cached.exp > Date.now()) {
+        if (!cached.sid || cached.sid !== decoded.sid) {
+          return res.status(401).json({
+            success: false,
+            code: "SESSION_TERMINATED",
+            message: "Your session has ended or was logged out. Please sign in again.",
+          });
+        }
+      } else {
+        const authDoc = await Auth.findOne({ rollNumber: decoded.rollNumber })
+          .select("activeSessionId")
+          .lean();
+        const activeSid = authDoc?.activeSessionId || null;
+        sessionCache.set(key, { sid: activeSid, exp: Date.now() + SESSION_CACHE_TTL_MS });
+        if (!activeSid || activeSid !== decoded.sid) {
+          return res.status(401).json({
+            success: false,
+            code: "SESSION_TERMINATED",
+            message: "Your session has ended or was logged out. Please sign in again.",
+          });
+        }
       }
     }
 
@@ -51,4 +73,5 @@ const authMiddleware = async (req, res, next) => {
   }
 };
 
+authMiddleware.invalidateSessionCache = invalidateSessionCache;
 module.exports = authMiddleware;

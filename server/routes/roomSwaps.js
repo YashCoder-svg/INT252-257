@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const router = express.Router();
 const RoomSwap = require("../models/RoomSwap");
 const authMiddleware = require("../middleware/authMiddleware");
@@ -39,9 +40,24 @@ router.get("/", studentOrAdminMiddleware, async (req, res) => {
   }
 });
 
+router.get("/my", authMiddleware, async (req, res) => {
+  try {
+    const swaps = await RoomSwap.find({ requestedByRoll: req.user.rollNumber })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+    res.json({ success: true, count: swaps.length, data: swaps });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Failed to fetch room swap requests" });
+  }
+});
+
 router.get("/:id", studentOrAdminMiddleware, async (req, res) => {
   try {
-    const swap = await RoomSwap.findById(req.params.id);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, message: "Room swap request not found" });
+    }
+    const swap = await RoomSwap.findById(req.params.id).lean();
     
     if (!swap) {
       return res.status(404).json({

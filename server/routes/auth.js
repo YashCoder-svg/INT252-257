@@ -91,6 +91,7 @@ router.post("/login", async (req, res) => {
       { _id: user._id },
       { $set: { activeSessionId: sessionId, sessionLastSeen: new Date() } }
     );
+    if (authMiddleware.invalidateSessionCache) authMiddleware.invalidateSessionCache(user.rollNumber);
 
     const jwtSecret = process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026";
 
@@ -165,6 +166,7 @@ router.post("/logout", async (req, res) => {
           { rollNumber: decoded.rollNumber, activeSessionId: decoded.sid },
           { $set: { activeSessionId: null, sessionLastSeen: null } }
         );
+        if (authMiddleware.invalidateSessionCache) authMiddleware.invalidateSessionCache(decoded.rollNumber);
       }
     }
     return res.json({ success: true, message: "Logged out successfully." });

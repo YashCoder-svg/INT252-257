@@ -19,15 +19,21 @@ async function connectDB() {
 
   const defaultUri = envUri || "mongodb://127.0.0.1:27017/hostel_db";
 
+  const connectOpts = {
+    serverSelectionTimeoutMS: isServerless ? 5000 : 8000,
+    connectTimeoutMS: 8000,
+    socketTimeoutMS: 12000,
+    maxIdleTimeMS: 30000,
+    heartbeatFrequencyMS: 10000,
+    maxPoolSize: 10,
+  };
+
   try {
     if (!isServerless && defaultUri.startsWith("mongodb+srv://")) {
       dns.setServers(["8.8.8.8", "1.1.1.1"]);
     }
     console.log(`[Database] Attempting connection to MongoDB Cluster...`);
-    await mongoose.connect(defaultUri, {
-      serverSelectionTimeoutMS: isServerless ? 5000 : 12000,
-      maxPoolSize: 10,
-    });
+    await mongoose.connect(defaultUri, connectOpts);
     console.log(`[Database] Successfully connected to MongoDB Cluster: ${mongoose.connection.host}/${mongoose.connection.name}`);
     return mongoose.connection;
   } catch (err) {
@@ -35,10 +41,7 @@ async function connectDB() {
       try {
         console.warn(`[Database] Primary DNS/Atlas connect failed (${err.message}). Retrying Atlas with fallback DNS (8.8.8.8, 1.1.1.1)...`);
         dns.setServers(["8.8.8.8", "1.1.1.1"]);
-        await mongoose.connect(defaultUri, {
-          serverSelectionTimeoutMS: isServerless ? 6000 : 15000,
-          maxPoolSize: 10,
-        });
+        await mongoose.connect(defaultUri, connectOpts);
         console.log(`[Database] Successfully connected to MongoDB Cluster: ${mongoose.connection.host}/${mongoose.connection.name}`);
         return mongoose.connection;
       } catch (retryErr) {

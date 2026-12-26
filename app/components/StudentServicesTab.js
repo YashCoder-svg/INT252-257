@@ -10,13 +10,13 @@ function getStudentHeaders(withJson = false) {
   };
 }
 
-export default function StudentServicesTab({ studentRoll, studentName, studentGender, myApplications, onRefreshApps }) {
+export default function StudentServicesTab({ studentRoll, studentName, studentGender, myApplications, onRefreshApps, prefetchedData, onServicesSynced }) {
   const allocatedApp = (myApplications || []).find((a) => a.status === "ALLOCATED");
   const [subTab, setSubTab] = useState("overview");
-  const [operations, setOperations] = useState([]);
-  const [complaints, setComplaints] = useState([]);
-  const [directory, setDirectory] = useState({ notices: [], rules: [], emergencyContacts: [] });
-  const [roommates, setRoommates] = useState([]);
+  const [operations, setOperations] = useState(() => prefetchedData?.operations || []);
+  const [complaints, setComplaints] = useState(() => prefetchedData?.complaints || []);
+  const [directory, setDirectory] = useState(() => prefetchedData?.directory || { notices: [], rules: [], emergencyContacts: [] });
+  const [roommates, setRoommates] = useState(() => prefetchedData?.roommates || []);
   const [toast, setToast] = useState("");
 
   const [opForm, setOpForm] = useState({
@@ -41,26 +41,28 @@ export default function StudentServicesTab({ studentRoll, studentName, studentGe
 
   const loadAll = async () => {
     try {
-      const [opRes, cmpRes, dirRes] = await Promise.all([
+      const [opRes, cmpRes, dirRes, rmRes] = await Promise.all([
         fetch(`${API}/operations`, { headers: getStudentHeaders() }),
         fetch(`${API}/complaints`, { headers: getStudentHeaders() }),
         fetch(`${API}/operations/directory`),
+        studentRoll
+          ? fetch(`${API}/allocations/roommates/${encodeURIComponent(studentRoll)}`, { headers: getStudentHeaders() })
+          : Promise.resolve(null),
       ]);
       const opJ = await opRes.json().catch(() => ({}));
       const cmpJ = await cmpRes.json().catch(() => ({}));
       const dirJ = await dirRes.json().catch(() => ({}));
-      if (opJ.success) setOperations(opJ.data || []);
-      if (cmpJ.success) setComplaints(cmpJ.data || []);
-      if (dirJ.success && dirJ.data) setDirectory(dirJ.data);
-
-      if (studentRoll) {
-        const rmRes = await fetch(`${API}/allocations/roommates/${encodeURIComponent(studentRoll)}`, {
-          headers: getStudentHeaders(),
-        });
-        const rmJ = await rmRes.json().catch(() => ({}));
-        if (rmJ.success && Array.isArray(rmJ.data?.roommates)) {
-          setRoommates(rmJ.data.roommates);
-        }
+      const rmJ = rmRes ? await rmRes.json().catch(() => ({})) : null;
+      const nextOps = opJ.success ? opJ.data || [] : operations;
+      const nextCmp = cmpJ.success ? cmpJ.data || [] : complaints;
+      const nextDir = dirJ.success && dirJ.data ? dirJ.data : directory;
+      const nextRm = rmJ?.success && Array.isArray(rmJ.data?.roommates) ? rmJ.data.roommates : roommates;
+      if (opJ.success) setOperations(nextOps);
+      if (cmpJ.success) setComplaints(nextCmp);
+      if (dirJ.success && dirJ.data) setDirectory(nextDir);
+      if (rmJ?.success && Array.isArray(rmJ.data?.roommates)) setRoommates(nextRm);
+      if (onServicesSynced) {
+        onServicesSynced({ operations: nextOps, complaints: nextCmp, directory: nextDir, roommates: nextRm });
       }
     } catch (_) {}
   };

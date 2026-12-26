@@ -83,6 +83,9 @@ export default function StudentDashboard() {
   const [search, setSearch] = useState("");
   const [myApplications, setMyApplications] = useState([]);
   const [prefetchedPayments, setPrefetchedPayments] = useState(null);
+  const [prefetchedMess, setPrefetchedMess] = useState(null);
+  const [prefetchedSwaps, setPrefetchedSwaps] = useState(null);
+  const [prefetchedServices, setPrefetchedServices] = useState(null);
 
   useEffect(() => {
     const auth = localStorage.getItem("lpu_student_authenticated");
@@ -389,10 +392,18 @@ export default function StudentDashboard() {
     };
 
     loadStudentPortalData();
+    const prefGender = localStorage.getItem("lpu_student_gender") || "Male";
     Promise.all([
       fetch(`${STUDENT_API}/payments/my`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
       fetch(`${STUDENT_API}/payments/razorpay/config`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
-    ]).then(([payRes, cfgRes]) => {
+      fetch(`${STUDENT_API}/mess/plans?gender=${encodeURIComponent(prefGender)}`).then((r) => r.json()).catch(() => null),
+      fetch(`${STUDENT_API}/mess/my`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
+      fetch(`${STUDENT_API}/room-swaps?roll=${encodeURIComponent(currentRoll)}`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
+      fetch(`${STUDENT_API}/operations`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
+      fetch(`${STUDENT_API}/complaints`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
+      fetch(`${STUDENT_API}/operations/directory`).then((r) => r.json()).catch(() => null),
+      fetch(`${STUDENT_API}/allocations/roommates/${encodeURIComponent(currentRoll)}`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
+    ]).then(([payRes, cfgRes, mpRes, mmRes, swRes, opRes, cmpRes, dirRes, rmRes]) => {
       if (c) return;
       if (payRes?.success) {
         setPrefetchedPayments({
@@ -401,8 +412,26 @@ export default function StudentDashboard() {
           razorpayReady: cfgRes?.success ? Boolean(cfgRes.configured) : null,
         });
       }
+      if (mpRes?.success || mmRes?.success) {
+        setPrefetchedMess({
+          plans: mpRes?.data || [],
+          hostels: mpRes?.hostels || [],
+          mySub: mmRes?.success ? (mmRes.data || null) : null,
+        });
+      }
+      if (swRes?.success) {
+        setPrefetchedSwaps(swRes.data || []);
+      }
+      if (opRes?.success || cmpRes?.success || dirRes?.success || rmRes?.success) {
+        setPrefetchedServices({
+          operations: opRes?.success ? (opRes.data || []) : [],
+          complaints: cmpRes?.success ? (cmpRes.data || []) : [],
+          directory: dirRes?.success && dirRes.data ? dirRes.data : { notices: [], rules: [], emergencyContacts: [] },
+          roommates: rmRes?.success && Array.isArray(rmRes.data?.roommates) ? rmRes.data.roommates : [],
+        });
+      }
     }).catch(() => {});
-    const poll = setInterval(loadStudentPortalData, 10000);
+    const poll = setInterval(loadStudentPortalData, 30000);
     return () => {
       c = true;
       clearInterval(poll);
@@ -2177,7 +2206,15 @@ export default function StudentDashboard() {
           />
         )}
 
-        {activeTab === "room-swap" && <RoomSwapTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} studentGender={studentGender} />}
+        {activeTab === "room-swap" && (
+          <RoomSwapTab
+            studentRoll={bookingForm.studentRollNumber}
+            studentName={bookingForm.studentName}
+            studentGender={studentGender}
+            prefetchedData={prefetchedSwaps}
+            onSwapsSynced={setPrefetchedSwaps}
+          />
+        )}
 
         {activeTab === "payments" && (
           <PaymentsTab
@@ -2188,7 +2225,15 @@ export default function StudentDashboard() {
           />
         )}
 
-        {activeTab === "mess" && <MessTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} studentGender={studentGender} />}
+        {activeTab === "mess" && (
+          <MessTab
+            studentRoll={bookingForm.studentRollNumber}
+            studentName={bookingForm.studentName}
+            studentGender={studentGender}
+            prefetchedData={prefetchedMess}
+            onMessSynced={setPrefetchedMess}
+          />
+        )}
 
         {activeTab === "services" && (
           <StudentServicesTab
@@ -2196,6 +2241,8 @@ export default function StudentDashboard() {
             studentName={bookingForm.studentName}
             studentGender={studentGender}
             myApplications={myApplications}
+            prefetchedData={prefetchedServices}
+            onServicesSynced={setPrefetchedServices}
             onRefreshApps={() => {
               fetch(`${STUDENT_API}/applications/my`, { headers: getStudentHeaders() })
                 .then((r) => r.json())
@@ -3363,8 +3410,8 @@ function MatchmakerHub({ studentRoll, studentGender, onSelectRoommate }) {
   );
 }
 
-function RoomSwapTab({ studentRoll, studentName, studentGender }) {
-  const [mySwaps, setMySwaps] = useState([]);
+function RoomSwapTab({ studentRoll, studentName, studentGender, prefetchedData, onSwapsSynced }) {
+  const [mySwaps, setMySwaps] = useState(() => prefetchedData || []);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(true);
@@ -3379,17 +3426,19 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
   });
 
   useEffect(() => {
-    loadSwaps();
+    loadSwaps(Boolean(prefetchedData));
   }, [studentRoll]);
 
-  const loadSwaps = () => {
-    setLoading(true);
+  const loadSwaps = (silent = false) => {
+    if (!silent) setLoading(true);
     fetch(`${STUDENT_API}/room-swaps?roll=${studentRoll}`, { headers: getStudentHeaders() })
       .then(r => r.json())
       .then(d => {
         setLoading(false);
         if (d.success) {
-          setMySwaps(d.data || []);
+          const next = d.data || [];
+          setMySwaps(next);
+          if (onSwapsSynced) onSwapsSynced(next);
         }
       })
       .catch(() => setLoading(false));
@@ -3710,13 +3759,17 @@ function RoomSwapTab({ studentRoll, studentName, studentGender }) {
   );
 }
 
-function MessTab({ studentRoll, studentName, studentGender }) {
-  const [plans, setPlans] = useState([]);
-  const [hostels, setHostels] = useState([]);
-  const [selectedHostelCode, setSelectedHostelCode] = useState("");
-  const [selectedMeals, setSelectedMeals] = useState(["Breakfast", "Lunch", "Evening Tea", "Dinner"]);
-  const [mySub, setMySub] = useState(null);
-  const [loading, setLoading] = useState(true);
+function MessTab({ studentRoll, studentName, studentGender, prefetchedData, onMessSynced }) {
+  const [plans, setPlans] = useState(() => prefetchedData?.plans || []);
+  const [hostels, setHostels] = useState(() => prefetchedData?.hostels || []);
+  const [selectedHostelCode, setSelectedHostelCode] = useState(
+    () => prefetchedData?.mySub?.hostelCode || prefetchedData?.hostels?.[0]?.code || ""
+  );
+  const [selectedMeals, setSelectedMeals] = useState(
+    () => (prefetchedData?.mySub?.mealSelection?.length ? prefetchedData.mySub.mealSelection : ["Breakfast", "Lunch", "Evening Tea", "Dinner"])
+  );
+  const [mySub, setMySub] = useState(() => prefetchedData?.mySub || null);
+  const [loading, setLoading] = useState(() => !(prefetchedData?.plans?.length));
   const [savingId, setSavingId] = useState("");
   const [banner, setBanner] = useState("");
 
@@ -3727,14 +3780,20 @@ function MessTab({ studentRoll, studentName, studentGender }) {
       fetch(`${STUDENT_API}/mess/my`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
     ]).then(([p, m]) => {
       if (!active) return;
+      const nextPlans = p?.success ? (p.data || []) : plans;
+      const nextHostels = p?.success ? (p.hostels || []) : hostels;
+      const nextSub = m?.success ? (m.data || null) : mySub;
       if (p?.success) {
-        setPlans(p.data || []);
-        setHostels(p.hostels || []);
+        setPlans(nextPlans);
+        setHostels(nextHostels);
         setSelectedHostelCode((current) => current || m?.data?.hostelCode || p.hostels?.[0]?.code || "");
       }
       if (m?.success) {
-        setMySub(m.data || null);
+        setMySub(nextSub);
         if (m.data?.mealSelection?.length) setSelectedMeals(m.data.mealSelection);
+      }
+      if (onMessSynced && (p?.success || m?.success)) {
+        onMessSynced({ plans: nextPlans, hostels: nextHostels, mySub: nextSub });
       }
       setLoading(false);
     });
@@ -3746,7 +3805,7 @@ function MessTab({ studentRoll, studentName, studentGender }) {
       fetch(`${STUDENT_API}/mess/my`, { headers: getStudentHeaders() }).then((r) => r.json()).then((d) => {
         if (d?.success) setMySub(d.data || null);
       }).catch(() => {});
-    }, 8000);
+    }, 25000);
     return () => clearInterval(timer);
   }, [studentRoll]);
 

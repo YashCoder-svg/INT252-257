@@ -99,22 +99,33 @@ const DEFAULT_PEER_PROFILES = [
   },
 ];
 
+let peerSeedPromise = null;
+
 async function ensurePeerProfilesSeeded() {
-  try {
-    await RoommateProfile.collection.dropIndex("studentId_1").catch(() => {});
-    for (const p of DEFAULT_PEER_PROFILES) {
-      await RoommateProfile.updateOne(
-        { studentRoll: p.studentRoll },
-        {
-          $setOnInsert: {
-            ...p,
-            studentId: new mongoose.Types.ObjectId(),
-          },
-        },
-        { upsert: true }
-      );
-    }
-  } catch (_) {}
+  if (!peerSeedPromise) {
+    peerSeedPromise = (async () => {
+      try {
+        const count = await RoommateProfile.estimatedDocumentCount();
+        if (count >= DEFAULT_PEER_PROFILES.length) return;
+        await RoommateProfile.collection.dropIndex("studentId_1").catch(() => {});
+        await Promise.all(
+          DEFAULT_PEER_PROFILES.map((p) =>
+            RoommateProfile.updateOne(
+              { studentRoll: p.studentRoll },
+              {
+                $setOnInsert: {
+                  ...p,
+                  studentId: new mongoose.Types.ObjectId(),
+                },
+              },
+              { upsert: true }
+            )
+          )
+        );
+      } catch (_) {}
+    })();
+  }
+  return peerSeedPromise;
 }
 
 function formatProfileOutput(doc) {

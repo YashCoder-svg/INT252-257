@@ -98,9 +98,9 @@ router.get("/", async (req, res) => {
     const hostelIds = scopedHostels.map((h) => h._id);
     const [hostels, rooms, beds, apps] = await Promise.all([
       Promise.resolve(scopedHostels),
-      Room.find({ hostelId: { $in: hostelIds } }).lean(),
-      Bed.find({ hostelId: { $in: hostelIds } }).lean(),
-      Application.find(scopeGender ? { gender: scopeGender } : {}).lean(),
+      Room.find({ hostelId: { $in: hostelIds } }).select("hostelId roomType acType totalBeds").lean(),
+      Bed.find({ hostelId: { $in: hostelIds } }).select("roomId isOccupied").lean(),
+      Application.find(scopeGender ? { gender: scopeGender } : {}).select("studentRollNumber status bookingMode preferences assignedRoomType assignedHostelId").lean(),
     ]);
 
     const totalRooms = rooms.length;
@@ -108,8 +108,6 @@ router.get("/", async (req, res) => {
     const occupiedBeds = beds.filter((b) => b.isOccupied).length;
     const availableBeds = Math.max(0, totalBeds - occupiedBeds);
 
-    const roomById = {};
-    rooms.forEach((r) => { roomById[String(r._id)] = r; });
     const occupiedBedsByRoom = {};
     beds.forEach((b) => {
       if (!b.isOccupied) return;
@@ -121,9 +119,12 @@ router.get("/", async (req, res) => {
     hostels.forEach((h) => { hostelWing[String(h._id)] = h.genderAllowed; });
 
     const calcPool = (listRooms) => {
-      const ids = new Set(listRooms.map((r) => String(r._id)));
-      const total = listRooms.reduce((s, r) => s + (r.totalBeds || 0), 0);
-      const occupied = beds.filter((b) => b.isOccupied && ids.has(String(b.roomId))).length;
+      let total = 0;
+      let occupied = 0;
+      for (const r of listRooms) {
+        total += r.totalBeds || 0;
+        occupied += occupiedBedsByRoom[String(r._id)] || 0;
+      }
       return {
         totalBeds: total,
         occupiedBeds: occupied,
