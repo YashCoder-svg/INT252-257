@@ -1,4 +1,6 @@
 const express = require("express");
+const crypto = require("crypto");
+const Razorpay = require("razorpay");
 const router = express.Router();
 
 const Payment = require("../models/Payment");
@@ -9,9 +11,23 @@ const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const studentOrAdminMiddleware = require("../middleware/studentOrAdminMiddleware");
 
-const ALLOWED_METHODS = ["UPI", "Card", "NetBanking", "Challan"];
+const ALLOWED_METHODS = ["UPI", "Card", "NetBanking", "Challan", "Razorpay"];
 const ALLOWED_STATUSES = ["PENDING", "PAID", "VERIFIED", "FAILED", "REFUND_REQUESTED", "REFUNDED"];
 const FeeConfig = require("../models/FeeConfig");
+
+function getRazorpayConfig() {
+  const keyId = String(process.env.RAZORPAY_KEY_ID || "").trim();
+  const keySecret = String(process.env.RAZORPAY_KEY_SECRET || "").trim();
+  if (!keyId || !keySecret) {
+    return { configured: false, keyId: "", keySecret: "", client: null };
+  }
+  return {
+    configured: true,
+    keyId,
+    keySecret,
+    client: new Razorpay({ key_id: keyId, key_secret: keySecret }),
+  };
+}
 
 async function computeFeeBreakdownAsync(application) {
   const pref = application?.preferences?.[0] || {};
@@ -169,6 +185,226 @@ router.post("/pay", authMiddleware, async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to process hostel fee payment.",
+    });
+  }
+});
+
+router.get("/razorpay/config", authMiddleware, (req, res) => {
+  const { configured, keyId } = getRazorpayConfig();
+  return res.json({
+    success: true,
+    configured,
+    keyId: configured ? keyId : null,
+  });
+});
+
+router.post("/razorpay/order", authMiddleware, async (req, res) => {
+  try {
+    const rz = getRazorpayConfig();
+    if (!rz.configured) {
+      return res.status(503).json({
+        success: false,
+        code: "RAZORPAY_NOT_CONFIGURED",
+        message: "Razorpay keys are not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env / Vercel Environment Variables.",
+      });
+    }
+
+    const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
+    const appId = typeof req.body?.applicationId === "string" ? req.body.applicationId.trim() : "";
+
+    let application = null;
+    if (appId) {
+      application = await Application.findOne({
+        applicationId: appId,
+        studentRollNumber: rollNumber,
+      }).lean();
+      if (!application) {
+        return res.status(404).json({
+          success: false,
+          message: "Application not found for this student.",
+        });
+      }
+      const existing = await Payment.findOne({
+        applicationId: appId,
+        studentRollNumber: rollNumber,
+        status: { $in: ["PAID", "VERIFIED"] },
+      }).lean();
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          message: "Fee is already paid for this application.",
+        });
+      }
+    }
+
+    const [student, fees] = await Promise.all([
+      Student.findOne({ rollNumber }).lean(),
+      computeFeeBreakdownAsync(application),
+    ]);
+
+    const amountPaise = Math.max(100, Math.round(Number(fees.totalAmount || 0) * 100));
+    const receipt = `LPU-${rollNumber}-${Date.now().toString().slice(-6)}`.slice(0, 40);
+
+    const order = await rz.client.orders.create({
+      amount: amountPaise,
+      currency: "INR",
+      receipt,
+      notes: {
+        rollNumber,
+        applicationId: appId || "GENERAL",
+        hostelName: application?.assignedHostelName || application?.preferences?.[0]?.hostelName || "LPU Residential Block",
+      },
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        orderId: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        keyId: rz.keyId,
+        fees,
+        student: {
+          rollNumber,
+          name: application?.studentName || student?.name || "LPU Student",
+          email: application?.studentEmail || student?.email || `${rollNumber}@student.lpu.co.in`,
+        },
+      },
+    });
+  } catch (err) {
+    console.error("[API:Payments] Razorpay order creation failed:", err);
+    return res.status(500).json({
+      success: false,
+      message: err?.error?.description || err.message || "Failed to initialize Razorpay order.",
+    });
+  }
+});
+
+router.post("/razorpay/verify", authMiddleware, async (req, res) => {
+  try {
+    const rz = getRazorpayConfig();
+    if (!rz.configured) {
+      return res.status(503).json({
+        success: false,
+        code: "RAZORPAY_NOT_CONFIGURED",
+        message: "Razorpay secret is not configured on the server.",
+      });
+    }
+
+    const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
+    const {
+      applicationId,
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      remarks,
+    } = req.body || {};
+
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing Razorpay payment verification fields.",
+      });
+    }
+
+    const expectedHex = crypto
+      .createHmac("sha256", rz.keySecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest("hex");
+
+    const sigBuf = Buffer.from(String(razorpay_signature), "utf8");
+    const expBuf = Buffer.from(expectedHex, "utf8");
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return res.status(400).json({
+        success: false,
+        code: "INVALID_SIGNATURE",
+        message: "Razorpay payment signature verification failed.",
+      });
+    }
+
+    const existingByRzId = await Payment.findOne({ razorpayPaymentId: razorpay_payment_id }).lean();
+    if (existingByRzId) {
+      return res.json({
+        success: true,
+        message: "Razorpay payment already verified.",
+        data: existingByRzId,
+      });
+    }
+
+    const appId = typeof applicationId === "string" ? applicationId.trim() : "";
+    let application = null;
+    if (appId) {
+      application = await Application.findOne({
+        applicationId: appId,
+        studentRollNumber: rollNumber,
+      }).lean();
+      if (!application) {
+        return res.status(404).json({
+          success: false,
+          message: "Application not found for this student.",
+        });
+      }
+      const existingAppPay = await Payment.findOne({
+        applicationId: appId,
+        studentRollNumber: rollNumber,
+        status: { $in: ["PAID", "VERIFIED"] },
+      }).lean();
+      if (existingAppPay) {
+        return res.status(409).json({
+          success: false,
+          message: "Fee is already paid for this application.",
+        });
+      }
+    }
+
+    const [student, fees] = await Promise.all([
+      Student.findOne({ rollNumber }).lean(),
+      computeFeeBreakdownAsync(application),
+    ]);
+
+    const suffix = Math.floor(100000 + Math.random() * 900000);
+    const payment = await Payment.create({
+      paymentId: `PAY-2026-${suffix}`,
+      applicationId: appId,
+      studentRollNumber: rollNumber,
+      studentName: application?.studentName || student?.name || "LPU Student",
+      hostelName:
+        application?.assignedHostelName ||
+        application?.preferences?.[0]?.hostelName ||
+        "LPU Residential Block",
+      roomNumber: application?.assignedRoomNumber || "",
+      ...fees,
+      paymentMethod: "Razorpay",
+      gateway: "Razorpay",
+      transactionRef: razorpay_payment_id,
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+      razorpaySignature: razorpay_signature,
+      status: "VERIFIED",
+      remarks: typeof remarks === "string" ? remarks.trim() : "Verified online via Razorpay Checkout",
+      paidAt: new Date(),
+      verifiedAt: new Date(),
+      verifiedBy: "Razorpay HMAC-SHA256",
+    });
+
+    await Notification.create({
+      recipientRole: "admin",
+      type: "PAYMENT_SUBMITTED",
+      title: "Verified Razorpay Fee Payment",
+      message: `${payment.studentName} (${rollNumber}) paid ₹${payment.totalAmount.toLocaleString("en-IN")} online via Razorpay (${razorpay_payment_id}).`,
+      metadata: { paymentId: payment.paymentId, razorpayPaymentId: razorpay_payment_id, studentRollNumber: rollNumber },
+    }).catch(() => {});
+
+    return res.status(201).json({
+      success: true,
+      message: "Razorpay payment verified and receipt generated!",
+      data: payment,
+    });
+  } catch (err) {
+    console.error("[API:Payments] Razorpay verification failed:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to verify Razorpay payment.",
     });
   }
 });

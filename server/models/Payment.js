@@ -60,8 +60,28 @@ const PaymentSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ["UPI", "Card", "NetBanking", "Challan"],
+      enum: ["UPI", "Card", "NetBanking", "Challan", "Razorpay"],
       default: "UPI",
+    },
+    gateway: {
+      type: String,
+      trim: true,
+      default: "Manual",
+    },
+    razorpayOrderId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    razorpayPaymentId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    razorpaySignature: {
+      type: String,
+      trim: true,
+      default: "",
     },
     transactionRef: {
       type: String,

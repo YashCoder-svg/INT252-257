@@ -32,6 +32,8 @@ export const API = {
   payments:      `${API_BASE}/api/payments`,
   myPayments:    `${API_BASE}/api/payments/my`,
   payFee:        `${API_BASE}/api/payments/pay`,
+  razorpayOrder: `${API_BASE}/api/payments/razorpay/order`,
+  razorpayVerify:`${API_BASE}/api/payments/razorpay/verify`,
 
   messPlans:     `${API_BASE}/api/mess/plans`,
   myMess:        `${API_BASE}/api/mess/my`,
