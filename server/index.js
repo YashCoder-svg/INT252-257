@@ -492,11 +492,12 @@ async function initBackend() {
       console.log("[Server] Connecting to MongoDB...");
       await connectDB();
 
-      const count = await Hostel.countDocuments();
+      const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+      const count = await Hostel.estimatedDocumentCount();
       if (count === 0) {
         console.log("[Server] Database is empty. Running automatic seed...");
         await seedData();
-      } else {
+      } else if (!isServerless) {
         const [wardenCount, authCount, catRoomSampleCount, bedCount, roomCount, pendingCount] =
           await Promise.all([
             Admin.countDocuments({ email: { $in: ["warden_bh", "warden_gh"] } }),

@@ -77,10 +77,13 @@ function computeFeeBreakdown(application) {
 router.get("/my", authMiddleware, async (req, res) => {
   try {
     const rollNumber = String(req.user.rollNumber || "").trim().toUpperCase();
-    const [payments, applications] = await Promise.all([
+    const [payments, applications, feeConfigs] = await Promise.all([
       Payment.find({ studentRollNumber: rollNumber }).sort({ createdAt: -1 }).lean(),
       Application.find({ studentRollNumber: rollNumber }).sort({ submittedAt: -1 }).lean(),
+      FeeConfig.find().lean().catch(() => []),
     ]);
+
+    const cfgMap = new Map(feeConfigs.map((c) => [c.key, c]));
 
     const activePayment =
       payments.find((p) => ACTIVE_PAYMENT_STATUSES.includes(p.status)) || null;
@@ -98,17 +101,29 @@ router.get("/my", authMiddleware, async (req, res) => {
 
     const pendingDues = activePayment
       ? []
-      : await Promise.all(
-          applications
-            .filter((a) => a.status !== "REJECTED" && a.status !== "CANCELLED" && a.status !== "WITHDRAWN" && !paidAppIds.has(a.applicationId))
-            .map(async (a) => ({
+      : applications
+          .filter((a) => a.status !== "REJECTED" && a.status !== "CANCELLED" && a.status !== "WITHDRAWN" && !paidAppIds.has(a.applicationId))
+          .map((a) => {
+            const pref = a?.preferences?.[0] || {};
+            const acType = pref.acPreference === "Non-AC" ? "Non-AC" : "AC";
+            const roomType = pref.roomType || "Double";
+            const cfg = cfgMap.get(`${roomType}-${acType}`);
+            const breakdown = cfg
+              ? {
+                  hostelFee: Number(cfg.hostelFee) || 95000,
+                  messFee: Number(cfg.messFee) || 42000,
+                  securityDeposit: Number(cfg.securityDeposit) || 5000,
+                  totalAmount: (Number(cfg.hostelFee) || 95000) + (Number(cfg.messFee) || 42000) + (Number(cfg.securityDeposit) || 5000),
+                }
+              : computeFeeBreakdown(a);
+            return {
               applicationId: a.applicationId,
               status: a.status,
               hostelName: a.assignedHostelName || a.preferences?.[0]?.hostelName || "Pending Allocation",
               roomNumber: a.assignedRoomNumber || "",
-              ...(await computeFeeBreakdownAsync(a)),
-            }))
-        );
+              ...breakdown,
+            };
+          });
 
     return res.json({
       success: true,

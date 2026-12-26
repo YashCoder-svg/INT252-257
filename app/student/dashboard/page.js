@@ -82,6 +82,7 @@ export default function StudentDashboard() {
   const [genderFilter, setGenderFilter] = useState("Male");
   const [search, setSearch] = useState("");
   const [myApplications, setMyApplications] = useState([]);
+  const [prefetchedPayments, setPrefetchedPayments] = useState(null);
 
   useEffect(() => {
     const auth = localStorage.getItem("lpu_student_authenticated");
@@ -388,6 +389,19 @@ export default function StudentDashboard() {
     };
 
     loadStudentPortalData();
+    Promise.all([
+      fetch(`${STUDENT_API}/payments/my`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
+      fetch(`${STUDENT_API}/payments/razorpay/config`, { headers: getStudentHeaders() }).then((r) => r.json()).catch(() => null),
+    ]).then(([payRes, cfgRes]) => {
+      if (c) return;
+      if (payRes?.success) {
+        setPrefetchedPayments({
+          payments: payRes.data?.payments || [],
+          pendingDues: payRes.data?.pendingDues || [],
+          razorpayReady: cfgRes?.success ? Boolean(cfgRes.configured) : null,
+        });
+      }
+    }).catch(() => {});
     const poll = setInterval(loadStudentPortalData, 10000);
     return () => {
       c = true;
@@ -2165,7 +2179,14 @@ export default function StudentDashboard() {
 
         {activeTab === "room-swap" && <RoomSwapTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} studentGender={studentGender} />}
 
-        {activeTab === "payments" && <PaymentsTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} />}
+        {activeTab === "payments" && (
+          <PaymentsTab
+            studentRoll={bookingForm.studentRollNumber}
+            studentName={bookingForm.studentName}
+            prefetchedData={prefetchedPayments}
+            onPaymentsSynced={setPrefetchedPayments}
+          />
+        )}
 
         {activeTab === "mess" && <MessTab studentRoll={bookingForm.studentRollNumber} studentName={bookingForm.studentName} studentGender={studentGender} />}
 
@@ -4008,48 +4029,56 @@ function loadRazorpayCheckoutScript() {
   });
 }
 
-function PaymentsTab({ studentRoll, studentName }) {
-  const [payments, setPayments] = useState([]);
-  const [pendingDues, setPendingDues] = useState([]);
-  const [loading, setLoading] = useState(true);
+function PaymentsTab({ studentRoll, studentName, prefetchedData, onPaymentsSynced }) {
+  const [payments, setPayments] = useState(() => prefetchedData?.payments || []);
+  const [pendingDues, setPendingDues] = useState(() => prefetchedData?.pendingDues || []);
+  const [loading, setLoading] = useState(() => !prefetchedData);
   const [paying, setPaying] = useState(false);
   const [razorpayPaying, setRazorpayPaying] = useState(false);
-  const [razorpayReady, setRazorpayReady] = useState(null);
+  const [razorpayReady, setRazorpayReady] = useState(() => (prefetchedData ? prefetchedData.razorpayReady : null));
   const [banner, setBanner] = useState(null);
-  const [selectedAppId, setSelectedAppId] = useState("");
+  const [selectedAppId, setSelectedAppId] = useState(() => prefetchedData?.pendingDues?.[0]?.applicationId || "");
   const [paymentMethod, setPaymentMethod] = useState("UPI");
   const [transactionRef, setTransactionRef] = useState("");
   const [remarks, setRemarks] = useState("");
 
-  const loadPayments = async () => {
-    setLoading(true);
+  const loadPayments = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [res, cfgRes] = await Promise.all([
         fetch(`${STUDENT_API}/payments/my`, { headers: getStudentHeaders() }),
         fetch(`${STUDENT_API}/payments/razorpay/config`, { headers: getStudentHeaders() }).catch(() => null),
       ]);
       const data = await res.json();
+      let readyFlag = razorpayReady;
+      if (cfgRes && cfgRes.ok) {
+        const cfg = await cfgRes.json().catch(() => null);
+        if (cfg?.success) {
+          readyFlag = Boolean(cfg.configured);
+          setRazorpayReady(readyFlag);
+        }
+      }
       if (data.success) {
-        setPayments(data.data?.payments || []);
+        const nextPayments = data.data?.payments || [];
         const dues = data.data?.pendingDues || [];
+        setPayments(nextPayments);
         setPendingDues(dues);
         if (dues.length > 0 && !selectedAppId) {
           setSelectedAppId(dues[0].applicationId);
         }
-      }
-      if (cfgRes && cfgRes.ok) {
-        const cfg = await cfgRes.json().catch(() => null);
-        if (cfg?.success) setRazorpayReady(Boolean(cfg.configured));
+        if (onPaymentsSynced) {
+          onPaymentsSynced({ payments: nextPayments, pendingDues: dues, razorpayReady: readyFlag });
+        }
       }
     } catch (_) {
-      setBanner({ type: "error", message: "Could not load payment records." });
+      if (!silent) setBanner({ type: "error", message: "Could not load payment records." });
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadPayments();
+    loadPayments(Boolean(prefetchedData));
   }, [studentRoll]);
 
   const activePayment =

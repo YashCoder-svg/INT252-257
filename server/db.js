@@ -20,6 +20,9 @@ async function connectDB() {
   const defaultUri = envUri || "mongodb://127.0.0.1:27017/hostel_db";
 
   try {
+    if (!isServerless && defaultUri.startsWith("mongodb+srv://")) {
+      dns.setServers(["8.8.8.8", "1.1.1.1"]);
+    }
     console.log(`[Database] Attempting connection to MongoDB Cluster...`);
     await mongoose.connect(defaultUri, {
       serverSelectionTimeoutMS: isServerless ? 5000 : 12000,

@@ -19,14 +19,6 @@ router.get("/", async (req, res) => {
       } catch (_) {}
     }
     if (gender && gender !== "All") query.genderAllowed = gender;
-    if (authHeader?.startsWith("Bearer ")) {
-      try {
-        const jwt = require("jsonwebtoken");
-        const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET || "lpu_hostel_jwt_secret_2026");
-        if (decoded.email === "warden_bh") query.genderAllowed = "Male";
-        if (decoded.email === "warden_gh") query.genderAllowed = "Female";
-      } catch (_) {}
-    }
     if (search) {
       query.$or = [
         { name: { $regex: search, $options: "i" } },
@@ -36,28 +28,44 @@ router.get("/", async (req, res) => {
     }
 
     const hostels = await Hostel.find(query).sort({ name: 1 }).lean();
-    const enriched = await Promise.all(
-      hostels.map(async (hostel) => {
-        const rooms = await Room.find({ hostelId: hostel._id }).lean();
-        const totalRooms = rooms.length;
-        const totalBeds = rooms.reduce((acc, r) => acc + (r.totalBeds || 0), 0);
-        const availableBeds = rooms.reduce((acc, r) => acc + (r.availableBeds || 0), 0);
-        const occupiedBeds = totalBeds - availableBeds;
-        const acRooms = rooms.filter((r) => r.acType === "AC").length;
-        const nonAcRooms = rooms.filter((r) => r.acType !== "AC").length;
-        return {
-          ...hostel,
-          totalRooms,
-          totalBeds,
-          availableBeds,
-          occupiedBeds,
-          acBreakdown: {
-            AC: acRooms,
-            NonAC: nonAcRooms,
+    const hostelIds = hostels.map((h) => h._id);
+    const roomStats = hostelIds.length
+      ? await Room.aggregate([
+          { $match: { hostelId: { $in: hostelIds } } },
+          {
+            $group: {
+              _id: "$hostelId",
+              totalRooms: { $sum: 1 },
+              totalBeds: { $sum: { $ifNull: ["$totalBeds", 0] } },
+              availableBeds: { $sum: { $ifNull: ["$availableBeds", 0] } },
+              acRooms: { $sum: { $cond: [{ $eq: ["$acType", "AC"] }, 1, 0] } },
+              nonAcRooms: { $sum: { $cond: [{ $ne: ["$acType", "AC"] }, 1, 0] } },
+            },
           },
-        };
-      })
-    );
+        ])
+      : [];
+    const statsByHostel = new Map(roomStats.map((s) => [String(s._id), s]));
+
+    const enriched = hostels.map((hostel) => {
+      const s = statsByHostel.get(String(hostel._id));
+      const totalRooms = s?.totalRooms || 0;
+      const totalBeds = s?.totalBeds || 0;
+      const availableBeds = s?.availableBeds || 0;
+      const occupiedBeds = totalBeds - availableBeds;
+      const acRooms = s?.acRooms || 0;
+      const nonAcRooms = s?.nonAcRooms || 0;
+      return {
+        ...hostel,
+        totalRooms,
+        totalBeds,
+        availableBeds,
+        occupiedBeds,
+        acBreakdown: {
+          AC: acRooms,
+          NonAC: nonAcRooms,
+        },
+      };
+    });
 
     res.json({ success: true, count: enriched.length, data: enriched });
   } catch (err) {
